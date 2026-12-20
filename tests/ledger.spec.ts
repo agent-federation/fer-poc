@@ -30,6 +30,16 @@ describe('JSONL ledger', () => {
     expect((await ledger.get(receipt.executionId))?.receipt.taskId).toBe('task-1')
   })
 
+  test('serializes concurrent records for the same execution id', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'fer-ledger-'))
+    dirs.push(dir)
+    const ledger = new JsonlLedger(join(dir, 'ledger.jsonl'))
+    const receipt = sampleReceipt()
+    const results = await Promise.all(Array.from({ length: 10 }, () => ledger.record(receipt, report(receipt.executionId))))
+    expect(new Set(results.map(item => item.recordedAt)).size).toBe(1)
+    expect(await ledger.readAll()).toHaveLength(1)
+  })
+
   test('returns an empty list when the ledger does not exist', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'fer-ledger-'))
     dirs.push(dir)

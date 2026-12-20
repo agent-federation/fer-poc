@@ -22,6 +22,8 @@ export interface SandcoveryOptions {
   /** How long to wait for a created sandbox to reach `running`. */
   waitTimeoutMs?: number
   pollIntervalMs?: number
+  /** Environment variable names this adapter may forward. Default: none. */
+  allowedEnv?: readonly string[]
 }
 
 export class SandcoveryError extends Error {
@@ -77,6 +79,7 @@ export class SandcoveryAdapter implements ExecutionAdapter {
   private readonly fetchImpl: typeof fetch
   private readonly waitTimeoutMs: number
   private readonly pollIntervalMs: number
+  private readonly allowedEnv: ReadonlySet<string>
 
   constructor(private readonly options: SandcoveryOptions) {
     if (!options.apiKey) throw new Error('Sandcovery API key is required')
@@ -84,6 +87,7 @@ export class SandcoveryAdapter implements ExecutionAdapter {
     this.fetchImpl = options.fetch ?? fetch
     this.waitTimeoutMs = options.waitTimeoutMs ?? 180_000
     this.pollIntervalMs = options.pollIntervalMs ?? 2_000
+    this.allowedEnv = new Set(options.allowedEnv ?? [])
   }
 
   private headers(extra: Record<string, string> = {}): Record<string, string> {
@@ -125,7 +129,7 @@ export class SandcoveryAdapter implements ExecutionAdapter {
     }
   }
 
-  private async download(providerExecutionId: string, path: string, signal?: AbortSignal): Promise<{ bytes: Uint8Array; mediaType: string }> {
+  private async download(providerExecutionId: string, path: string, maxBytes: number, signal?: AbortSignal): Promise<{ bytes: Uint8Array; mediaType: string }> {
     const response = await this.fetchImpl(`${this.baseUrl}/sandboxes/${providerExecutionId}/files/content?path=${encodeURIComponent(path)}`, {
       ...(signal ? { signal } : {}),
       headers: this.headers(),
@@ -134,7 +138,41 @@ export class SandcoveryAdapter implements ExecutionAdapter {
       const text = await response.text()
       throw new SandcoveryError(text || response.statusText, 'download_failed', response.status)
     }
-    const bytes = new Uint8Array(await response.arrayBuffer())
+    const tooLarge = (): SandcoveryError => new SandcoveryError(`Output ${path} exceeds the ${maxBytes}-byte limit`, 'output_too_large', 0)
+    const declared = Number(response.headers.get('content-length'))
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      await response.body?.cancel().catch(() => { /* already closed */ })
+      throw tooLarge()
+    }
+    if (!response.body) {
+      const bytes = new Uint8Array(await response.arrayBuffer())
+      if (bytes.length > maxBytes) throw tooLarge()
+      return { bytes, mediaType: response.headers.get('content-type') ?? 'application/octet-stream' }
+    }
+    const reader = response.body.getReader()
+    const chunks: Uint8Array[] = []
+    let total = 0
+    try {
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        if (!value) continue
+        total += value.byteLength
+        if (total > maxBytes) {
+          await reader.cancel().catch(() => { /* already closed */ })
+          throw tooLarge()
+        }
+        chunks.push(value)
+      }
+    } finally {
+      reader.releaseLock()
+    }
+    const bytes = new Uint8Array(total)
+    let offset = 0
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset)
+      offset += chunk.byteLength
+    }
     return { bytes, mediaType: response.headers.get('content-type') ?? 'application/octet-stream' }
   }
 
@@ -156,6 +194,11 @@ export class SandcoveryAdapter implements ExecutionAdapter {
   }
 
   async create(request: ExecutionRequest, store: ArtifactStore, signal?: AbortSignal): Promise<AdapterExecution> {
+    const env = request.env ?? {}
+    const disallowed = Object.keys(env).filter(key => !this.allowedEnv.has(key))
+    if (disallowed.length) {
+      throw new SandcoveryError(`Environment variables are not allowed: ${disallowed.join(', ')}`, 'env_not_allowed', 0)
+    }
     const body: Record<string, unknown> = {
       slug: request.placement?.slug ?? 'sandcovery/2x4',
       ttl_seconds: request.limits.ttlSeconds,
@@ -163,7 +206,7 @@ export class SandcoveryAdapter implements ExecutionAdapter {
     }
     if (request.placement?.providers) body.provider = { only: request.placement.providers }
     if (request.image) body.image = request.image
-    if (request.env) body.env = request.env
+    if (Object.keys(env).length) body.env = env
 
     let sandboxId: string | undefined
     try {
@@ -197,7 +240,16 @@ export class SandcoveryAdapter implements ExecutionAdapter {
       }
     } catch (error) {
       // A create that fails after provisioning must not leave a live sandbox behind.
-      if (sandboxId) await this.destroySandbox(sandboxId).catch(() => { /* best-effort cleanup */ })
+      // Use an independent timeout: the caller's signal may already be aborted.
+      let cleanupError: unknown
+      if (sandboxId) {
+        try {
+          await this.destroySandbox(sandboxId, AbortSignal.timeout(30_000))
+        } catch (failure) {
+          cleanupError = failure
+        }
+      }
+      if (cleanupError) throw new AggregateError([error, cleanupError], 'Create failed and cleanup failed')
       throw error
     }
   }
@@ -235,7 +287,7 @@ export class SandcoveryAdapter implements ExecutionAdapter {
     const artifacts: CollectedArtifact[] = []
     let remaining = maxBytes
     for (const path of paths) {
-      const { bytes, mediaType } = await this.download(execution.providerExecutionId, path, signal)
+      const { bytes, mediaType } = await this.download(execution.providerExecutionId, path, remaining, signal)
       if (bytes.length > remaining) throw new SandcoveryError(`Output ${path} exceeds the remaining output budget`, 'output_too_large', 0)
       remaining -= bytes.length
       artifacts.push({ id: `output:${path}`, path, mediaType, bytes: bytes.length, digest: sha256(bytes), data: bytes })

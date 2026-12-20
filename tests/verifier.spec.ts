@@ -38,6 +38,25 @@ describe('FER verifier', () => {
     expect(verifyExecution(sampleRequest(), sampleReceipt(), [tampered]).verdict).toBe('FAIL')
   })
 
+  test('is incomplete when only one of two outputs is supplied', () => {
+    const second = {
+      id: 'output:/tmp/fer/second.txt', path: '/tmp/fer/second.txt', mediaType: 'text/plain',
+      bytes: 7, digest: sha256('second\n'),
+    }
+    const request = sampleRequest({ expectedOutput: { paths: ['/tmp/fer/out.txt', '/tmp/fer/second.txt'] } })
+    const receipt = sampleReceipt({ outputs: [...sampleReceipt().outputs, second] })
+    const report = verifyExecution(request, receipt, [output()])
+    expect(report.verdict).toBe('INCOMPLETE')
+    expect(report.checks.find(check => check.id === 'fer.check.output-digest/1')?.outcome).toBe('NOT_EVALUATED')
+    expect(report.limitations.map(item => item.code)).toContain('fer.integrity.outputs-incomplete')
+  })
+
+  test('fails on unexpected or duplicate artifacts', () => {
+    const extra = { ...output(), id: 'output:/tmp/fer/extra.txt', path: '/tmp/fer/extra.txt' }
+    expect(verifyExecution(sampleRequest(), sampleReceipt(), [output(), extra]).verdict).toBe('FAIL')
+    expect(verifyExecution(sampleRequest(), sampleReceipt(), [output(), output()]).verdict).toBe('FAIL')
+  })
+
   test('fails when a producer claim disagrees with the computed result', () => {
     const receipt = sampleReceipt({ producerClaims: {
       checkerId: 'fer-poc.test',

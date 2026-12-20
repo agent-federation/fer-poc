@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { SandcoveryAdapter, SandcoveryError } from '../src/providers/sandcovery.ts'
+import type { AdapterExecution } from '../src/adapter.ts'
 import { InMemoryArtifactStore } from '../src/store.ts'
 import { sampleRequest } from './fixtures.ts'
 
@@ -23,16 +24,16 @@ const jsonResponse = (body: unknown, status = 200): Response =>
 
 describe('Sandcovery adapter', () => {
   test('always sends an explicit egress policy and cleans up a failed create', async () => {
-    const calls: { method: string; url: string; body?: unknown }[] = []
+    const calls: { method: string; url: string; body?: unknown; signal?: AbortSignal | null }[] = []
     const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
       const url = String(input)
       const method = init?.method ?? 'GET'
-      calls.push({ method, url, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined })
+      calls.push({ method, url, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined, signal: init?.signal })
       if (url.endsWith('/sandboxes') && method === 'POST') return jsonResponse(sandbox, 201)
       if (url.includes('/files/content') && method === 'PUT') return jsonResponse({ error: 'invalid_request', message: 'upload refused' }, 400)
       if (url.includes('/sandboxes/sbx_1') && method === 'DELETE') return jsonResponse({ ...sandbox, status: 'destroyed', ended_at: '2026-12-20T00:00:02.000Z' })
       return jsonResponse({ error: 'not_found', message: 'not found' }, 404)
-    }) as typeof fetch
+    }) as unknown as typeof fetch
 
     const adapter = new SandcoveryAdapter({ apiKey: 'test', fetch: fetchImpl })
     const store = new InMemoryArtifactStore({ 'input:hello': new TextEncoder().encode('hello\n') })
@@ -40,6 +41,51 @@ describe('Sandcovery adapter', () => {
 
     const post = calls.find(call => call.method === 'POST')
     expect(post?.body).toMatchObject({ egress: { mode: 'deny_all' }, slug: 'e2b/2x4' })
-    expect(calls.some(call => call.method === 'DELETE' && call.url.includes('/sandboxes/sbx_1'))).toBe(true)
+    const deletion = calls.find(call => call.method === 'DELETE' && call.url.includes('/sandboxes/sbx_1'))
+    expect(deletion).toBeDefined()
+    expect(deletion?.signal?.aborted).toBe(false)
+  })
+
+  test('surfaces a create cleanup failure', async () => {
+    const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      if (url.endsWith('/sandboxes') && method === 'POST') return jsonResponse(sandbox, 201)
+      if (url.includes('/files/content') && method === 'PUT') return jsonResponse({ error: 'invalid_request', message: 'upload refused' }, 400)
+      if (url.includes('/sandboxes/sbx_1') && method === 'DELETE') return jsonResponse({ error: 'server_error', message: 'delete failed' }, 500)
+      return jsonResponse({ error: 'not_found', message: 'not found' }, 404)
+    }) as unknown as typeof fetch
+    const adapter = new SandcoveryAdapter({ apiKey: 'test', fetch: fetchImpl })
+    const store = new InMemoryArtifactStore({ 'input:hello': new TextEncoder().encode('hello\n') })
+    await expect(adapter.create(sampleRequest(), store)).rejects.toBeInstanceOf(AggregateError)
+  })
+
+  test('rejects environment variables outside the allowlist before creating', async () => {
+    let calls = 0
+    const fetchImpl = (async () => { calls += 1; return jsonResponse(sandbox, 201) }) as unknown as typeof fetch
+    const adapter = new SandcoveryAdapter({ apiKey: 'test', fetch: fetchImpl })
+    const store = new InMemoryArtifactStore({ 'input:hello': new TextEncoder().encode('hello\n') })
+    await expect(adapter.create(sampleRequest({ env: { SECRET_TOKEN: 'x' } }), store)).rejects.toMatchObject({ code: 'env_not_allowed' })
+    expect(calls).toBe(0)
+  })
+
+  test('streams an output and cancels the read when the byte limit is exceeded', async () => {
+    let cancelled = false
+    const fetchImpl = (async () => new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array(10))
+        controller.enqueue(new Uint8Array(10))
+        controller.close()
+      },
+      cancel() { cancelled = true },
+    }), { status: 200, headers: { 'content-type': 'text/plain' } })) as unknown as typeof fetch
+    const adapter = new SandcoveryAdapter({ apiKey: 'test', fetch: fetchImpl })
+    const request = sampleRequest()
+    const execution: AdapterExecution = {
+      provider: 'e2b', slug: 'e2b/2x4', providerExecutionId: 'sbx_1', request,
+      createdAt: '2026-12-20T00:00:00.000Z', egress: { mode: 'deny_all' },
+    }
+    await expect(adapter.collect(execution, ['/tmp/fer/big.txt'], 5)).rejects.toMatchObject({ code: 'output_too_large' })
+    expect(cancelled).toBe(true)
   })
 })

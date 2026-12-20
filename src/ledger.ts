@@ -12,9 +12,18 @@ export interface LedgerRecord {
 
 /** One JSON object per line; a repeated execution id is not appended twice. */
 export class JsonlLedger {
+  /** Serializes record() calls in this process; it is not a cross-process lock. */
+  private tail: Promise<void> = Promise.resolve()
+
   constructor(private readonly path: string) {}
 
   async record(receipt: ExecutionReceipt, report: VerificationReport, now = new Date()): Promise<LedgerRecord> {
+    const run = this.tail.then(() => this.recordOnce(receipt, report, now), () => this.recordOnce(receipt, report, now))
+    this.tail = run.then(() => undefined, () => undefined)
+    return run
+  }
+
+  private async recordOnce(receipt: ExecutionReceipt, report: VerificationReport, now: Date): Promise<LedgerRecord> {
     const existing = await this.get(receipt.executionId)
     if (existing) return existing
     const record: LedgerRecord = { recordedAt: now.toISOString(), receipt, report }
