@@ -83,8 +83,9 @@ body returned the **same sandbox id** and `created_at` (HTTP 201 both times). Th
 `tests/sandcovery.idempotency.e2e.test.ts`.
 
 Once the POST has returned a sandbox id, a later `waitRunning()` failure keeps that id and cleans
-up by it. Only a `destroyed` DELETE response confirms cleanup; any other status or a failed DELETE
-is `CleanupFailedError`, never `cleanup_confirmed`.
+up by it, including a caller abort during a polling sleep. The original cancellation error is
+preserved when cleanup succeeds. Only a `destroyed` DELETE response confirms cleanup; any other
+status or a failed DELETE is `CleanupFailedError`, never `cleanup_confirmed`.
 
 `SandcoveryAdapter.recover()` therefore retries the create with the same idempotency key and does
 not upload inputs; reconciliation only needs the resource id to terminate it. This behavior is

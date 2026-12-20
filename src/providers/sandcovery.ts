@@ -64,6 +64,19 @@ const sleep = (ms: number, signal?: AbortSignal): Promise<void> => new Promise((
   signal?.addEventListener('abort', () => { clearTimeout(timer); reject(new Error('Aborted')) }, { once: true })
 })
 
+const errorExecutionIds = new WeakMap<object, string>()
+
+const rememberExecutionId = <T>(error: T, id: string): T => {
+  if (error && typeof error === 'object') errorExecutionIds.set(error as object, id)
+  return error
+}
+
+const executionIdOf = (error: unknown): string | undefined => {
+  if (error instanceof SandcoveryError) return error.providerExecutionId
+  if (error && typeof error === 'object') return errorExecutionIds.get(error)
+  return undefined
+}
+
 const isAmbiguousCreate = (error: unknown): boolean =>
   error instanceof AmbiguousCreateError ||
   error instanceof TypeError ||
@@ -200,7 +213,12 @@ export class SandcoveryAdapter implements ReconciliationAdapter {
       if (sandbox.status === 'failed' || sandbox.status === 'destroyed') {
         throw new SandcoveryError(`Sandbox ${id} ended before running: ${sandbox.end_reason ?? sandbox.status}`, 'create_failed', 0, id)
       }
-      await sleep(this.pollIntervalMs, signal)
+      try {
+        await sleep(this.pollIntervalMs, signal)
+      } catch (error) {
+        // A caller abort during polling must still carry the id already returned by POST.
+        throw rememberExecutionId(error, id)
+      }
     }
     throw new SandcoveryError(`Sandbox ${id} did not reach running within ${this.waitTimeoutMs}ms`, 'create_timeout', 0, id)
   }
@@ -264,7 +282,7 @@ export class SandcoveryAdapter implements ReconciliationAdapter {
     } catch (error) {
       // A create that fails after provisioning must not leave a live sandbox behind.
       // Use an independent timeout: the caller's signal may already be aborted.
-      if (!sandboxId && error instanceof SandcoveryError) sandboxId = error.providerExecutionId
+      sandboxId ??= executionIdOf(error)
       let cleanupError: unknown
       if (sandboxId) {
         try {
