@@ -59,9 +59,27 @@ interface SandboxExecResult {
 const sha256 = (bytes: Uint8Array): string => `sha256:${createHash('sha256').update(bytes).digest('hex')}`
 
 const sleep = (ms: number, signal?: AbortSignal): Promise<void> => new Promise((resolve, reject) => {
-  if (signal?.aborted) return reject(new Error('Aborted'))
-  const timer = setTimeout(resolve, ms)
-  signal?.addEventListener('abort', () => { clearTimeout(timer); reject(new Error('Aborted')) }, { once: true })
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let settled = false
+
+  const finish = (settle: () => void): void => {
+    if (settled) return
+    settled = true
+    if (timer !== undefined) clearTimeout(timer)
+    signal?.removeEventListener('abort', onAbort)
+    settle()
+  }
+  const onAbort = (): void => finish(() => reject(new Error('Aborted')))
+
+  if (signal?.aborted) {
+    settled = true
+    reject(new Error('Aborted'))
+    return
+  }
+  timer = setTimeout(() => finish(resolve), ms)
+  signal?.addEventListener('abort', onAbort, { once: true })
+  // The signal may have aborted between the check above and listener registration.
+  if (signal?.aborted) onAbort()
 })
 
 const errorExecutionIds = new WeakMap<object, string>()

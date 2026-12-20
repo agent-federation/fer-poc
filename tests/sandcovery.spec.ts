@@ -45,6 +45,30 @@ function pollingScenario(options: { get: () => Response; onGet?: () => void; del
   return { fetchImpl, calls }
 }
 
+/** Minimal AbortSignal stand-in that exposes the registered listener count. */
+class TrackingSignal {
+  aborted = false
+  private readonly listeners = new Set<() => void>()
+
+  addEventListener(_type: string, listener: () => void): void {
+    this.listeners.add(listener)
+  }
+
+  removeEventListener(_type: string, listener: () => void): void {
+    this.listeners.delete(listener)
+  }
+
+  abort(): void {
+    if (this.aborted) return
+    this.aborted = true
+    for (const listener of [...this.listeners]) listener()
+  }
+
+  get listenerCount(): number {
+    return this.listeners.size
+  }
+}
+
 describe('Sandcovery adapter', () => {
   test('always sends an explicit egress policy and cleans up a failed create', async () => {
     const calls: { method: string; url: string; body?: unknown; signal?: AbortSignal | null; idempotencyKey?: string }[] = []
@@ -121,6 +145,17 @@ describe('Sandcovery adapter', () => {
     expect(calls.some(call => call.method === 'DELETE' && call.url.includes('/sandboxes/sbx_1'))).toBe(true)
   })
 
+  test('removes the polling listener when the timer completes normally', async () => {
+    const signal = new TrackingSignal()
+    let gets = 0
+    const { fetchImpl } = pollingScenario({ get: () => jsonResponse(gets++ === 0 ? creatingSandbox : sandbox) })
+    const adapter = new SandcoveryAdapter({ apiKey: 'test', fetch: fetchImpl, pollIntervalMs: 1 })
+    const store = new InMemoryArtifactStore({ 'input:hello': new TextEncoder().encode('hello\n') })
+    await adapter.recover(sampleRequest(), store, signal as unknown as AbortSignal)
+    expect(gets).toBe(2)
+    expect(signal.listenerCount).toBe(0)
+  })
+
   test('cleans up by id when the caller aborts during polling sleep', async () => {
     const controller = new AbortController()
     const { fetchImpl, calls } = pollingScenario({ get: () => jsonResponse(creatingSandbox),
@@ -128,6 +163,17 @@ describe('Sandcovery adapter', () => {
     const adapter = new SandcoveryAdapter({ apiKey: 'test', fetch: fetchImpl, pollIntervalMs: 100 })
     const store = new InMemoryArtifactStore({ 'input:hello': new TextEncoder().encode('hello\n') })
     await expect(adapter.create(sampleRequest(), store, controller.signal)).rejects.toThrow('Aborted')
+    expect(calls.some(call => call.method === 'DELETE' && call.url.includes('/sandboxes/sbx_1'))).toBe(true)
+  })
+
+  test('removes the polling listener when the caller aborts', async () => {
+    const signal = new TrackingSignal()
+    const { fetchImpl, calls } = pollingScenario({ get: () => jsonResponse(creatingSandbox),
+      onGet: () => setTimeout(() => signal.abort(), 10) })
+    const adapter = new SandcoveryAdapter({ apiKey: 'test', fetch: fetchImpl, pollIntervalMs: 100 })
+    const store = new InMemoryArtifactStore({ 'input:hello': new TextEncoder().encode('hello\n') })
+    await expect(adapter.create(sampleRequest(), store, signal as unknown as AbortSignal)).rejects.toThrow('Aborted')
+    expect(signal.listenerCount).toBe(0)
     expect(calls.some(call => call.method === 'DELETE' && call.url.includes('/sandboxes/sbx_1'))).toBe(true)
   })
 
