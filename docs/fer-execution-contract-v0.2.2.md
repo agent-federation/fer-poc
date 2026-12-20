@@ -6,6 +6,8 @@
 **Wire contract version:** `contractVersion: '0.2'` (the document revision is not a wire field).
 **Baseline:** `agent-federation/fer-poc` at `a859e72`; v0.2.1 in Issue #9.
 **Scope:** normative contract text, schemas, predicates, canonicalization, conformance requirements.
+**Targeted revision:** F-01–F-05 consistency corrections (absence subject, canonical arrays, stream
+completeness, recovery operations, cleanup-state compatibility).
 
 This document resolves the independent adversarial review of v0.2.1 (RV-01–RV-20) at the contract
 level. It is documentation only. It does not implement or validate v0.2.2, does not close audit
@@ -146,6 +148,19 @@ Rules:
   used to encode non-created outcomes. `ExecutionReceipt` is never present for `not_created`,
   `ambiguous` or `preflight_failed`.
 
+### 3.0.1 attemptConsumed invariants
+
+| Outcome | `attemptConsumed` | Lifecycle/recovery effect |
+| --- | --- | --- |
+| `preflight_failed` | false | no record, no provider call, no recovery |
+| `not_created` | false | no recovery; terminal `cleanup_not_attempted` |
+| `ambiguous` | true iff a create POST was sent or a recovery claim was made | one lifecycle attempt if true; no task retry |
+| `receipt` | not applicable | existing creation; cleanup reconciliation is separate |
+
+A create POST that is known not to have been sent cannot consume an attempt. A recovery claim
+increments the lifecycle attempt before the provider operation; a crash after claim consumes it.
+Caller task retries are outside FER and do not increment this counter.
+
 ## 3.1 ExecutionReceipt and supporting types
 
 `ExecutionReceipt` exists only for a created provider resource. All fields are strict; unknown
@@ -233,6 +248,10 @@ type ProducerClaims = {
   claims: [ProducerClaim, ProducerClaim]
 }
 
+type ReceiptCleanupResult = TerminationResult & {
+  cleanup: 'confirmed' | 'unknown' | 'failed'
+}
+
 type ExecutionReceipt = {
   contractVersion: '0.2'
   ferVersion: FerVersion
@@ -254,7 +273,7 @@ type ExecutionReceipt = {
   inputDigests: Record<string, Digest>
   outputs: ArtifactRef[]
   outputLimits: OutputLimitEvidence
-  cleanup: TerminationResult
+  cleanup: ReceiptCleanupResult
   cost?: ExecutionCost
   attempts?: unknown[]
   producerClaims: ProducerClaims
@@ -417,6 +436,30 @@ Normalization rules:
 - `contractVersion` is included; `ferVersion`, requestDigest, timestamps, trace IDs, labels,
   retries and provider responses are excluded.
 
+Deterministic comparison/normalization:
+
+- **String comparison** is lexicographic by Unicode scalar value (code point), shorter prefix
+  first. Locale collation, case folding and Unicode normalization MUST NOT be used. Strings MUST be
+  valid Unicode scalar sequences; unpaired surrogates are invalid.
+- **Arrays** are sorted by the specified key with the code-point comparator. Stable sorting is not
+  required because duplicate sort keys are rejected. No implementation may preserve wire order.
+- **Paths and identifiers** are compared by exact code-point equality. Paths MUST already be
+  canonical absolute POSIX paths (leading `/`, no empty segment, no trailing slash except `/`, no
+  `.`/`..` segment, no NUL); canonicalization does not rewrite or resolve paths. Identifiers are
+  case-sensitive; no Unicode normalization.
+- **Duplicate detection** is exact code-point equality of the normalized key, before JCS:
+  duplicate input IDs, duplicate input paths, duplicate environment names, duplicate allowlist
+  destinations, duplicate placement providers and duplicate expected-output paths MUST be rejected
+  at ingress. No case folding, path alias resolution or Unicode folding is performed.
+
+| Array | Sort key | Duplicate key rejected |
+| --- | --- | --- |
+| `inputs` | `id` | `id`, `path` |
+| `environment` | `name` | `name` |
+| `egress.allowlist.destinations` | destination string | destination string |
+| `placement.providers` | provider string | provider string |
+| `expectedOutput.paths` | path string | path string |
+
 Canonical serialization and digest:
 
 ```text
@@ -443,6 +486,8 @@ A second implementation that receives the same semantic request with `inputs` or
 intent and digest.
 
 **Vector B.** Optional fields absent; canonical normalization emits null/empty values.
+The vectors below are unchanged by the F-02 comparator clarification; they use ASCII keys and
+already-canonical paths.
 
 ```json
 {"command":"true","contractVersion":"0.2","cwd":null,"egress":{"mode":"deny_all"},"environment":[],"executionId":"exec-b","expectedOutput":{"paths":[],"schema":null},"image":null,"inputs":[{"bytes":6,"digest":"sha256:5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03","id":"input:a","mediaType":"text/plain","path":"/tmp/fer/a.txt"}],"limits":{"commandTimeoutSeconds":1,"maxOutputBytes":1024,"maxStderrBytes":65536,"maxStdoutBytes":65536,"ttlSeconds":60},"placement":{"configurationDigest":null,"providers":[],"slug":null},"policyVersion":"fer-poc-0","taskId":"task-b"}
@@ -467,6 +512,20 @@ type NotCreatedEvidence =
   | { kind: 'adapter_confirmed_no_resource'; detail: string }
   | { kind: 'provider_rejected_before_resource'; providerCode: string; policyRef: string }
 ```
+
+CreateResult to RunOutcome mapping:
+
+| CreateResult | RunOutcome |
+| --- | --- |
+| preflight (no adapter call) | `preflight_failed` |
+| `not_created` | `not_created` |
+| `ambiguous` | `ambiguous` |
+| `created` + complete terminal evidence | `receipt` |
+| `created` but no complete receipt evidence | `ambiguous` with known provider facts |
+
+A `created` adapter result alone is not a receipt. The run driver builds a receipt only when
+terminal execution evidence (timestamps/status, outputs/output limits, claims, cleanup) is
+available; otherwise it returns an ambiguous outcome with known provider facts and no receipt.
 
 - `preflight_validation` and `adapter_confirmed_no_resource` produce `cleanup_not_attempted`.
 - `provider_rejected_before_resource` requires a provider-specific documented code/policy and
@@ -532,9 +591,13 @@ type ProviderCapabilities = {
 
 type RecoverBasis = 'idempotency_key' | 'provider_resource_id' | 'provider_lookup'
 
+type CleanupSubject =
+  | { kind: 'provider_resource'; providerExecutionId: string }
+  | { kind: 'execution_lookup'; executionId: string }
+
 type AbsentEvidence =
-  | { kind: 'provider_confirmed_absent'; policyRef: string; responseDigest: Digest; providerCode?: string }
-  | { kind: 'documented_not_found'; policyRef: string; providerCode?: string }
+  | { kind: 'provider_confirmed_absent'; subject: CleanupSubject; policyRef: string; responseDigest: Digest; providerCode?: string }
+  | { kind: 'documented_not_found'; subject: CleanupSubject; policyRef: string; responseDigest: Digest; providerCode?: string }
 ```
 
 `assuranceAtLeast(actual, minimum)` is a total order predicate:
@@ -584,20 +647,99 @@ Recovery selection:
    Missing key/operation or unsupported lookup means no provider call.
 4. Otherwise `unsupported`/`cleanup_unknown`.
 
-`RecoverResult`:
+`RecoverResult` and recovery outcome:
 
 ```ts
 type RecoverResult =
-  | { kind: 'found'; execution: AdapterExecution; basis: 'idempotency_key'|'provider_resource_id'|'provider_lookup' }
-  | { kind: 'absent'; evidence: AbsentEvidence; basis: RecoverBasis; observedAt: string }
+  | { kind: 'found'; execution: AdapterExecution; basis: RecoverBasis }
+  | { kind: 'absent'; evidence: AbsentEvidence; basis: RecoverBasis; subject: CleanupSubject; observedAt: string }
+  | { kind: 'ambiguous'; evidence: UnknownEvidence; basis: RecoverBasis; subject: CleanupSubject; observedAt: string }
   | { kind: 'unsupported'; basis?: RecoverBasis; reason: string }
+
+type RecoveryCleanupResult = TerminationResult & {
+  cleanup: 'confirmed' | 'unknown' | 'failed'
+}
+
+type RecoveryOutcome =
+  | { kind: 'found'; execution: AdapterExecution; cleanup: RecoveryCleanupResult }
+  | { kind: 'absent'; subject: CleanupSubject; cleanup: RecoveryCleanupResult }
+  | { kind: 'ambiguous'; subject: CleanupSubject; cleanup: RecoveryCleanupResult }
+  | { kind: 'unsupported'; cleanup: RecoveryCleanupResult }
 ```
 
-`found` includes failed/creating/destroyed resources. `absent` maps to termination evidence as
-follows: `provider_confirmed_absent` maps to the confirmed evidence kind of the same name with its
-`policyRef`/response digest; `documented_not_found` maps to `documented_absent` only when the
-registered policy and conformance evidence match, otherwise to `insufficient_absence`; a generic
-not-found is never confirmed. `unsupported` is never `absent` evidence.
+`found` includes failed/creating/destroyed resources. `RecoveryOutcome.absent` is the only place a
+lookup-based absence may be represented without a `providerExecutionId`; it uses
+`subject.kind='execution_lookup'` and `subject.executionId`. It is not a receipt and MUST NOT be
+converted into an `ExecutionReceipt`.
+
+`absent` maps to termination evidence as follows:
+
+- `RecoverResult.absent.subject` MUST equal `evidence.subject`; a mismatch is invalid.
+- `provider_confirmed_absent` maps to `ConfirmedEvidence.provider_confirmed_absent` with the same
+  `subject`, `policyRef` and `responseDigest`.
+- `documented_not_found` maps to `ConfirmedEvidence.documented_absent` only when the registered
+  policy, subject kind/operation, response digest and conformance evidence match; otherwise to
+  `UnknownEvidence.insufficient_absence`.
+- A generic not-found, unregistered policy or subject mismatch is never confirmed; it maps to
+  `RecoverResult.ambiguous`/`RecoveryOutcome.ambiguous` with cleanup unknown.
+- `unsupported` is never `absent` evidence.
+
+A lookup-based absence means "no resource is associated with this `executionId` under the
+registered lookup policy"; it does not establish destruction or absence of any particular
+`providerExecutionId`. Consumer interpretation MUST retain that distinction.
+
+Recovery operation contracts:
+
+```ts
+type OperationError = {
+  code: 'timeout' | 'transport' | 'auth' | 'rate_limited' | 'provider_error'
+  retryable: boolean
+  detail: string
+}
+
+type InspectResult =
+  | { kind: 'found'; execution: AdapterExecution; state: 'creating'|'running'|'failed'|'destroyed'|'paused'; observedAt: string }
+  | { kind: 'not_found'; evidence: AbsentEvidence | UnknownEvidence; observedAt: string }
+  | { kind: 'ambiguous'; evidence: UnknownEvidence; observedAt: string }
+  | { kind: 'unsupported'; reason: string }
+  | { kind: 'error'; error: OperationError }
+
+interface RecoveryOperations {
+  inspect(providerExecutionId: string, signal: AbortSignal): Promise<InspectResult>
+  terminate(providerExecutionId: string, signal: AbortSignal): Promise<TerminationResult>
+  lookupByExecutionId(executionId: string, signal: AbortSignal): Promise<RecoverResult>
+}
+```
+
+Operation rules:
+
+- `inspect`/`terminate`: known-ID path only; MUST NOT create. `inspect` returns found/not-found/
+  unsupported/error; `terminate` returns `TerminationResult` with cleanup confirmed/unknown/failed
+  (not `not_attempted`). `InspectResult.found` maps to `RecoveryOutcome.found`; `not_found` maps to
+  absence evidence subject `provider_resource` only under a matching `inspect` policy, otherwise
+  to `ambiguous`/`insufficient_absence`; `unsupported`/`error` map to unknown.
+- `lookupByExecutionId`: lookup path only; MUST NOT create. It returns found/absent/unsupported;
+  `absent` carries `subject.kind='execution_lookup'`.
+- Error/timeout mapping:
+  - inspect error/timeout → `cleanup_unknown` (`teardown_unknown`/`ambiguous_404` as applicable);
+  - terminate error/timeout → `cleanup_failed` or `cleanup_unknown`; never confirmed;
+  - lookup error/timeout → `cleanup_unknown`; never absent/confirmed.
+- Known-ID operation eligibility: `providerResourceId.value === 'supported'` and
+  `assuranceAtLeast(providerResourceId.assurance, 'declared')`. A confirmed cleanup claim from a
+  known-ID operation additionally requires `assuranceAtLeast(..., 'documented')`; a declared-only
+  operation may attempt inspect/terminate but its result cannot confirm destruction/absence.
+- Lookup operation eligibility requires `providerLookup.value === 'supported'`,
+  `assuranceAtLeast(..., 'documented')`, `lookupKey === 'executionId'` and
+  `operation === 'lookupByExecutionId'`.
+- Timeouts: inspect/lookup use the remaining reconciliation signal; terminate uses its independent
+  `CLEANUP_TIMEOUT_MS` budget. No operation may extend the execution deadline.
+- Known-ID cleanup remains allowed when intent integrity fails or secrets are unavailable; it does
+  not require request reconstruction, idempotency, or secret resolution.
+- `found` behavior for recovery: creating/running → attempt terminate by ID; failed/destroyed →
+  attempt terminate/absence evidence; do not re-execute the workload; do not wait for a new run.
+- `RecoveryOutcome.cleanup` MUST be confirmed/unknown/failed; `not_attempted` is valid only for
+  no-resource run outcomes, never recovery of a found/absent resource. `RecoveryOutcome.ambiguous`
+  and `unsupported` MUST carry cleanup unknown; `absent` confirmed only with §8 evidence.
 
 A declared-only idempotency (`assurance: 'declared'`) MUST NOT authorize a creating recovery.
 Recovery attempt consumption is one lifecycle claim per pass; a crash after claim consumes the
@@ -643,6 +785,9 @@ Rules:
   case execution is `timed_out`; cleanup evidence follows §8. No success/confirmed claim on timeout.
 - Cancellation race: if caller abort and deadline fire together, teardown still gets its full
   independent budget; record the first terminal reason and cleanup evidence separately.
+- The execution deadline does not itself terminate the provider resource. FER MUST attempt
+  independent teardown; if teardown times out or is unconfirmed, cleanup is unknown/failed. Provider
+  TTL remains a backstop, not evidence of cleanup.
 
 ## 8. Cleanup, termination, absence and teardown budget
 
@@ -657,14 +802,14 @@ type TerminationResult =
 
 type ConfirmedEvidence =
   | { kind:'provider_confirmed_destruction'; providerExecutionId:string; observedAt:string; providerCode?:string; policyRef:string }
-  | { kind:'provider_confirmed_absent'; providerExecutionId:string; observedAt:string; policyRef:string; responseDigest:Digest }
+  | { kind:'provider_confirmed_absent'; subject:CleanupSubject; observedAt:string; policyRef:string; responseDigest:Digest }
   | { kind:'documented_synchronous_deletion'; providerExecutionId:string; policyRef:string; observedAt:string }
-  | { kind:'documented_absent'; providerExecutionId:string; policyRef:string; observedAt:string }
+  | { kind:'documented_absent'; subject:CleanupSubject; policyRef:string; responseDigest:Digest; observedAt:string }
   | { kind:'observed_absent_after_termination'; providerExecutionId:string; attempts:number; firstObservedAt:string; lastObservedAt:string; consistencyWindowMs:number; policyRef:string }
 
 type UnknownEvidence =
-  | { kind:'ambiguous_404'; providerExecutionId:string; observedAt:string; operation:'delete'|'lookup'; detail:string }
-  | { kind:'insufficient_absence'; providerExecutionId:string; observedAt:string; detail:string }
+  | { kind:'ambiguous_404'; subject:CleanupSubject; observedAt:string; operation:'delete'|'lookup'; detail:string }
+  | { kind:'insufficient_absence'; subject:CleanupSubject; observedAt:string; detail:string }
   | { kind:'teardown_unknown'; providerExecutionId?:string; observedAt:string; detail:string }
 
 type FailedEvidence = { kind:'teardown_failed'; providerExecutionId:string; observedAt:string; detail:string }
@@ -679,7 +824,7 @@ type NotAttemptedEvidence =
 type AbsencePolicy = {
   policyId: string
   provider: string
-  operation: 'delete' | 'lookup'
+  operation: 'delete' | 'lookup' | 'inspect'
   acceptedHttpStatus: number[]
   acceptedResponseShape: string   // documented code/shape identifier
   conformanceRef: string
@@ -694,8 +839,16 @@ Rules:
 - `provider_confirmed_absent`, `documented_absent`, `documented_synchronous_deletion` and
   `observed_absent_after_termination` require a registered `policyRef` with matching provider,
   operation, response shape, conformance reference and assurance ≥ documented.
-- DELETE 404 and lookup 404 are distinct `operation` values; a policy for one MUST NOT authorize
-  the other.
+- `CleanupSubject` binds absence evidence: `provider_resource` carries a provider ID;
+  `execution_lookup` carries only the lookup `executionId`. A receipt's confirmed absence MUST use
+  `provider_resource`; `execution_lookup` is valid only in `RecoveryOutcome.absent` and MUST NOT be
+  copied into a receipt. No provider ID may be fabricated for a lookup absence.
+- `AbsencePolicy.operation` must match the subject/operation: `lookup` policies produce
+  `execution_lookup` evidence; `delete` policies produce `provider_resource` evidence. A policy for
+  one MUST NOT authorize the other.
+- DELETE 404, inspect not-found and lookup 404 are distinct `operation` values; a policy for one
+  MUST NOT authorize another. `lookup` policies produce `execution_lookup` subjects; `delete` and
+  `inspect` policies produce `provider_resource` subjects.
 - Endpoint absence, stale routing, authorization masking and unknown provider state are
   `ambiguous_404`/`unknown`; they are not resource absence.
 - `documented_synchronous_deletion` additionally requires a termination capability
@@ -707,6 +860,10 @@ Rules:
 - Examples: DELETE 404 with no registered policy → `{cleanup:'unknown', evidence:{kind:'ambiguous_404', operation:'delete'}}`.
   DELETE 404 with a registered delete policy and conformance evidence → `documented_absent`
   (confirmed). Lookup 404 with only a delete policy → `ambiguous_404`; the operation must match.
+  Lookup absence under a registered lookup policy is represented as
+  `RecoveryOutcome.absent` with `subject:{kind:'execution_lookup', executionId}`, no provider ID,
+  and no receipt. A lookup absence cannot be copied into a receipt; a later known provider ID
+  requires a separate terminate/absence result.
 - `cleanup=confirmed` MUST NOT carry `ambiguous_404`, `insufficient_absence`,
   `teardown_unknown`, `teardown_failed`, `preflight_validation` or `not_created`.
 - `cleanup_not_attempted` is terminal; `cleanup_pending` is the initial state for a resource that
@@ -730,13 +887,16 @@ Rules:
 65,536 each.
 
 ```ts
-type StreamCompleteness = 'complete' | 'truncated' | 'unknown'
+type StreamCompletenessEvidence =
+  | { kind: 'provider_reported'; value: 'complete' | 'truncated'; providerEvidenceRef: string }
+  | { kind: 'adapter_enforced'; value: 'truncated'; reason: 'adapter_budget'; limitBytes: number }
+  | { kind: 'unknown'; reason: 'no_provider_length' | 'no_provider_statement' | 'unverifiable' }
 
 type StreamLimitEvidence = {
   retainedBytes: number
-  observedBytes: number | null
-  completeness: StreamCompleteness
-  truncationReason?: 'adapter_budget' | 'provider_limit' | 'unknown'
+  observedBytes: number          // bytes actually read/retained by the adapter
+  providerTotalBytes?: number    // provider-declared original size, if available
+  completeness: StreamCompletenessEvidence
 }
 
 type OutputLimitEvidence = {
@@ -757,20 +917,28 @@ Rules:
   produce PASS.
 - `retainedBytes` MUST be ≤ its budget; `artifactBytes` MUST be ≤ `maxOutputBytes`; otherwise
   `FAIL`.
-- `observedBytes` is `null` when unavailable; when present it MUST be ≥ `retainedBytes`.
-- `completeness: 'complete'` requires an explicit complete observation (observedBytes equals
-  retainedBytes, or a provider completeness statement) and a supported enforcement mode.
-  `truncated` requires an observed or explicit truncation. Absence of evidence of truncation is
-  `unknown`, never `complete`.
-- Adapter truncation sets `completeness: 'truncated'`, `truncationReason: 'adapter_budget'`; provider
-  truncation requires provider evidence. Unknown completeness adds mandatory limitation
-  `fer.integrity.stream-completeness-unknown`; it does not silently become complete.
+- `observedBytes` is the adapter's locally observed count and MUST be ≥ `retainedBytes`.
+  `providerTotalBytes` is provider-declared and MUST be ≥ `observedBytes` when present.
+- `completeness.kind='provider_reported'` requires a provider evidence reference; `complete` is
+  valid only when the provider explicitly reports complete, or when `providerTotalBytes` equals
+  `observedBytes` and that length is backed by provider evidence. Local `observedBytes ===
+  retainedBytes` is NOT proof of completeness.
+- `completeness.kind='adapter_enforced'` is valid only for `value:'truncated'` with
+  `reason:'adapter_budget'` and the adapter's limit; it proves local truncation, not provider
+  completeness.
+- `completeness.kind='unknown'` covers missing provider length/statement or unverifiable
+  completeness. It MUST NOT be reported as complete. Unknown completeness adds
+  `fer.integrity.stream-completeness-unknown` and makes `output-limit/1` INCOMPLETE; it is never a
+  silent complete result.
+- Provider truncation requires provider evidence; adapter truncation uses `adapter_enforced`.
+  `output-digest/1` is unaffected by stream completeness; it covers artifact bytes only.
 - **Requested limits** are `request.limits`; **enforced mode** is `outputLimits.enforcement`;
   **observed bytes** are `observedBytes`/`completeness`. Evidence cannot redefine requested limits.
   `limits` are mandatory; only the two log budgets have defaults.
 - `fer.check.output-limit/1` checks schema, maxima equality, enforcement, retained bounds,
-  observed-byte consistency and completeness. Missing/malformed evidence is `FAIL`; truncation and
-  unknown completeness add limitations. `PASS` does not imply complete logs.
+  observed-byte consistency and completeness. Missing/malformed evidence is `FAIL`; known
+  truncation is PASS + limitation; unknown completeness is INCOMPLETE + mandatory limitation.
+  `PASS` does not imply complete logs.
 - Stream completeness affects `output-limit/1` (completeness evidence and mandatory limitation). It
   does not change `output-digest/1`, which covers artifact bytes, not stdout/stderr. Unknown
   completeness is never reported as complete.
@@ -802,7 +970,9 @@ type VerificationInput = {
 
 ```ts
 type ExecutionVerdict = 'PASS' | 'FAIL' | 'INCOMPLETE'
-type CleanupVerdict = 'confirmed' | 'unknown' | 'failed' | 'not_attempted'
+type V02CleanupVerdict = 'confirmed' | 'unknown' | 'failed'
+type LegacyCleanupVerdict = V02CleanupVerdict | 'not_attempted'
+type CleanupVerdict = LegacyCleanupVerdict // legacy/serialization union only
 
 type VerificationReport = {
   contractVersion: '0.2'
@@ -811,7 +981,7 @@ type VerificationReport = {
   requestDigest: Digest
   receiptDigest: Digest
   verdict: ExecutionVerdict       // execution evidence only
-  cleanupVerdict: CleanupVerdict  // independent cleanup dimension
+  cleanupVerdict: V02CleanupVerdict // independent cleanup dimension
   checks: VerificationCheck[]
   limitations: Limitation[]
 }
@@ -821,23 +991,31 @@ Rules:
 
 - `verdict` MUST be computed only from execution-scope checks. `cleanup/1` is cleanup-scope and
   does not change `verdict`.
-- `cleanupVerdict` is computed from the receipt's `TerminationResult` and cleanup policy. It is
-  one of confirmed/unknown/failed/not_attempted.
+- `cleanupVerdict` is computed from the bound receipt's `ReceiptCleanupResult` and cleanup policy.
+  For a v0.2 report it is one of confirmed/unknown/failed; `not_attempted` is not a valid v0.2
+  report state.
 - `PASS` MUST NOT imply cleanup confirmation. If cleanup is unknown/failed, the report MUST carry
   `fer.integrity.cleanup-unconfirmed` or `fer.integrity.cleanup-failed`; a consumer requiring
   confirmed cleanup MUST check `cleanupVerdict === 'confirmed'`.
 - Cleanup failures remain visible even when execution evidence passes.
 
-| Cleanup state | `cleanupVerdict` | Mandatory report limitation |
-| --- | --- | --- |
-| `cleanup_confirmed` | `confirmed` | none |
-| `cleanup_unknown` | `unknown` | `fer.integrity.cleanup-unconfirmed` |
-| `cleanup_failed` | `failed` | `fer.integrity.cleanup-failed` |
-| `cleanup_not_attempted` | `not_attempted` | none; consumer must not read as destroyed |
+| Bound receipt cleanup | v0.2 `cleanupVerdict` | Legacy `cleanupVerdict` | Mandatory report limitation |
+| --- | --- | --- | --- |
+| `confirmed` | `confirmed` | `confirmed` | none |
+| `unknown` | `unknown` | `unknown` | `fer.integrity.cleanup-unconfirmed` |
+| `failed` | `failed` | `failed` | `fer.integrity.cleanup-failed` |
+| `not_attempted` | **invalid** | `not_attempted` only if the legacy source explicitly recorded it; otherwise `unknown` | legacy limitation |
 
-- All cleanup states are compatible with an execution `PASS`; execution verdict and cleanup
-  verdict are independent. Consumer admission policy MAY require `cleanupVerdict === 'confirmed'`.
+- A v0.2 report MUST NOT describe `not_attempted` for a bound v0.2 receipt. A receipt cannot legally
+  contain it; a report containing it is invalid and MUST be rejected.
+- `cleanupVerdict` MUST equal the state mapped from the bound receipt's cleanup; a report that
+  describes a different state (including a state the receipt cannot contain) is invalid.
+- All three v0.2 cleanup states are compatible with an execution `PASS`; execution verdict and
+  cleanup verdict are independent. Consumer admission policy MAY require
+  `cleanupVerdict === 'confirmed'`.
 - `cleanupVerdict` never changes `verdict`; `verdict` never changes `cleanupVerdict`.
+- `not_attempted` is valid only for `NotCreatedOutcome`/`PreflightFailedOutcome`, not for a v0.2
+  receipt or v0.2 report.
 - `requestDigest` MUST equal the canonical intent digest of the request. `receiptDigest` MUST equal
   `sha256("fer.receipt.v0.2\n" + JCS(receipt))`.
 - A consumer MUST recompute both digests and reject a report paired with a different request or
@@ -853,7 +1031,7 @@ type LegacyVerificationReport = {
   requestDigest: Digest | null   // null when the v0.1 source has no request binding
   receiptDigest: Digest          // sha256("fer.receipt.v0.1\n" + JCS(v0.1 receipt))
   verdict: 'INCOMPLETE' | 'FAIL'
-  cleanupVerdict: CleanupVerdict
+  cleanupVerdict: LegacyCleanupVerdict
   checks: VerificationCheck[]
   limitations: Limitation[]
 }
@@ -900,12 +1078,12 @@ type VerificationCheck = {
 | `placement/1` | execution | always | request, receipt | Provider in `request.placement.providers` when present; slug equality when specified; config digest equality when specified; missing actual placement → FAIL; absent actual config digest → limitation unless request requires it. |
 | `input-digest/1` | execution | always | request, receipt | Exact key set of `inputDigests` equals request input IDs; each digest equals request digest; extra/missing/mismatch → FAIL. |
 | `output-digest/1` | execution | outputs or `expectedOutput.paths` present | request, receipt, artifact bytes | `null` → NOT_EVALUATED; partial set → NOT_EVALUATED; extra → FAIL; exact set with metadata/digests recomputed → PASS; no output obligation → NOT_APPLICABLE; unresolved `expectedOutput.schema` → NOT_EVALUATED. |
-| `output-limit/1` | execution | always | request, receipt | Evidence maxima equal request limits; enforcement not `unsupported`; retained/artifact bounds; `observedBytes >= retainedBytes` when present; malformed/missing → FAIL; truncation/unknown completeness → limitation. |
+| `output-limit/1` | execution | always | request, receipt | Evidence maxima equal request limits; enforcement not `unsupported`; retained/artifact bounds; observed/provider byte consistency; malformed/missing → FAIL; known truncation → PASS + limitation; unknown completeness → INCOMPLETE + mandatory limitation. |
 | `egress-policy/1` | execution | always | request, receipt | Normalized policy equality; allowlist destinations compared as sets (sorted); mismatch → FAIL. |
 | `lifecycle/1` | execution | always | request, receipt | `endedAt` required for terminal status; `createdAt <= startedAt <= endedAt` when present; `completed` requires `exitCode`; timestamps valid; mismatch/absence → FAIL. |
 | `producer-claims/1` | execution | always | receipt | Exactly exit-code and egress-policy, unique; exit claim matches `exitCode` (`undefined` → NOT_EVALUATED claim); egress claim matches normalized policy; missing/duplicate/unknown/wrong → FAIL. |
 | `capabilities/1` | execution | always | request, receipt, descriptor | `receipt.capabilityDigest` matches descriptor digest; for `deny_all`/allowlist, egress value must be `enforced` (reported_only → INCOMPLETE + limitation; unsupported → FAIL); TTL unsupported → FAIL; termination capability must support the claimed evidence. |
-| `cleanup/1` | cleanup | always | receipt | Valid `TerminationResult`; confirmed evidence rules; `PASS` iff confirmed, `INCOMPLETE` iff unknown/not_attempted, `FAIL` iff failed/invalid; `cleanupVerdict` derived; forbidden evidence → FAIL. |
+| `cleanup/1` | cleanup | always | receipt | Valid `ReceiptCleanupResult`; `not_attempted` in a receipt → FAIL; confirmed absence with `execution_lookup` subject in a receipt → FAIL (no fabricated provider resource); `PASS` iff confirmed, `INCOMPLETE` iff unknown, `FAIL` iff failed/invalid; `cleanupVerdict` derived; forbidden evidence → FAIL. |
 
 Verdict rules:
 
@@ -916,7 +1094,8 @@ Verdict rules:
   other execution checks are always required and cannot be not-applicable.
 - Missing/duplicate/unknown execution check IDs → `FAIL` (not PASS/INCOMPLETE).
 - `cleanup/1` does not affect `verdict`; it produces `cleanupVerdict`. Invalid cleanup evidence →
-  `cleanupVerdict:'failed'` and report limitation; unknown → `cleanupVerdict:'unknown'`.
+  `cleanupVerdict:'failed'` and report limitation; unknown → `cleanupVerdict:'unknown'`. A receipt
+  or v0.2 report containing `not_attempted` fails `cleanup/1` / report validation.
 - `PASS` is attainable with no output bytes only when no output obligation exists; otherwise
   `output-digest/1` is `NOT_EVALUATED` and verdict `INCOMPLETE`.
 
@@ -943,7 +1122,7 @@ Verdict rules:
   NOT_EVALUATED; a declared schema is not ignored. No obligation → NOT_APPLICABLE.
 - **output-limit/1**: require evidence present and schema-valid; maxima equal request limits;
   `enforcement !== 'unsupported'`; `artifactBytes <= maxOutputBytes`; each retained ≤ its budget;
-  `observedBytes >= retainedBytes` when present; otherwise FAIL. Truncation/unknown completeness
+  `observedBytes >= retainedBytes` and provider total consistency; otherwise FAIL. Truncation/unknown completeness
   add limitations; complete requires evidence.
 - **egress-policy/1**: normalize allowlist destinations as a set (sort); compare mode and set to
   request; any mismatch FAIL. `allow_all` equality is mode equality; `deny_all` equality is mode
@@ -959,10 +1138,12 @@ Verdict rules:
   mismatch FAIL. For `deny_all`/`allowlist`, egress `enforced` required; `reported_only` →
   INCOMPLETE + limitation; `unsupported` → FAIL. `allow_all` may pass reported/unsupported with
   limitation. `ttl:'unsupported'` FAIL. `cleanup=confirmed` documented evidence requires a
-  compatible termination value/assurance; otherwise FAIL.
-- **cleanup/1**: parse `TerminationResult` and evidence schema; reject forbidden state/evidence;
-  `PASS` iff confirmed, `INCOMPLETE` iff unknown/not_attempted, `FAIL` iff failed/invalid.
-  `cleanupVerdict` is derived from the same evidence; it does not change execution `verdict`.
+  compatible termination value/assurance; known-ID confirmed evidence requires
+  `providerResourceId.assurance >= documented` (declared-only → FAIL/unconfirmed); otherwise FAIL.
+- **cleanup/1**: parse `ReceiptCleanupResult` and evidence schema; reject forbidden state/evidence;
+  `PASS` iff confirmed, `INCOMPLETE` iff unknown, `FAIL` iff failed/invalid; `not_attempted` or a
+  confirmed `execution_lookup` absence subject in a receipt FAIL. `cleanupVerdict` is derived from
+  the same evidence; it does not change execution `verdict`.
 
 ### 11.2 Required positive/negative predicate vectors
 
@@ -1011,6 +1192,17 @@ external anchor; neither is provided by v0.2.2.
 
 Known-ID cleanup: if `providerExecutionId` is persisted, inspect/terminate by that ID may proceed
 even when intent integrity fails or secrets are unavailable. The result follows §8 evidence rules.
+
+| Integrity state | Creating/idempotency recovery | Known-ID inspect/terminate |
+| --- | --- | --- |
+| schema/version valid, digest matches, secrets resolve | allowed if all §7 gates hold | allowed |
+| schema/version valid, digest mismatch | refused; `intent_integrity_failure`; cleanup unknown | allowed; no intent/secret use |
+| schema/version invalid | refused; limitation; cleanup unknown | allowed if the persisted provider ID is readable independently |
+| no known provider ID | no creating request without valid intent | not available |
+
+A known-ID termination does not require the persisted intent to be trusted; it uses only the
+provider ID and provider policy. If the record cannot be parsed enough to read the ID, no known-ID
+path exists.
 
 Lease:
 
@@ -1124,15 +1316,21 @@ class PreflightValidationError extends Error { outcome: PreflightFailedOutcome }
 ## 16. Conformance requirements
 
 The normative conformance inventory is `docs/fer-v0.2.2-review-package.md` (T-01–T-22 plus
-additional T-23–T-26). It is part of this contract by reference.
+additional T-23–T-31). It is part of this contract by reference.
 
 - Each test MUST define setup, fault, expected outcome, expected report/check result and invariant.
-- v0.2.2 conformance requires T-01–T-26 to pass in at least two independent implementations using
+- v0.2.2 conformance requires T-01–T-31 to pass in at least two independent implementations using
   shared fixtures, plus the canonicalization vectors in §5.1.
 - The current repository has no v0.2.2 implementation; baseline v0.1 tests are not evidence of
   v0.2.2 conformance. This document MUST NOT claim any test has been executed against v0.2.2.
 - Interoperability requirement: two implementations processing identical fixtures MUST produce
   byte-identical canonical intent JSON/digests and identical per-check outcomes/verdicts.
+- **FER contract conformance** is the T-01–T-31 matrix plus §5.1 vectors, run against the fake
+  adapter/controlled fixtures. **Provider adapter conformance** is a separate claim: registered
+  absence policies, capability descriptor, TTL/termination behavior and provider-specific tests.
+  Passing one does not establish the other.
+- A provider-specific policy test (for example T-12) is required for that provider's absence
+  confirmation, but it is not a substitute for the contract-level matrix.
 
 ## 17. Residual risks and open questions
 
