@@ -23,6 +23,28 @@ const sandbox = {
 const jsonResponse = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
+const creatingSandbox = { ...sandbox, status: 'creating', provider: null, slug: null }
+const failedSandbox = { ...sandbox, status: 'failed', end_reason: 'boot failed' }
+const destroyedSandbox = { ...sandbox, status: 'destroyed', ended_at: '2026-12-20T00:00:02.000Z' }
+
+/** A POST/GET/DELETE sequence for wait-running and abort tests. */
+function pollingScenario(options: { get: () => Response; onGet?: () => void; delete?: () => Response }) {
+  const calls: { method: string; url: string }[] = []
+  const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input)
+    const method = init?.method ?? 'GET'
+    calls.push({ method, url })
+    if (url.endsWith('/sandboxes') && method === 'POST') return jsonResponse(creatingSandbox, 201)
+    if (url.includes('/sandboxes/sbx_1') && method === 'GET') {
+      options.onGet?.()
+      return options.get()
+    }
+    if (url.includes('/sandboxes/sbx_1') && method === 'DELETE') return options.delete ? options.delete() : jsonResponse(destroyedSandbox)
+    return jsonResponse({ error: 'not_found', message: 'not found' }, 404)
+  }) as unknown as typeof fetch
+  return { fetchImpl, calls }
+}
+
 describe('Sandcovery adapter', () => {
   test('always sends an explicit egress policy and cleans up a failed create', async () => {
     const calls: { method: string; url: string; body?: unknown; signal?: AbortSignal | null; idempotencyKey?: string }[] = []
@@ -83,18 +105,7 @@ describe('Sandcovery adapter', () => {
   })
 
   test('cleans up the original id when waitRunning reports failed', async () => {
-    const calls: { method: string; url: string }[] = []
-    const creating = { ...sandbox, status: 'creating', provider: null, slug: null }
-    const failed = { ...sandbox, status: 'failed', end_reason: 'boot failed' }
-    const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
-      const url = String(input)
-      const method = init?.method ?? 'GET'
-      calls.push({ method, url })
-      if (url.endsWith('/sandboxes') && method === 'POST') return jsonResponse(creating, 201)
-      if (url.includes('/sandboxes/sbx_1') && method === 'GET') return jsonResponse(failed)
-      if (url.includes('/sandboxes/sbx_1') && method === 'DELETE') return jsonResponse({ ...sandbox, status: 'destroyed', ended_at: '2026-12-20T00:00:02.000Z' })
-      return jsonResponse({ error: 'not_found', message: 'not found' }, 404)
-    }) as unknown as typeof fetch
+    const { fetchImpl, calls } = pollingScenario({ get: () => jsonResponse(failedSandbox) })
     const adapter = new SandcoveryAdapter({ apiKey: 'test', fetch: fetchImpl, pollIntervalMs: 1 })
     const store = new InMemoryArtifactStore({ 'input:hello': new TextEncoder().encode('hello\n') })
     await expect(adapter.create(sampleRequest(), store)).rejects.toMatchObject({ code: 'create_failed' })
@@ -102,18 +113,8 @@ describe('Sandcovery adapter', () => {
   })
 
   test('fails cleanup when waitRunning failed and DELETE is unsuccessful', async () => {
-    const calls: { method: string; url: string }[] = []
-    const creating = { ...sandbox, status: 'creating', provider: null, slug: null }
-    const failed = { ...sandbox, status: 'failed', end_reason: 'boot failed' }
-    const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
-      const url = String(input)
-      const method = init?.method ?? 'GET'
-      calls.push({ method, url })
-      if (url.endsWith('/sandboxes') && method === 'POST') return jsonResponse(creating, 201)
-      if (url.includes('/sandboxes/sbx_1') && method === 'GET') return jsonResponse(failed)
-      if (url.includes('/sandboxes/sbx_1') && method === 'DELETE') return jsonResponse({ error: 'server_error', message: 'delete failed' }, 500)
-      return jsonResponse({ error: 'not_found', message: 'not found' }, 404)
-    }) as unknown as typeof fetch
+    const { fetchImpl, calls } = pollingScenario({ get: () => jsonResponse(failedSandbox),
+      delete: () => jsonResponse({ error: 'server_error', message: 'delete failed' }, 500) })
     const adapter = new SandcoveryAdapter({ apiKey: 'test', fetch: fetchImpl, pollIntervalMs: 1 })
     const store = new InMemoryArtifactStore({ 'input:hello': new TextEncoder().encode('hello\n') })
     await expect(adapter.create(sampleRequest(), store)).rejects.toBeInstanceOf(CleanupFailedError)
@@ -121,21 +122,9 @@ describe('Sandcovery adapter', () => {
   })
 
   test('cleans up by id when the caller aborts during polling sleep', async () => {
-    const calls: { method: string; url: string }[] = []
     const controller = new AbortController()
-    const creating = { ...sandbox, status: 'creating', provider: null, slug: null }
-    const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
-      const url = String(input)
-      const method = init?.method ?? 'GET'
-      calls.push({ method, url })
-      if (url.endsWith('/sandboxes') && method === 'POST') return jsonResponse(creating, 201)
-      if (url.includes('/sandboxes/sbx_1') && method === 'GET') {
-        setTimeout(() => controller.abort(), 10)
-        return jsonResponse(creating)
-      }
-      if (url.includes('/sandboxes/sbx_1') && method === 'DELETE') return jsonResponse({ ...sandbox, status: 'destroyed', ended_at: '2026-12-20T00:00:02.000Z' })
-      return jsonResponse({ error: 'not_found', message: 'not found' }, 404)
-    }) as unknown as typeof fetch
+    const { fetchImpl, calls } = pollingScenario({ get: () => jsonResponse(creatingSandbox),
+      onGet: () => setTimeout(() => controller.abort(), 10) })
     const adapter = new SandcoveryAdapter({ apiKey: 'test', fetch: fetchImpl, pollIntervalMs: 100 })
     const store = new InMemoryArtifactStore({ 'input:hello': new TextEncoder().encode('hello\n') })
     await expect(adapter.create(sampleRequest(), store, controller.signal)).rejects.toThrow('Aborted')
@@ -143,21 +132,10 @@ describe('Sandcovery adapter', () => {
   })
 
   test('returns CleanupFailedError when abort cleanup is not confirmed', async () => {
-    const calls: { method: string; url: string }[] = []
     const controller = new AbortController()
-    const creating = { ...sandbox, status: 'creating', provider: null, slug: null }
-    const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
-      const url = String(input)
-      const method = init?.method ?? 'GET'
-      calls.push({ method, url })
-      if (url.endsWith('/sandboxes') && method === 'POST') return jsonResponse(creating, 201)
-      if (url.includes('/sandboxes/sbx_1') && method === 'GET') {
-        setTimeout(() => controller.abort(), 10)
-        return jsonResponse(creating)
-      }
-      if (url.includes('/sandboxes/sbx_1') && method === 'DELETE') return jsonResponse({ error: 'server_error', message: 'delete failed' }, 500)
-      return jsonResponse({ error: 'not_found', message: 'not found' }, 404)
-    }) as unknown as typeof fetch
+    const { fetchImpl, calls } = pollingScenario({ get: () => jsonResponse(creatingSandbox),
+      onGet: () => setTimeout(() => controller.abort(), 10),
+      delete: () => jsonResponse({ error: 'server_error', message: 'delete failed' }, 500) })
     const adapter = new SandcoveryAdapter({ apiKey: 'test', fetch: fetchImpl, pollIntervalMs: 100 })
     const store = new InMemoryArtifactStore({ 'input:hello': new TextEncoder().encode('hello\n') })
     await expect(adapter.create(sampleRequest(), store, controller.signal)).rejects.toBeInstanceOf(CleanupFailedError)
