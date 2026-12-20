@@ -1,6 +1,6 @@
 /** Append-only JSONL execution ledger. Idempotent by execution id. */
 import { appendFile, mkdir, readFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import type { ExecutionReceipt } from './contract.ts'
 import type { VerificationReport } from './verifier.ts'
 
@@ -10,16 +10,24 @@ export interface LedgerRecord {
   report: VerificationReport
 }
 
+const queues = new Map<string, Promise<void>>()
+
 /** One JSON object per line; a repeated execution id is not appended twice. */
 export class JsonlLedger {
-  /** Serializes record() calls in this process; it is not a cross-process lock. */
-  private tail: Promise<void> = Promise.resolve()
-
   constructor(private readonly path: string) {}
 
   async record(receipt: ExecutionReceipt, report: VerificationReport, now = new Date()): Promise<LedgerRecord> {
-    const run = this.tail.then(() => this.recordOnce(receipt, report, now), () => this.recordOnce(receipt, report, now))
-    this.tail = run.then(() => undefined, () => undefined)
+    // The queue is shared by every instance in this process and keyed by the
+    // normalized path, so two instances writing the same file cannot race the
+    // idempotency check. It is still not a cross-process lock.
+    const key = resolve(this.path)
+    const previous = queues.get(key) ?? Promise.resolve()
+    const run = previous.then(() => this.recordOnce(receipt, report, now), () => this.recordOnce(receipt, report, now))
+    const tail = run.then(() => undefined, () => undefined)
+    queues.set(key, tail)
+    void tail.finally(() => {
+      if (queues.get(key) === tail) queues.delete(key)
+    })
     return run
   }
 

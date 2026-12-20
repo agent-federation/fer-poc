@@ -31,13 +31,14 @@ federation-level trust. Those remain separate concerns.
 - Teardown uses an independent bounded signal, so an already-cancelled request cannot turn TTL
   into the only cleanup mechanism. A failed cleanup is surfaced.
 - Outputs are untrusted data. The verifier recomputes every supplied output, requires the
-  supplied set to match the receipt exactly, and reports `INCOMPLETE` when bytes are missing.
+  supplied set to match the receipt exactly, compares id/path/bytes/mediaType/digest, and
+  reports `INCOMPLETE` when bytes are missing.
 - Output downloads are streamed and cancelled at `maxOutputBytes`; `Content-Length` over the
   limit is rejected before the body is read.
 - `env` is not a capability model. The Sandcovery adapter denies every variable by default and
   forwards only names in `allowedEnv`.
-- The JSONL ledger serializes `record()` calls in one process. It is not a cross-process lock and
-  not tamper-evident.
+- The JSONL ledger serializes `record()` calls process-wide for the same normalized path. It is
+  not a cross-process lock and not tamper-evident.
 - Provider metadata (`provider`, `slug`, `attempts`, cost) is operational evidence, not proof.
 
 ## Quickstart

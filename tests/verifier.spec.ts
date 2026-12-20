@@ -57,6 +57,16 @@ describe('FER verifier', () => {
     expect(verifyExecution(sampleRequest(), sampleReceipt(), [output(), output()]).verdict).toBe('FAIL')
   })
 
+  test('fails when collected artifact metadata disagrees with the receipt', () => {
+    const cases = [
+      { ...output(), path: '/tmp/fer/other.txt' },
+      { ...output(), bytes: 6 },
+      { ...output(), mediaType: 'application/json' },
+      { ...output(), digest: sha256('other') },
+    ]
+    for (const artifact of cases) expect(verifyExecution(sampleRequest(), sampleReceipt(), [artifact]).verdict).toBe('FAIL')
+  })
+
   test('fails when a producer claim disagrees with the computed result', () => {
     const receipt = sampleReceipt({ producerClaims: {
       checkerId: 'fer-poc.test',

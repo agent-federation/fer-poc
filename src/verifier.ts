@@ -116,6 +116,12 @@ export function verifyExecution(
       if (artifacts.length > 0) incomplete.push(`missing artifact for ${output.id}`)
       continue
     }
+    // The collected reference and the receipt must describe the same artifact.
+    if (collected.id !== output.id) outputProblems.push(`${output.id}: artifact id differs`)
+    if (collected.path !== output.path) outputProblems.push(`${output.id}: artifact path differs`)
+    if (collected.bytes !== output.bytes) outputProblems.push(`${output.id}: artifact byte count differs`)
+    if (collected.mediaType !== output.mediaType) outputProblems.push(`${output.id}: artifact mediaType differs`)
+    if (collected.digest !== output.digest) outputProblems.push(`${output.id}: artifact digest differs`)
     if (sha256(collected.data) !== output.digest) outputProblems.push(`${output.id}: recomputed digest differs`)
     if (collected.data.length !== output.bytes) outputProblems.push(`${output.id}: recomputed byte count differs`)
   }

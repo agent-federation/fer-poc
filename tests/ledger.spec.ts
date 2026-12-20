@@ -40,6 +40,20 @@ describe('JSONL ledger', () => {
     expect(await ledger.readAll()).toHaveLength(1)
   })
 
+  test('serializes concurrent records across instances for the same file', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'fer-ledger-'))
+    dirs.push(dir)
+    const file = join(dir, 'ledger.jsonl')
+    const first = new JsonlLedger(file)
+    const second = new JsonlLedger(join(dir, '.', 'ledger.jsonl'))
+    const receipt = sampleReceipt()
+    const results = await Promise.all(Array.from({ length: 10 }, (_, index) =>
+      (index % 2 ? first : second).record(receipt, report(receipt.executionId))))
+    expect(new Set(results.map(item => item.recordedAt)).size).toBe(1)
+    expect(await first.readAll()).toHaveLength(1)
+    expect(await second.readAll()).toHaveLength(1)
+  })
+
   test('returns an empty list when the ledger does not exist', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'fer-ledger-'))
     dirs.push(dir)
