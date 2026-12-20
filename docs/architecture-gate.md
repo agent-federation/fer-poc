@@ -27,9 +27,11 @@ boundaries FER must preserve before DSH sends it real work.
    result, trust the executor, or continue a workflow.
 2. **FER does not own identity or authority.** `executionId`, `taskId` and future participant
    references are opaque bindings. Identity semantics belong to UIA when it is ready.
-3. **FER is not a scheduler.** It runs the bounded request it receives. Retry, queueing, priority
-   and cross-task scheduling stay with the caller unless a future design explicitly adds a
-   lifecycle reconciliation state machine.
+3. **FER is not a scheduler.** It runs the bounded request it receives. FER may perform bounded,
+   policy-defined retries only to reconcile its own provider lifecycle state (ambiguous create,
+   teardown confirmation, TTL/expiry checks). Task retries, task re-execution, queueing, priority
+   and cross-task scheduling remain caller-owned. Lifecycle reconciliation must never become a
+   general-purpose scheduler.
 4. **Provider claims are not attestation.** Provider-reported egress, isolation, attempts and cost
    remain claims. `FER PASS` covers structure, binding, digests and declared checks only.
 5. **Sandcovery is replaceable.** Provider-neutral lifecycle tests must run against an in-memory
