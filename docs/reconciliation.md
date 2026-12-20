@@ -82,6 +82,10 @@ On 2026-12-20, an identical `POST /api/v1/sandboxes` retry with the same `Idempo
 body returned the **same sandbox id** and `created_at` (HTTP 201 both times). The opt-in test is
 `tests/sandcovery.idempotency.e2e.test.ts`.
 
+Once the POST has returned a sandbox id, a later `waitRunning()` failure keeps that id and cleans
+up by it. Only a `destroyed` DELETE response confirms cleanup; any other status or a failed DELETE
+is `CleanupFailedError`, never `cleanup_confirmed`.
+
 `SandcoveryAdapter.recover()` therefore retries the create with the same idempotency key and does
 not upload inputs; reconciliation only needs the resource id to terminate it. This behavior is
 verified for the current provider and must be re-checked if the provider changes.

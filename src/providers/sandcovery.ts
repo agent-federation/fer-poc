@@ -28,7 +28,7 @@ export interface SandcoveryOptions {
 }
 
 export class SandcoveryError extends Error {
-  constructor(message: string, readonly code: string, readonly status: number) {
+  constructor(message: string, readonly code: string, readonly status: number, readonly providerExecutionId?: string) {
     super(message)
     this.name = 'SandcoveryError'
   }
@@ -187,14 +187,22 @@ export class SandcoveryAdapter implements ReconciliationAdapter {
   private async waitRunning(id: string, signal?: AbortSignal): Promise<Sandbox> {
     const deadline = Date.now() + this.waitTimeoutMs
     while (Date.now() < deadline) {
-      const sandbox = await this.json<Sandbox>(`/sandboxes/${id}`, {}, signal)
+      let sandbox: Sandbox
+      try {
+        sandbox = await this.json<Sandbox>(`/sandboxes/${id}`, {}, signal)
+      } catch (error) {
+        // The POST already returned this id. Keep it on the error so create() can clean up.
+        throw error instanceof SandcoveryError
+          ? new SandcoveryError(error.message, error.code, error.status, id)
+          : new SandcoveryError(error instanceof Error ? error.message : String(error), 'wait_failed', 0, id)
+      }
       if (sandbox.status === 'running') return sandbox
       if (sandbox.status === 'failed' || sandbox.status === 'destroyed') {
-        throw new SandcoveryError(`Sandbox ${id} ended before running: ${sandbox.end_reason ?? sandbox.status}`, 'create_failed', 0)
+        throw new SandcoveryError(`Sandbox ${id} ended before running: ${sandbox.end_reason ?? sandbox.status}`, 'create_failed', 0, id)
       }
       await sleep(this.pollIntervalMs, signal)
     }
-    throw new SandcoveryError(`Sandbox ${id} did not reach running within ${this.waitTimeoutMs}ms`, 'create_timeout', 0)
+    throw new SandcoveryError(`Sandbox ${id} did not reach running within ${this.waitTimeoutMs}ms`, 'create_timeout', 0, id)
   }
 
   private async destroySandbox(id: string, signal?: AbortSignal): Promise<Sandbox> {
@@ -256,6 +264,7 @@ export class SandcoveryAdapter implements ReconciliationAdapter {
     } catch (error) {
       // A create that fails after provisioning must not leave a live sandbox behind.
       // Use an independent timeout: the caller's signal may already be aborted.
+      if (!sandboxId && error instanceof SandcoveryError) sandboxId = error.providerExecutionId
       let cleanupError: unknown
       if (sandboxId) {
         try {
