@@ -24,11 +24,13 @@ const jsonResponse = (body: unknown, status = 200): Response =>
 
 describe('Sandcovery adapter', () => {
   test('always sends an explicit egress policy and cleans up a failed create', async () => {
-    const calls: { method: string; url: string; body?: unknown; signal?: AbortSignal | null }[] = []
+    const calls: { method: string; url: string; body?: unknown; signal?: AbortSignal | null; idempotencyKey?: string }[] = []
     const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
       const url = String(input)
       const method = init?.method ?? 'GET'
-      calls.push({ method, url, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined, signal: init?.signal })
+      const headers = new Headers(init?.headers)
+      calls.push({ method, url, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+        signal: init?.signal, idempotencyKey: headers.get('Idempotency-Key') ?? undefined })
       if (url.endsWith('/sandboxes') && method === 'POST') return jsonResponse(sandbox, 201)
       if (url.includes('/files/content') && method === 'PUT') return jsonResponse({ error: 'invalid_request', message: 'upload refused' }, 400)
       if (url.includes('/sandboxes/sbx_1') && method === 'DELETE') return jsonResponse({ ...sandbox, status: 'destroyed', ended_at: '2026-12-20T00:00:02.000Z' })
@@ -44,6 +46,22 @@ describe('Sandcovery adapter', () => {
     const deletion = calls.find(call => call.method === 'DELETE' && call.url.includes('/sandboxes/sbx_1'))
     expect(deletion).toBeDefined()
     expect(deletion?.signal?.aborted).toBe(false)
+  })
+
+  test('recovers with the same idempotency key without uploading inputs', async () => {
+    const calls: { method: string; url: string; idempotencyKey?: string }[] = []
+    const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+      const headers = new Headers(init?.headers)
+      calls.push({ method: init?.method ?? 'GET', url: String(input), idempotencyKey: headers.get('Idempotency-Key') ?? undefined })
+      return jsonResponse(sandbox, 201)
+    }) as unknown as typeof fetch
+    const adapter = new SandcoveryAdapter({ apiKey: 'test', fetch: fetchImpl })
+    const store = new InMemoryArtifactStore({ 'input:hello': new TextEncoder().encode('hello\n') })
+    const execution = await adapter.recover(sampleRequest(), store)
+    expect(execution?.providerExecutionId).toBe('sbx_1')
+    expect(calls.filter(call => call.method === 'POST')).toHaveLength(1)
+    expect(calls.some(call => call.method === 'PUT')).toBe(false)
+    expect(calls[0]?.idempotencyKey).toBe('exec-1')
   })
 
   test('surfaces a create cleanup failure', async () => {

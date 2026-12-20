@@ -11,9 +11,10 @@ import type {
   ArtifactStore,
   CollectedArtifact,
   ExecResult,
-  ExecutionAdapter,
+  ReconciliationAdapter,
 } from '../adapter.ts'
 import type { EgressPolicy, ExecutionCost, ExecutionRequest } from '../contract.ts'
+import { AmbiguousCreateError, CleanupFailedError } from '../errors.ts'
 
 export interface SandcoveryOptions {
   apiKey: string
@@ -63,6 +64,13 @@ const sleep = (ms: number, signal?: AbortSignal): Promise<void> => new Promise((
   signal?.addEventListener('abort', () => { clearTimeout(timer); reject(new Error('Aborted')) }, { once: true })
 })
 
+const isAmbiguousCreate = (error: unknown): boolean =>
+  error instanceof AmbiguousCreateError ||
+  error instanceof TypeError ||
+  (error instanceof Error && error.name === 'AbortError') ||
+  (error instanceof SandcoveryError && error.status >= 500) ||
+  (error instanceof SandcoveryError && error.code === 'create_timeout')
+
 const toApiEgress = (egress: EgressPolicy): Record<string, unknown> => egress.mode === 'allowlist'
   ? { mode: 'allowlist', destinations: [...egress.destinations] }
   : { mode: egress.mode }
@@ -73,7 +81,7 @@ const toCost = (cost: Sandbox['cost']): ExecutionCost | undefined => cost ? {
   ...(cost.rate_card_version === undefined ? {} : { rateCardVersion: cost.rate_card_version }),
 } : undefined
 
-export class SandcoveryAdapter implements ExecutionAdapter {
+export class SandcoveryAdapter implements ReconciliationAdapter {
   readonly name = 'sandcovery'
   private readonly baseUrl: string
   private readonly fetchImpl: typeof fetch
@@ -193,7 +201,7 @@ export class SandcoveryAdapter implements ExecutionAdapter {
     return this.json<Sandbox>(`/sandboxes/${id}`, { method: 'DELETE' }, signal)
   }
 
-  async create(request: ExecutionRequest, store: ArtifactStore, signal?: AbortSignal): Promise<AdapterExecution> {
+  private async submitCreate(request: ExecutionRequest, signal?: AbortSignal): Promise<Sandbox> {
     const env = request.env ?? {}
     const disallowed = Object.keys(env).filter(key => !this.allowedEnv.has(key))
     if (disallowed.length) {
@@ -208,36 +216,44 @@ export class SandcoveryAdapter implements ExecutionAdapter {
     if (request.image) body.image = request.image
     if (Object.keys(env).length) body.env = env
 
+    const created = await this.json<Sandbox>('/sandboxes', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': request.executionId },
+      body: JSON.stringify(body),
+    }, signal)
+    if (!created?.id) throw new AmbiguousCreateError('Sandcovery create returned no sandbox id', request.executionId)
+    const sandbox = created.status === 'running' ? created : await this.waitRunning(created.id, signal)
+    if (!sandbox.provider || !sandbox.slug) throw new SandcoveryError('Sandbox has no provider', 'provider_missing', 0)
+    return sandbox
+  }
+
+  private toExecution(sandbox: Sandbox, request: ExecutionRequest): AdapterExecution {
+    return {
+      provider: sandbox.provider!,
+      slug: sandbox.slug!,
+      providerExecutionId: sandbox.id,
+      request,
+      createdAt: sandbox.created_at,
+      ...(sandbox.started_at ? { startedAt: sandbox.started_at } : {}),
+      expiresAt: sandbox.expires_at,
+      egress: sandbox.egress,
+      ...(toCost(sandbox.cost) ? { cost: toCost(sandbox.cost)! } : {}),
+      ...(sandbox.attempts ? { attempts: sandbox.attempts } : {}),
+    }
+  }
+
+  async create(request: ExecutionRequest, store: ArtifactStore, signal?: AbortSignal): Promise<AdapterExecution> {
     let sandboxId: string | undefined
     try {
-      const created = await this.json<Sandbox>('/sandboxes', {
-        method: 'POST',
-        headers: { 'Idempotency-Key': request.executionId },
-        body: JSON.stringify(body),
-      }, signal)
-      sandboxId = created.id
-      const sandbox = created.status === 'running' ? created : await this.waitRunning(created.id, signal)
-      if (!sandbox.provider || !sandbox.slug) throw new SandcoveryError('Sandbox has no provider', 'provider_missing', 0)
-
+      const sandbox = await this.submitCreate(request, signal)
+      sandboxId = sandbox.id
       for (const input of request.inputs) {
         const bytes = await store.read(input.id)
         if (bytes.length !== input.bytes) throw new SandcoveryError(`Input ${input.id} changed before upload`, 'input_changed', 0)
         if (sha256(bytes) !== input.digest) throw new SandcoveryError(`Input ${input.id} does not match its digest`, 'input_digest_mismatch', 0)
         await this.upload(sandbox.id, input.path, bytes, input.mediaType, signal)
       }
-
-      return {
-        provider: sandbox.provider,
-        slug: sandbox.slug,
-        providerExecutionId: sandbox.id,
-        request,
-        createdAt: sandbox.created_at,
-        ...(sandbox.started_at ? { startedAt: sandbox.started_at } : {}),
-        expiresAt: sandbox.expires_at,
-        egress: sandbox.egress,
-        ...(toCost(sandbox.cost) ? { cost: toCost(sandbox.cost)! } : {}),
-        ...(sandbox.attempts ? { attempts: sandbox.attempts } : {}),
-      }
+      return this.toExecution(sandbox, request)
     } catch (error) {
       // A create that fails after provisioning must not leave a live sandbox behind.
       // Use an independent timeout: the caller's signal may already be aborted.
@@ -249,9 +265,22 @@ export class SandcoveryAdapter implements ExecutionAdapter {
           cleanupError = failure
         }
       }
-      if (cleanupError) throw new AggregateError([error, cleanupError], 'Create failed and cleanup failed')
+      if (cleanupError) throw new CleanupFailedError([error, cleanupError], 'Create failed and cleanup failed')
+      if (!sandboxId && isAmbiguousCreate(error)) {
+        throw new AmbiguousCreateError(`Sandcovery create result is unknown: ${error instanceof Error ? error.message : String(error)}`,
+          request.executionId, { cause: error })
+      }
       throw error
     }
+  }
+
+  /**
+   * Retry the create with the same idempotency key. Sandcovery was observed to return the same
+   * sandbox id for an identical retry (see tests/sandcovery.idempotency.e2e.test.ts); this method
+   * does not upload inputs, because reconciliation only needs to terminate the resource.
+   */
+  async recover(request: ExecutionRequest, _store: ArtifactStore, signal?: AbortSignal): Promise<AdapterExecution | undefined> {
+    return this.toExecution(await this.submitCreate(request, signal), request)
   }
 
   async inspect(execution: AdapterExecution, signal?: AbortSignal): Promise<AdapterStatus> {

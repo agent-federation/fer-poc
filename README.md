@@ -39,6 +39,8 @@ federation-level trust. Those remain separate concerns.
   forwards only names in `allowedEnv`.
 - The JSONL ledger serializes `record()` calls process-wide for the same normalized path. It is
   not a cross-process lock and not tamper-evident.
+- Ambiguous creates and unconfirmed teardowns are persisted in a bounded lifecycle state machine;
+  `cleanup_confirmed`, `cleanup_unknown` and `cleanup_failed` are distinct states.
 - Provider metadata (`provider`, `slug`, `attempts`, cost) is operational evidence, not proof.
 
 ## Quickstart
@@ -121,6 +123,9 @@ execution was correct or safe.
 - The boundary gate before any DSH integration is in
   [docs/architecture-gate.md](docs/architecture-gate.md): FER executes and verifies, DSH decides,
   and provider claims stay claims.
+- Provider-lifecycle reconciliation is described in
+  [docs/reconciliation.md](docs/reconciliation.md): bounded retries, explicit cleanup states, and
+  provider-neutral fake-adapter tests.
 
 ## Layout
 
@@ -131,8 +136,11 @@ src/providers/sandcovery.ts
 src/run.ts               create → exec → collect → terminate → receipt
 src/verifier.ts          FER checks and limitations
 src/ledger.ts            JSONL ledger
+src/lifecycle.ts         bounded provider-lifecycle reconciliation
+src/testing/fake-adapter.ts  provider-neutral fake adapter
 tests/                   unit, mock and opt-in E2B end-to-end tests
 docs/pap-mapping.md      FER evidence → PAP v0.1 mapping and Spike A results
+docs/reconciliation.md   lifecycle state machine and cleanup states
 ```
 
 ## Non-goals
