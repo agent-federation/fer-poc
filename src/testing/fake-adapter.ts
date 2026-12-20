@@ -20,7 +20,7 @@ export interface FakeAdapterOptions {
   create?: 'success' | 'lost_response' | 'fail'
   recover?: 'found' | 'not_found' | 'fail'
   exec?: 'success' | 'fail'
-  terminate?: 'success' | 'fail'
+  terminate?: 'success' | 'fail' | 'failed_status'
 }
 
 interface Resource {
@@ -59,7 +59,7 @@ export class FakeExecutionAdapter implements ReconciliationAdapter {
     return execution
   }
 
-  async recover(request: ExecutionRequest): Promise<AdapterExecution | undefined> {
+  async recover(request: ExecutionRequest, _store?: ArtifactStore, _signal?: AbortSignal): Promise<AdapterExecution | undefined> {
     this.calls.recover += 1
     if (this.options.recover === 'fail') throw new Error('fake recover failed')
     if (this.options.recover === 'not_found') return undefined
@@ -89,6 +89,9 @@ export class FakeExecutionAdapter implements ReconciliationAdapter {
     this.calls.terminate += 1
     this.lastTerminateSignal = signal
     if (this.options.terminate === 'fail') throw new Error('fake terminate failed')
+    if (this.options.terminate === 'failed_status') {
+      return { state: 'failed', startedAt: new Date().toISOString(), endReason: 'provider refused teardown' }
+    }
     const resource = this.resources.get(execution.request.executionId)
     if (resource) resource.terminated = true
     const now = new Date().toISOString()

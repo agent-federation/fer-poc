@@ -10,7 +10,10 @@
 - Lifecycle reconciliation tests use the provider-neutral fake adapter first. Sandcovery is one
   backend, not the definition of the contract.
 - Keep `cleanup_confirmed`, `cleanup_unknown` and `cleanup_failed` distinct. Never report a
-  resource as destroyed without adapter confirmation.
+  resource as destroyed without adapter confirmation; a non-`completed` terminate status is a
+  failure.
+- Lifecycle store instances for the same normalized path share state and a write queue in-process;
+  cross-process locking is still explicitly out of scope.
 - Reconciliation is bounded: no background loop, no task re-execution, no scheduler.
 - Do not build protocol semantics on provider idempotency claims without an experiment or explicit
   documentation; record the result in `docs/reconciliation.md`.

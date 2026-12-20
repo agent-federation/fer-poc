@@ -40,7 +40,8 @@ federation-level trust. Those remain separate concerns.
 - The JSONL ledger serializes `record()` calls process-wide for the same normalized path. It is
   not a cross-process lock and not tamper-evident.
 - Ambiguous creates and unconfirmed teardowns are persisted in a bounded lifecycle state machine;
-  `cleanup_confirmed`, `cleanup_unknown` and `cleanup_failed` are distinct states.
+  `cleanup_confirmed`, `cleanup_unknown` and `cleanup_failed` are distinct states. State is shared
+  by all store instances for the same normalized path in one process.
 - Provider metadata (`provider`, `slug`, `attempts`, cost) is operational evidence, not proof.
 
 ## Quickstart

@@ -222,15 +222,13 @@ export class SandcoveryAdapter implements ReconciliationAdapter {
       body: JSON.stringify(body),
     }, signal)
     if (!created?.id) throw new AmbiguousCreateError('Sandcovery create returned no sandbox id', request.executionId)
-    const sandbox = created.status === 'running' ? created : await this.waitRunning(created.id, signal)
-    if (!sandbox.provider || !sandbox.slug) throw new SandcoveryError('Sandbox has no provider', 'provider_missing', 0)
-    return sandbox
+    return created.status === 'running' ? created : await this.waitRunning(created.id, signal)
   }
 
   private toExecution(sandbox: Sandbox, request: ExecutionRequest): AdapterExecution {
     return {
-      provider: sandbox.provider!,
-      slug: sandbox.slug!,
+      provider: sandbox.provider ?? 'unknown',
+      slug: sandbox.slug ?? 'unknown',
       providerExecutionId: sandbox.id,
       request,
       createdAt: sandbox.created_at,
@@ -247,6 +245,7 @@ export class SandcoveryAdapter implements ReconciliationAdapter {
     try {
       const sandbox = await this.submitCreate(request, signal)
       sandboxId = sandbox.id
+      if (!sandbox.provider || !sandbox.slug) throw new SandcoveryError('Sandbox has no provider', 'provider_missing', 0)
       for (const input of request.inputs) {
         const bytes = await store.read(input.id)
         if (bytes.length !== input.bytes) throw new SandcoveryError(`Input ${input.id} changed before upload`, 'input_changed', 0)

@@ -5,7 +5,7 @@
  * unconfirmed teardown. It does not retry or re-execute tasks, and it is not a scheduler.
  */
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import type { ArtifactStore, ReconciliationAdapter } from './adapter.ts'
 import type { ExecutionRequest } from './contract.ts'
 
@@ -34,20 +34,38 @@ export interface LifecycleRecord {
 
 export type LifecyclePatch = Partial<Omit<LifecycleRecord, 'executionId' | 'request' | 'createdAt'>>
 
-/** Atomic JSON file store, serialized within this process. Not a cross-process lock. */
-export class JsonLifecycleStore {
-  private readonly records = new Map<string, LifecycleRecord>()
-  private loaded = false
-  private loading?: Promise<void>
-  private tail: Promise<void> = Promise.resolve()
+interface SharedLifecycleState {
+  records: Map<string, LifecycleRecord>
+  loaded: boolean
+  loading?: Promise<void>
+  tail: Promise<void>
+}
 
-  constructor(private readonly path: string) {}
+const sharedStates = new Map<string, SharedLifecycleState>()
+
+const sharedState = (path: string): SharedLifecycleState => {
+  const key = resolve(path)
+  let state = sharedStates.get(key)
+  if (!state) {
+    state = { records: new Map(), loaded: false, tail: Promise.resolve() }
+    sharedStates.set(key, state)
+  }
+  return state
+}
+
+/** Atomic JSON file store. All instances for the same normalized path share state and a lock in this process. */
+export class JsonLifecycleStore {
+  private readonly shared: SharedLifecycleState
+
+  constructor(private readonly path: string) {
+    this.shared = sharedState(path)
+  }
 
   private async ensureLoaded(): Promise<void> {
-    if (this.loaded) return
-    this.loading ??= this.loadFile()
-    await this.loading
-    this.loaded = true
+    if (this.shared.loaded) return
+    this.shared.loading ??= this.loadFile()
+    await this.shared.loading
+    this.shared.loaded = true
   }
 
   private async loadFile(): Promise<void> {
@@ -62,20 +80,20 @@ export class JsonLifecycleStore {
     if (!Array.isArray(parsed.records)) throw new Error(`Invalid lifecycle store: ${this.path}`)
     for (const value of parsed.records) {
       const record = value as LifecycleRecord
-      if (typeof record?.executionId === 'string') this.records.set(record.executionId, record)
+      if (typeof record?.executionId === 'string') this.shared.records.set(record.executionId, record)
     }
   }
 
   private async withLock<T>(work: () => Promise<T>): Promise<T> {
-    const run = this.tail.then(work, work)
-    this.tail = run.then(() => undefined, () => undefined)
+    const run = this.shared.tail.then(work, work)
+    this.shared.tail = run.then(() => undefined, () => undefined)
     return run
   }
 
   private async persist(): Promise<void> {
     await mkdir(dirname(this.path), { recursive: true })
     const temporary = `${this.path}.${process.pid}.${Math.random().toString(16).slice(2)}.tmp`
-    const body = { version: 1, records: [...this.records.values()] }
+    const body = { version: 1, records: [...this.shared.records.values()] }
     await writeFile(temporary, `${JSON.stringify(body, null, 2)}\n`, 'utf8')
     await rename(temporary, this.path)
   }
@@ -83,7 +101,7 @@ export class JsonLifecycleStore {
   async begin(request: ExecutionRequest, deadlineMs = 10 * 60_000, now = new Date()): Promise<LifecycleRecord> {
     await this.ensureLoaded()
     return this.withLock(async () => {
-      if (this.records.has(request.executionId)) throw new Error(`Lifecycle record already exists: ${request.executionId}`)
+      if (this.shared.records.has(request.executionId)) throw new Error(`Lifecycle record already exists: ${request.executionId}`)
       const timestamp = now.toISOString()
       const record: LifecycleRecord = {
         executionId: request.executionId,
@@ -97,7 +115,7 @@ export class JsonLifecycleStore {
         deadlineAt: new Date(now.getTime() + deadlineMs).toISOString(),
         attempts: 0,
       }
-      this.records.set(record.executionId, record)
+      this.shared.records.set(record.executionId, record)
       await this.persist()
       return structuredClone(record)
     })
@@ -106,11 +124,11 @@ export class JsonLifecycleStore {
   async update(executionId: string, patch: LifecyclePatch, now = new Date()): Promise<LifecycleRecord> {
     await this.ensureLoaded()
     return this.withLock(async () => {
-      const current = this.records.get(executionId)
+      const current = this.shared.records.get(executionId)
       if (!current) throw new Error(`Unknown lifecycle record: ${executionId}`)
       const updated: LifecycleRecord = { ...current, ...patch, executionId, request: current.request, createdAt: current.createdAt,
         updatedAt: now.toISOString() }
-      this.records.set(executionId, updated)
+      this.shared.records.set(executionId, updated)
       await this.persist()
       return structuredClone(updated)
     })
@@ -118,15 +136,15 @@ export class JsonLifecycleStore {
 
   async get(executionId: string): Promise<LifecycleRecord | undefined> {
     await this.ensureLoaded()
-    await this.tail
-    const record = this.records.get(executionId)
+    await this.shared.tail
+    const record = this.shared.records.get(executionId)
     return record ? structuredClone(record) : undefined
   }
 
   async list(): Promise<LifecycleRecord[]> {
     await this.ensureLoaded()
-    await this.tail
-    return [...this.records.values()].map(record => structuredClone(record))
+    await this.shared.tail
+    return [...this.shared.records.values()].map(record => structuredClone(record))
   }
 
   /** Records that may still own provider resources, including cleanup failures worth retrying. */
@@ -183,8 +201,13 @@ export async function reconcilePending(
 
     const attempt = record.attempts + 1
     const attemptedAt = now.toISOString()
+    // Persist the attempt before calling the provider: a process crash must consume one attempt.
+    await lifecycle.update(record.executionId, { attempts: attempt, lastAttemptAt: attemptedAt }, now)
+    const remaining = Math.max(1, deadline - now.getTime())
+    const attemptSignal = AbortSignal.timeout(remaining)
+    const signal = options.signal ? AbortSignal.any([options.signal, attemptSignal]) : attemptSignal
     try {
-      const execution = await adapter.recover(record.request, artifacts, options.signal)
+      const execution = await adapter.recover(record.request, artifacts, signal)
       if (!execution) {
         const updated = await lifecycle.update(record.executionId, {
           phase: 'cleanup_unknown', cleanup: 'cleanup_unknown', attempts: attempt, lastAttemptAt: attemptedAt,
@@ -195,7 +218,16 @@ export async function reconcilePending(
       }
       try {
         // Recovery may follow an aborted caller, but teardown gets its own bounded signal.
-        await adapter.terminate(execution, AbortSignal.timeout(CLEANUP_TIMEOUT_MS))
+        const termination = await adapter.terminate(execution, AbortSignal.timeout(CLEANUP_TIMEOUT_MS))
+        if (termination.state !== 'completed') {
+          const updated = await lifecycle.update(record.executionId, {
+            phase: 'cleanup_unknown', cleanup: 'cleanup_failed', attempts: attempt, lastAttemptAt: attemptedAt,
+            providerExecutionId: execution.providerExecutionId,
+            lastError: `Teardown reported ${termination.state}${termination.endReason ? `: ${termination.endReason}` : ''}`,
+          }, now)
+          results.push({ executionId: record.executionId, outcome: 'failed', record: updated })
+          continue
+        }
         const updated = await lifecycle.update(record.executionId, {
           phase: 'reconciled', cleanup: 'cleanup_confirmed', attempts: attempt, lastAttemptAt: attemptedAt,
           providerExecutionId: execution.providerExecutionId,

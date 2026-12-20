@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { copyFile, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { AdapterExecution } from '../src/adapter.ts'
 import { AmbiguousCreateError, CleanupFailedError } from '../src/errors.ts'
 import { JsonLifecycleStore, reconcilePending } from '../src/lifecycle.ts'
 import { runExecution } from '../src/run.ts'
@@ -63,6 +64,18 @@ describe('FER lifecycle reconciliation', () => {
     expect(adapter.lastTerminateSignal?.aborted).toBe(false)
   })
 
+  test('does not confirm cleanup when terminate returns a failed status', async () => {
+    const { lifecycle, artifacts, request } = await fixture()
+    const adapter = new FakeExecutionAdapter({ create: 'lost_response', recover: 'found', terminate: 'failed_status' })
+    await expect(runExecution(adapter, request, artifacts, { lifecycle })).rejects.toBeInstanceOf(AmbiguousCreateError)
+
+    const [result] = await reconcilePending(adapter, lifecycle, artifacts)
+    expect(result?.outcome).toBe('failed')
+    expect(await lifecycle.get(request.executionId)).toMatchObject({ cleanup: 'cleanup_failed' })
+    expect((await lifecycle.get(request.executionId))?.lastError).toContain('Teardown reported failed')
+    expect(adapter.liveResources()).toHaveLength(1)
+  })
+
   test('reports cleanup_failed when teardown cannot be confirmed', async () => {
     const { lifecycle, artifacts, request } = await fixture()
     const adapter = new FakeExecutionAdapter({ create: 'lost_response', recover: 'found', terminate: 'fail' })
@@ -72,6 +85,36 @@ describe('FER lifecycle reconciliation', () => {
     expect(result?.outcome).toBe('failed')
     expect(await lifecycle.get(request.executionId)).toMatchObject({ cleanup: 'cleanup_failed' })
     expect(adapter.liveResources()).toHaveLength(1)
+  })
+
+  test('persists an attempt before calling recover', async () => {
+    const { lifecycle, artifacts, request } = await fixture()
+    const adapter = new FakeExecutionAdapter({ create: 'lost_response', recover: 'not_found' })
+    const recover = adapter.recover.bind(adapter)
+    adapter.recover = async (req, store, signal) => {
+      const mid = await lifecycle.get(req.executionId)
+      expect(mid?.attempts).toBe(1)
+      expect(mid?.lastAttemptAt).toBeDefined()
+      return recover(req, store, signal)
+    }
+    await expect(runExecution(adapter, request, artifacts, { lifecycle })).rejects.toBeInstanceOf(AmbiguousCreateError)
+    await reconcilePending(adapter, lifecycle, artifacts)
+    expect((await lifecycle.get(request.executionId))?.attempts).toBe(1)
+  })
+
+  test('bounds recover by the remaining reconciliation deadline', async () => {
+    const { lifecycle, artifacts, request } = await fixture()
+    const adapter = new FakeExecutionAdapter({ create: 'lost_response' })
+    adapter.recover = (_req, _store, signal) => new Promise<AdapterExecution | undefined>((_resolve, reject) => {
+      if (!signal) return reject(new Error('no signal'))
+      signal.addEventListener('abort', () => reject(new Error('aborted by deadline')), { once: true })
+    })
+    await expect(runExecution(adapter, request, artifacts, { lifecycle, lifecycleDeadlineMs: 200 })).rejects.toBeInstanceOf(AmbiguousCreateError)
+    const started = Date.now()
+    const [result] = await reconcilePending(adapter, lifecycle, artifacts)
+    expect(result?.outcome).toBe('unknown')
+    expect(Date.now() - started).toBeLessThan(2_000)
+    expect((await lifecycle.get(request.executionId))?.lastError).toContain('aborted by deadline')
   })
 
   test('expires an old record without making a destroy claim', async () => {
@@ -86,12 +129,21 @@ describe('FER lifecycle reconciliation', () => {
     expect(adapter.liveResources()).toHaveLength(1)
   })
 
-  test('persists the ambiguous state across store instances', async () => {
+  test('shares state across instances for the same normalized path', async () => {
+    const { dir, lifecycle, request } = await fixture()
+    await lifecycle.begin(request)
+    const second = new JsonLifecycleStore(join(dir, '.', 'lifecycle.json'))
+    expect(await second.get(request.executionId)).toMatchObject({ phase: 'creating' })
+  })
+
+  test('reloads persisted state from disk', async () => {
     const { dir, lifecycle, artifacts, request } = await fixture()
     const adapter = new FakeExecutionAdapter({ create: 'lost_response', recover: 'found' })
     await expect(runExecution(adapter, request, artifacts, { lifecycle })).rejects.toBeInstanceOf(AmbiguousCreateError)
 
-    const reopened = new JsonLifecycleStore(join(dir, 'lifecycle.json'))
+    const copy = join(dir, 'lifecycle-copy.json')
+    await copyFile(join(dir, 'lifecycle.json'), copy)
+    const reopened = new JsonLifecycleStore(copy)
     expect(await reopened.get(request.executionId)).toMatchObject({ phase: 'cleanup_unknown', cleanup: 'cleanup_unknown' })
   })
 

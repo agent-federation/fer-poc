@@ -38,21 +38,27 @@ reconcilePending (one bounded pass)
 
 A record is never moved to `cleanup_confirmed` merely because recovery returned nothing. That
 case stays `cleanup_unknown` until the provider can confirm the resource or the deadline passes.
+A `terminate()` call that returns any state other than `completed` is `cleanup_failed`, even when
+it does not throw.
 
 ## Bounds
 
 - `reconcilePending()` performs at most one recovery attempt per pending record per call.
 - `maxAttempts` defaults to 3 and is checked before every attempt.
+- The attempt counter and `lastAttemptAt` are persisted **before** calling `recover()`, so a
+  process crash during recovery still consumes an attempt.
 - Every record has an absolute `deadlineAt` (default 10 minutes after `begin`).
+- The remaining deadline becomes the recovery signal; `recover()` cannot run past it.
 - An exhausted record is `skipped`; an expired record is marked `cleanup_unknown`.
 - There is no background loop, no queue and no infinite polling. The caller decides when to call
   reconciliation again.
 
 ## Persistence
 
-`JsonLifecycleStore` writes one JSON document atomically (temporary file + rename). It serializes
-writes within the process and reloads state across process restarts. It is **not** a cross-process
-lock and it is **not** tamper-evident.
+`JsonLifecycleStore` writes one JSON document atomically (temporary file + rename). All instances
+for the same normalized path share one record map and one write queue in the current process, so
+two instances cannot overwrite each other's in-memory changes. A new process reloads the file from
+disk. It is **not** a cross-process lock and it is **not** tamper-evident.
 
 ## Provider-neutral tests first
 

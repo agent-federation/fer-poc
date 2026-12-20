@@ -48,6 +48,23 @@ describe('Sandcovery adapter', () => {
     expect(deletion?.signal?.aborted).toBe(false)
   })
 
+  test('cleans up when a created sandbox has no provider or slug', async () => {
+    const calls: { method: string; url: string }[] = []
+    const missing = { ...sandbox, provider: null, slug: null }
+    const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      calls.push({ method, url })
+      if (url.endsWith('/sandboxes') && method === 'POST') return jsonResponse(missing, 201)
+      if (url.includes('/sandboxes/sbx_1') && method === 'DELETE') return jsonResponse({ ...sandbox, status: 'destroyed', ended_at: '2026-12-20T00:00:02.000Z' })
+      return jsonResponse({ error: 'not_found', message: 'not found' }, 404)
+    }) as unknown as typeof fetch
+    const adapter = new SandcoveryAdapter({ apiKey: 'test', fetch: fetchImpl })
+    const store = new InMemoryArtifactStore({ 'input:hello': new TextEncoder().encode('hello\n') })
+    await expect(adapter.create(sampleRequest(), store)).rejects.toMatchObject({ code: 'provider_missing' })
+    expect(calls.some(call => call.method === 'DELETE' && call.url.includes('/sandboxes/sbx_1'))).toBe(true)
+  })
+
   test('recovers with the same idempotency key without uploading inputs', async () => {
     const calls: { method: string; url: string; idempotencyKey?: string }[] = []
     const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
