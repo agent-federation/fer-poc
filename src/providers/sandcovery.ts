@@ -1,0 +1,262 @@
+/**
+ * Sandcovery adapter for FER v0.1.
+ *
+ * Sandcovery is a replaceable sandbox control plane. This adapter owns its API key,
+ * always sends an explicit egress policy, and never puts provider credentials in the worker.
+ */
+import { createHash } from 'node:crypto'
+import type {
+  AdapterExecution,
+  AdapterStatus,
+  ArtifactStore,
+  CollectedArtifact,
+  ExecResult,
+  ExecutionAdapter,
+} from '../adapter.ts'
+import type { EgressPolicy, ExecutionCost, ExecutionRequest } from '../contract.ts'
+
+export interface SandcoveryOptions {
+  apiKey: string
+  baseUrl?: string
+  fetch?: typeof fetch
+  /** How long to wait for a created sandbox to reach `running`. */
+  waitTimeoutMs?: number
+  pollIntervalMs?: number
+}
+
+export class SandcoveryError extends Error {
+  constructor(message: string, readonly code: string, readonly status: number) {
+    super(message)
+    this.name = 'SandcoveryError'
+  }
+}
+
+interface Sandbox {
+  id: string
+  status: 'creating' | 'running' | 'paused' | 'destroying' | 'destroyed' | 'failed'
+  provider: string | null
+  slug: string | null
+  created_at: string
+  started_at: string | null
+  ended_at: string | null
+  expires_at: string
+  egress: EgressPolicy
+  cost?: { estimated_micro_usd: number; hourly_micro_usd?: number; rate_card_version?: string }
+  attempts?: unknown[]
+  end_reason?: string | null
+}
+
+interface SandboxExecResult {
+  exit_code: number
+  stdout: string
+  stderr: string
+  duration_ms: number
+}
+
+const sha256 = (bytes: Uint8Array): string => `sha256:${createHash('sha256').update(bytes).digest('hex')}`
+
+const sleep = (ms: number, signal?: AbortSignal): Promise<void> => new Promise((resolve, reject) => {
+  if (signal?.aborted) return reject(new Error('Aborted'))
+  const timer = setTimeout(resolve, ms)
+  signal?.addEventListener('abort', () => { clearTimeout(timer); reject(new Error('Aborted')) }, { once: true })
+})
+
+const toApiEgress = (egress: EgressPolicy): Record<string, unknown> => egress.mode === 'allowlist'
+  ? { mode: 'allowlist', destinations: [...egress.destinations] }
+  : { mode: egress.mode }
+
+const toCost = (cost: Sandbox['cost']): ExecutionCost | undefined => cost ? {
+  estimatedMicroUsd: cost.estimated_micro_usd,
+  ...(cost.hourly_micro_usd === undefined ? {} : { hourlyMicroUsd: cost.hourly_micro_usd }),
+  ...(cost.rate_card_version === undefined ? {} : { rateCardVersion: cost.rate_card_version }),
+} : undefined
+
+export class SandcoveryAdapter implements ExecutionAdapter {
+  readonly name = 'sandcovery'
+  private readonly baseUrl: string
+  private readonly fetchImpl: typeof fetch
+  private readonly waitTimeoutMs: number
+  private readonly pollIntervalMs: number
+
+  constructor(private readonly options: SandcoveryOptions) {
+    if (!options.apiKey) throw new Error('Sandcovery API key is required')
+    this.baseUrl = (options.baseUrl ?? 'https://www.sandcovery.com/api/v1').replace(/\/$/, '')
+    this.fetchImpl = options.fetch ?? fetch
+    this.waitTimeoutMs = options.waitTimeoutMs ?? 180_000
+    this.pollIntervalMs = options.pollIntervalMs ?? 2_000
+  }
+
+  private headers(extra: Record<string, string> = {}): Record<string, string> {
+    return { Authorization: `Bearer ${this.options.apiKey}`, ...extra }
+  }
+
+  private async json<T>(path: string, init: RequestInit = {}, signal?: AbortSignal): Promise<T> {
+    const response = await this.fetchImpl(`${this.baseUrl}${path}`, {
+      ...init,
+      ...(signal ? { signal } : {}),
+      headers: this.headers({ 'Content-Type': 'application/json', ...(init.headers as Record<string, string> | undefined) }),
+    })
+    const text = await response.text()
+    let body: unknown
+    try { body = text ? JSON.parse(text) : undefined } catch { body = text }
+    if (!response.ok) {
+      const error = body as { error?: unknown; message?: unknown } | undefined
+      throw new SandcoveryError(
+        typeof error?.message === 'string' ? error.message : text || response.statusText,
+        typeof error?.error === 'string' ? error.error : 'http_error',
+        response.status,
+      )
+    }
+    return body as T
+  }
+
+  private async upload(providerExecutionId: string, path: string, bytes: Uint8Array, _mediaType: string, signal?: AbortSignal): Promise<void> {
+    const response = await this.fetchImpl(`${this.baseUrl}/sandboxes/${providerExecutionId}/files/content?path=${encodeURIComponent(path)}`, {
+      method: 'PUT',
+      ...(signal ? { signal } : {}),
+      // Sandcovery's file API accepts the transport as raw octet-stream; the
+      // FER media type stays metadata on the artifact, not the PUT content type.
+      headers: this.headers({ 'Content-Type': 'application/octet-stream' }),
+      body: bytes,
+    })
+    if (!response.ok) {
+      const text = await response.text()
+      throw new SandcoveryError(text || response.statusText, 'upload_failed', response.status)
+    }
+  }
+
+  private async download(providerExecutionId: string, path: string, signal?: AbortSignal): Promise<{ bytes: Uint8Array; mediaType: string }> {
+    const response = await this.fetchImpl(`${this.baseUrl}/sandboxes/${providerExecutionId}/files/content?path=${encodeURIComponent(path)}`, {
+      ...(signal ? { signal } : {}),
+      headers: this.headers(),
+    })
+    if (!response.ok) {
+      const text = await response.text()
+      throw new SandcoveryError(text || response.statusText, 'download_failed', response.status)
+    }
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    return { bytes, mediaType: response.headers.get('content-type') ?? 'application/octet-stream' }
+  }
+
+  private async waitRunning(id: string, signal?: AbortSignal): Promise<Sandbox> {
+    const deadline = Date.now() + this.waitTimeoutMs
+    while (Date.now() < deadline) {
+      const sandbox = await this.json<Sandbox>(`/sandboxes/${id}`, {}, signal)
+      if (sandbox.status === 'running') return sandbox
+      if (sandbox.status === 'failed' || sandbox.status === 'destroyed') {
+        throw new SandcoveryError(`Sandbox ${id} ended before running: ${sandbox.end_reason ?? sandbox.status}`, 'create_failed', 0)
+      }
+      await sleep(this.pollIntervalMs, signal)
+    }
+    throw new SandcoveryError(`Sandbox ${id} did not reach running within ${this.waitTimeoutMs}ms`, 'create_timeout', 0)
+  }
+
+  private async destroySandbox(id: string, signal?: AbortSignal): Promise<Sandbox> {
+    return this.json<Sandbox>(`/sandboxes/${id}`, { method: 'DELETE' }, signal)
+  }
+
+  async create(request: ExecutionRequest, store: ArtifactStore, signal?: AbortSignal): Promise<AdapterExecution> {
+    const body: Record<string, unknown> = {
+      slug: request.placement?.slug ?? 'sandcovery/2x4',
+      ttl_seconds: request.limits.ttlSeconds,
+      egress: toApiEgress(request.egress),
+    }
+    if (request.placement?.providers) body.provider = { only: request.placement.providers }
+    if (request.image) body.image = request.image
+    if (request.env) body.env = request.env
+
+    let sandboxId: string | undefined
+    try {
+      const created = await this.json<Sandbox>('/sandboxes', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': request.executionId },
+        body: JSON.stringify(body),
+      }, signal)
+      sandboxId = created.id
+      const sandbox = created.status === 'running' ? created : await this.waitRunning(created.id, signal)
+      if (!sandbox.provider || !sandbox.slug) throw new SandcoveryError('Sandbox has no provider', 'provider_missing', 0)
+
+      for (const input of request.inputs) {
+        const bytes = await store.read(input.id)
+        if (bytes.length !== input.bytes) throw new SandcoveryError(`Input ${input.id} changed before upload`, 'input_changed', 0)
+        if (sha256(bytes) !== input.digest) throw new SandcoveryError(`Input ${input.id} does not match its digest`, 'input_digest_mismatch', 0)
+        await this.upload(sandbox.id, input.path, bytes, input.mediaType, signal)
+      }
+
+      return {
+        provider: sandbox.provider,
+        slug: sandbox.slug,
+        providerExecutionId: sandbox.id,
+        request,
+        createdAt: sandbox.created_at,
+        ...(sandbox.started_at ? { startedAt: sandbox.started_at } : {}),
+        expiresAt: sandbox.expires_at,
+        egress: sandbox.egress,
+        ...(toCost(sandbox.cost) ? { cost: toCost(sandbox.cost)! } : {}),
+        ...(sandbox.attempts ? { attempts: sandbox.attempts } : {}),
+      }
+    } catch (error) {
+      // A create that fails after provisioning must not leave a live sandbox behind.
+      if (sandboxId) await this.destroySandbox(sandboxId).catch(() => { /* best-effort cleanup */ })
+      throw error
+    }
+  }
+
+  async inspect(execution: AdapterExecution, signal?: AbortSignal): Promise<AdapterStatus> {
+    const sandbox = await this.json<Sandbox>(`/sandboxes/${execution.providerExecutionId}`, {}, signal)
+    const state: AdapterStatus['state'] = sandbox.status === 'running' ? 'running'
+      : sandbox.status === 'creating' ? 'provisioning'
+      : sandbox.status === 'destroyed' ? 'completed'
+      : 'failed'
+    return {
+      state,
+      ...(sandbox.started_at ? { startedAt: sandbox.started_at } : {}),
+      ...(sandbox.ended_at ? { endedAt: sandbox.ended_at } : {}),
+      ...(sandbox.end_reason ? { endReason: sandbox.end_reason } : {}),
+      ...(toCost(sandbox.cost) ? { cost: toCost(sandbox.cost)! } : {}),
+      ...(sandbox.attempts ? { attempts: sandbox.attempts } : {}),
+    }
+  }
+
+  async exec(execution: AdapterExecution, command: string, timeoutSeconds: number, signal?: AbortSignal): Promise<ExecResult> {
+    const result = await this.json<SandboxExecResult>(`/sandboxes/${execution.providerExecutionId}/exec`, {
+      method: 'POST',
+      body: JSON.stringify({ command, cwd: execution.request.cwd ?? undefined, timeout_seconds: timeoutSeconds }),
+    }, signal)
+    return {
+      exitCode: result.exit_code,
+      stdout: result.stdout,
+      stderr: result.stderr,
+      durationMs: result.duration_ms,
+    }
+  }
+
+  async collect(execution: AdapterExecution, paths: string[], maxBytes: number, signal?: AbortSignal): Promise<CollectedArtifact[]> {
+    const artifacts: CollectedArtifact[] = []
+    let remaining = maxBytes
+    for (const path of paths) {
+      const { bytes, mediaType } = await this.download(execution.providerExecutionId, path, signal)
+      if (bytes.length > remaining) throw new SandcoveryError(`Output ${path} exceeds the remaining output budget`, 'output_too_large', 0)
+      remaining -= bytes.length
+      artifacts.push({ id: `output:${path}`, path, mediaType, bytes: bytes.length, digest: sha256(bytes), data: bytes })
+    }
+    return artifacts
+  }
+
+  async terminate(execution: AdapterExecution, signal?: AbortSignal): Promise<AdapterStatus> {
+    try {
+      const sandbox = await this.destroySandbox(execution.providerExecutionId, signal)
+      return {
+        state: sandbox.status === 'destroyed' ? 'completed' : 'failed',
+        ...(sandbox.started_at ? { startedAt: sandbox.started_at } : {}),
+        ...(sandbox.ended_at ? { endedAt: sandbox.ended_at } : {}),
+        ...(sandbox.end_reason ? { endReason: sandbox.end_reason } : {}),
+        ...(toCost(sandbox.cost) ? { cost: toCost(sandbox.cost)! } : {}),
+        ...(sandbox.attempts ? { attempts: sandbox.attempts } : {}),
+      }
+    } catch (error) {
+      if (error instanceof SandcoveryError && error.status === 404) return { state: 'completed', endReason: 'already_destroyed' }
+      throw error
+    }
+  }
+}

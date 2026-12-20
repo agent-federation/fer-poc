@@ -1,0 +1,26 @@
+{
+  "name": "@agent-federation/fer-poc",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Federated Execution Runtime PoC: bounded remote execution with ephemeral workers and a Sandcovery adapter",
+  "license": "Apache-2.0",
+  "engines": {
+    "bun": ">=1.4.0",
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "test:e2e": "bun test tests/sandcovery.e2e.test.ts",
+    "check": "bun run typecheck && bun test"
+  },
+  "dependencies": {
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.3.3",
+    "@types/node": "^22.20.0",
+    "typescript": "^5.9.3"
+  }
+}

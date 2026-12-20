@@ -1,0 +1,122 @@
+# FER PoC — Federated Execution Runtime
+
+A small, provider-neutral proof of concept for bounded remote execution with ephemeral workers.
+
+**Status:** Stage 1 prototype. Not a federation standard, not production-ready, and not an authorization mechanism.
+
+This repository is the standalone PoC proposed in
+[Agent Federation RFC #46](https://github.com/agent-federation/.github/issues/46). It keeps the
+FER contract independent of any one sandbox provider and treats provider metadata as claims, not
+as attestation.
+
+## What it does
+
+- **Contract:** a versioned `ExecutionRequest` (task envelope) and `ExecutionReceipt`.
+- **Adapter boundary:** `create`, `inspect`, `exec`, `collect`, `terminate`.
+- **Sandcovery adapter:** the first replaceable backend. It always sends an explicit egress
+  policy and never places the Sandcovery API key in the worker.
+- **Verifier:** checks task binding, input digests, output digests (when bytes are supplied),
+  egress policy, lifecycle, output bounds, and producer-claim consistency.
+- **Ledger:** append-only JSONL records, idempotent by `executionId`.
+
+The verifier deliberately does **not** claim semantic correctness, provider isolation, or
+federation-level trust. Those remain separate concerns.
+
+## Safety model
+
+- The worker receives only task inputs. The Sandcovery API key stays in the adapter/control plane.
+- `egress` is always explicit. Omitting it at the provider would default to `allow_all`, so the
+  adapter always sends a policy; a provider that cannot enforce it fails the create.
+- A create that fails after provisioning destroys the sandbox before throwing.
+- Outputs are untrusted data. The verifier recomputes digests when it has the bytes and reports
+  `fer.integrity.outputs-not-recomputed` when it does not.
+- Provider metadata (`provider`, `slug`, `attempts`, cost) is operational evidence, not proof.
+
+## Quickstart
+
+```bash
+bun install
+bun run check
+```
+
+The unit suite includes a mocked Sandcovery adapter and a fake execution adapter. Live tests are
+opt-in:
+
+```bash
+SANDCOVERY_API_KEY="$(cat ~/.config/sandcovery.key)" bun run test:e2e
+```
+
+The live test creates an `e2b/2x4` sandbox with `egress: deny_all`, runs a bounded command,
+collects two output files, verifies the receipt, and destroys the sandbox. It skips when
+`SANDCOVERY_API_KEY` is not set.
+
+## Contract sketch
+
+```ts
+const request: ExecutionRequest = {
+  ferVersion: '0.1',
+  executionId: 'exec-...',
+  taskId: 'task-...',
+  policyVersion: 'fer-poc-0',
+  inputs: [{ id: 'input:repo', path: '/tmp/fer/input.txt', digest: 'sha256:...', bytes: 17, mediaType: 'text/plain' }],
+  command: 'cat /tmp/fer/input.txt',
+  cwd: '/tmp/fer',
+  limits: { ttlSeconds: 300, commandTimeoutSeconds: 60, maxOutputBytes: 65536 },
+  egress: { mode: 'deny_all' },
+  placement: { slug: 'e2b/2x4' },
+  expectedOutput: { paths: ['/tmp/fer/out.txt'] },
+}
+```
+
+The receipt binds the execution to the request and records the provider's result, cost and
+producer claims. FER artifact digests are plain SHA-256; PAP export re-hashes under PAP's
+domain-separated identities.
+
+## Verification boundaries
+
+`verifyExecution(request, receipt, artifacts)` returns `PASS`, `FAIL` or `INCOMPLETE` with named
+checks and limitations. It does not return a single `verified` boolean.
+
+It checks:
+
+- `fer.check.task-binding/1`
+- `fer.check.input-digest/1`
+- `fer.check.output-digest/1`
+- `fer.check.egress-policy/1`
+- `fer.check.lifecycle/1`
+- `fer.check.output-bounds/1`
+- `fer.check.producer-claims/1`
+
+It always reports limitations for provider claims, semantic correctness, and isolation. A `PASS`
+means the packaged facts are internally consistent, not that the execution was correct or safe.
+
+## Relationship to the federation
+
+- [RFC #46](https://github.com/agent-federation/.github/issues/46) defines the FER direction.
+- **PAP is an evidence envelope, not the FER runtime contract.** A real E2B Stage 0 receipt was
+  packaged as PAP v0.1 and verified with `@agent-federation/pap-verifier@0.1.0`:
+  digest integrity passed, tampering failed, and a custom `pap.check.fer-execution/1` was
+  `UNSUPPORTED`. See [docs/pap-mapping.md](docs/pap-mapping.md).
+- UIA identity is intentionally not a dependency. FER IDs are opaque strings; a UIA mapping can be
+  added when UIA reaches a stable release.
+
+## Layout
+
+```text
+src/contract.ts          ExecutionRequest, ExecutionReceipt, schemas
+src/adapter.ts           provider-neutral adapter boundary
+src/providers/sandcovery.ts
+src/run.ts               create → exec → collect → terminate → receipt
+src/verifier.ts          FER checks and limitations
+src/ledger.ts            JSONL ledger
+tests/                   unit, mock and opt-in E2B end-to-end tests
+docs/pap-mapping.md      FER evidence → PAP v0.1 mapping and Spike A results
+```
+
+## Non-goals
+
+- A federation-wide execution standard or a released SDK.
+- A general-purpose job scheduler, persistent agent runtime, or worker marketplace.
+- Provider attestation, semantic correctness, or authorization.
+- Moving the DSH coordinator into a sandbox.
+- Treating a PAP `PASS` as proof that an execution was correct.
