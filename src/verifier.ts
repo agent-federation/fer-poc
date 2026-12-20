@@ -73,7 +73,8 @@ export function verifyExecution(
   const limitations: VerificationLimitation[] = [
     { code: 'fer.trust.provider-claims-unverified', detail: 'Provider metadata is not attestation' },
     { code: 'fer.semantic.correctness-not-evaluated', detail: 'The verifier does not evaluate semantic correctness' },
-    { code: 'fer.trust.isolation-not-verified', detail: 'Provider isolation and egress enforcement are not independently attested' },
+    { code: 'fer.trust.isolation-not-verified', detail: 'Provider isolation is not independently attested' },
+    { code: 'fer.trust.egress-enforcement-unverified', detail: 'The declared egress policy was not independently tested by the verifier' },
   ]
 
   // Task binding: the receipt must describe the request it claims to answer.
@@ -94,22 +95,44 @@ export function verifyExecution(
   checks.push(check('fer.check.input-digest/1', inputProblems.length ? 'FAIL' : 'PASS', inputProblems.join('; ') || undefined))
 
   // Output digests: structural checks, plus recomputation when bytes are supplied.
+  // Supplied bytes must match the receipt's output set exactly; a partial set is
+  // incomplete verification, never PASS.
   const outputProblems: string[] = []
+  const incomplete: string[] = []
+  const outputIds = new Set(receipt.outputs.map(output => output.id))
+  if (outputIds.size !== receipt.outputs.length) outputProblems.push('receipt has duplicate output ids')
+  const seenArtifacts = new Set<string>()
+  for (const artifact of artifacts) {
+    if (seenArtifacts.has(artifact.id)) outputProblems.push(`duplicate artifact ${artifact.id}`)
+    seenArtifacts.add(artifact.id)
+    if (!outputIds.has(artifact.id)) outputProblems.push(`unexpected artifact ${artifact.id}`)
+  }
   const byId = new Map(artifacts.map(artifact => [artifact.id, artifact]))
   if (artifacts.length === 0) limitations.push({ code: 'fer.integrity.outputs-not-recomputed', detail: 'No output bytes were supplied to the verifier' })
   for (const output of receipt.outputs) {
     if (!/^sha256:[0-9a-f]{64}$/.test(output.digest)) outputProblems.push(`${output.id}: invalid digest`)
     const collected = byId.get(output.id)
-    if (collected) {
-      if (sha256(collected.data) !== output.digest) outputProblems.push(`${output.id}: recomputed digest differs`)
-      if (collected.data.length !== output.bytes) outputProblems.push(`${output.id}: recomputed byte count differs`)
+    if (!collected) {
+      if (artifacts.length > 0) incomplete.push(`missing artifact for ${output.id}`)
+      continue
     }
+    // The collected reference and the receipt must describe the same artifact.
+    if (collected.id !== output.id) outputProblems.push(`${output.id}: artifact id differs`)
+    if (collected.path !== output.path) outputProblems.push(`${output.id}: artifact path differs`)
+    if (collected.bytes !== output.bytes) outputProblems.push(`${output.id}: artifact byte count differs`)
+    if (collected.mediaType !== output.mediaType) outputProblems.push(`${output.id}: artifact mediaType differs`)
+    if (collected.digest !== output.digest) outputProblems.push(`${output.id}: artifact digest differs`)
+    if (sha256(collected.data) !== output.digest) outputProblems.push(`${output.id}: recomputed digest differs`)
+    if (collected.data.length !== output.bytes) outputProblems.push(`${output.id}: recomputed byte count differs`)
   }
   for (const expected of request.expectedOutput?.paths ?? []) {
     if (!receipt.outputs.some(output => output.path === expected)) outputProblems.push(`missing expected output ${expected}`)
   }
-  checks.push(check('fer.check.output-digest/1', outputProblems.length ? 'FAIL' : artifacts.length ? 'PASS' : 'NOT_EVALUATED',
-    outputProblems.join('; ') || (artifacts.length ? undefined : 'Output bytes were not supplied')))
+  if (incomplete.length) limitations.push({ code: 'fer.integrity.outputs-incomplete', detail: incomplete.join('; ') })
+  const outputDetail = [...outputProblems, ...incomplete].join('; ')
+  checks.push(check('fer.check.output-digest/1',
+    outputProblems.length ? 'FAIL' : incomplete.length || artifacts.length === 0 ? 'NOT_EVALUATED' : 'PASS',
+    outputDetail || (artifacts.length ? undefined : 'Output bytes were not supplied')))
 
   // Egress policy must be the one the request asked for, not a widened default.
   checks.push(check('fer.check.egress-policy/1', isDeepStrictEqual(receipt.egress, request.egress) ? 'PASS' : 'FAIL',

@@ -9,6 +9,8 @@ class FakeAdapter implements ExecutionAdapter {
   readonly name = 'fake'
   terminated = 0
   failExec = false
+  failTerminate = false
+  lastTerminateSignal?: AbortSignal
 
   async create(request: ExecutionRequest, _store: ArtifactStore): Promise<AdapterExecution> {
     return {
@@ -37,8 +39,10 @@ class FakeAdapter implements ExecutionAdapter {
       digest: sha256('done\n'), data }]
   }
 
-  async terminate(): Promise<AdapterStatus> {
+  async terminate(_execution: AdapterExecution, signal?: AbortSignal): Promise<AdapterStatus> {
     this.terminated += 1
+    this.lastTerminateSignal = signal
+    if (this.failTerminate) throw new Error('cleanup failed')
     return { state: 'completed', startedAt: '2026-12-20T00:00:01.000Z', endedAt: '2026-12-20T00:00:02.000Z', endReason: 'destroyed' }
   }
 }
@@ -59,6 +63,26 @@ describe('FER runner', () => {
     adapter.failExec = true
     const store = new InMemoryArtifactStore({ 'input:hello': new TextEncoder().encode('hello\n') })
     await expect(runExecution(adapter, sampleRequest(), store)).rejects.toThrow('exec failed')
+    expect(adapter.terminated).toBe(1)
+  })
+
+  test('cleans up with an independent signal after cancellation', async () => {
+    const adapter = new FakeAdapter()
+    adapter.failExec = true
+    const controller = new AbortController()
+    controller.abort()
+    const store = new InMemoryArtifactStore({ 'input:hello': new TextEncoder().encode('hello\n') })
+    await expect(runExecution(adapter, sampleRequest(), store, { signal: controller.signal })).rejects.toThrow('exec failed')
+    expect(adapter.terminated).toBe(1)
+    expect(adapter.lastTerminateSignal?.aborted).toBe(false)
+  })
+
+  test('surfaces a cleanup failure instead of hiding it', async () => {
+    const adapter = new FakeAdapter()
+    adapter.failExec = true
+    adapter.failTerminate = true
+    const store = new InMemoryArtifactStore({ 'input:hello': new TextEncoder().encode('hello\n') })
+    await expect(runExecution(adapter, sampleRequest(), store)).rejects.toBeInstanceOf(AggregateError)
     expect(adapter.terminated).toBe(1)
   })
 })

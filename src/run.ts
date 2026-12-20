@@ -4,6 +4,8 @@ import type { ArtifactRef, ExecutionReceipt, ExecutionRequest } from './contract
 import { FER_VERSION } from './contract.ts'
 import { verifyExecution, type VerificationReport } from './verifier.ts'
 
+const CLEANUP_TIMEOUT_MS = 30_000
+
 export interface RunOptions {
   signal?: AbortSignal
 }
@@ -84,7 +86,15 @@ export async function runExecution(
     const report = verifyExecution(request, receipt, artifacts)
     return { receipt, report, artifacts }
   } catch (error) {
-    if (cleanup) await adapter.terminate(cleanup, signal).catch(() => { /* best-effort cleanup */ })
+    if (cleanup) {
+      try {
+        // The caller's signal may already be aborted. Teardown gets its own bounded
+        // signal so cancellation cannot turn TTL into the only cleanup mechanism.
+        await adapter.terminate(cleanup, AbortSignal.timeout(CLEANUP_TIMEOUT_MS))
+      } catch (cleanupError) {
+        throw new AggregateError([error, cleanupError], 'Execution failed and cleanup failed')
+      }
+    }
     throw error
   }
 }

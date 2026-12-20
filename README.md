@@ -28,8 +28,17 @@ federation-level trust. Those remain separate concerns.
 - `egress` is always explicit. Omitting it at the provider would default to `allow_all`, so the
   adapter always sends a policy; a provider that cannot enforce it fails the create.
 - A create that fails after provisioning destroys the sandbox before throwing.
-- Outputs are untrusted data. The verifier recomputes digests when it has the bytes and reports
-  `fer.integrity.outputs-not-recomputed` when it does not.
+- Teardown uses an independent bounded signal, so an already-cancelled request cannot turn TTL
+  into the only cleanup mechanism. A failed cleanup is surfaced.
+- Outputs are untrusted data. The verifier recomputes every supplied output, requires the
+  supplied set to match the receipt exactly, compares id/path/bytes/mediaType/digest, and
+  reports `INCOMPLETE` when bytes are missing.
+- Output downloads are streamed and cancelled at `maxOutputBytes`; `Content-Length` over the
+  limit is rejected before the body is read.
+- `env` is not a capability model. The Sandcovery adapter denies every variable by default and
+  forwards only names in `allowedEnv`.
+- The JSONL ledger serializes `record()` calls process-wide for the same normalized path. It is
+  not a cross-process lock and not tamper-evident.
 - Provider metadata (`provider`, `slug`, `attempts`, cost) is operational evidence, not proof.
 
 ## Quickstart
@@ -87,8 +96,18 @@ It checks:
 - `fer.check.output-bounds/1`
 - `fer.check.producer-claims/1`
 
-It always reports limitations for provider claims, semantic correctness, and isolation. A `PASS`
-means the packaged facts are internally consistent, not that the execution was correct or safe.
+`fer.check.egress-policy/1` compares the requested policy with the policy the provider reports.
+It is a consistency check, not proof of enforcement. Egress evidence has four distinct layers:
+
+1. policy requested by FER;
+2. policy reported by the provider;
+3. policy independently probed in a test;
+4. policy independently attested.
+
+FER currently verifies layer 1 against layer 2 and can record a layer-3 probe; it does not provide
+layer 4. It always reports limitations for provider claims, semantic correctness, isolation and
+egress enforcement. A `PASS` means the packaged facts are internally consistent, not that the
+execution was correct or safe.
 
 ## Relationship to the federation
 
