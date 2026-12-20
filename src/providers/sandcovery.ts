@@ -259,7 +259,10 @@ export class SandcoveryAdapter implements ReconciliationAdapter {
       let cleanupError: unknown
       if (sandboxId) {
         try {
-          await this.destroySandbox(sandboxId, AbortSignal.timeout(30_000))
+          const destroyed = await this.destroySandbox(sandboxId, AbortSignal.timeout(30_000))
+          if (destroyed.status !== 'destroyed') {
+            cleanupError = new SandcoveryError(`Teardown reported ${destroyed.status}`, 'cleanup_unconfirmed', 0)
+          }
         } catch (failure) {
           cleanupError = failure
         }

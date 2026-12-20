@@ -30,9 +30,17 @@ export interface LifecycleRecord {
   providerExecutionId?: string
   lastError?: string
   lastAttemptAt?: string
+  /** In-process claim; a live lease prevents a second reconciliation pass from processing the record. */
+  leaseUntil?: string
 }
 
 export type LifecyclePatch = Partial<Omit<LifecycleRecord, 'executionId' | 'request' | 'createdAt'>>
+
+export type ClaimResult =
+  | { status: 'claimed'; record: LifecycleRecord }
+  | { status: 'skipped'; record: LifecycleRecord }
+  | { status: 'expired'; record: LifecycleRecord }
+  | { status: 'missing' }
 
 interface SharedLifecycleState {
   records: Map<string, LifecycleRecord>
@@ -126,12 +134,51 @@ export class JsonLifecycleStore {
     return this.withLock(async () => {
       const current = this.shared.records.get(executionId)
       if (!current) throw new Error(`Unknown lifecycle record: ${executionId}`)
-      const updated: LifecycleRecord = { ...current, ...patch, executionId, request: current.request, createdAt: current.createdAt,
-        updatedAt: now.toISOString() }
+      const updated: LifecycleRecord = this.recordUpdate(current, patch, now)
       this.shared.records.set(executionId, updated)
       await this.persist()
       return structuredClone(updated)
     })
+  }
+
+  /** Atomically claim one reconciliation attempt under the shared write lock. */
+  async claimAttempt(executionId: string, maxAttempts: number, leaseMs: number, now = new Date()): Promise<ClaimResult> {
+    await this.ensureLoaded()
+    return this.withLock(async () => {
+      const current = this.shared.records.get(executionId)
+      if (!current) return { status: 'missing' }
+      if (current.cleanup === 'cleanup_confirmed' || current.phase === 'reconciled') {
+        return { status: 'skipped', record: structuredClone(current) }
+      }
+      const lease = current.leaseUntil ? Date.parse(current.leaseUntil) : Number.NaN
+      if (Number.isFinite(lease) && lease > now.getTime()) return { status: 'skipped', record: structuredClone(current) }
+
+      const deadline = Date.parse(current.deadlineAt)
+      if (!Number.isFinite(deadline) || deadline <= now.getTime()) {
+        const expired = this.recordUpdate(current, {
+          phase: 'cleanup_unknown', cleanup: 'cleanup_unknown', leaseUntil: undefined,
+          lastAttemptAt: now.toISOString(), lastError: 'reconciliation deadline expired',
+        }, now)
+        this.shared.records.set(executionId, expired)
+        await this.persist()
+        return { status: 'expired', record: structuredClone(expired) }
+      }
+      if (current.attempts >= maxAttempts) return { status: 'skipped', record: structuredClone(current) }
+
+      const claimed = this.recordUpdate(current, {
+        attempts: current.attempts + 1,
+        lastAttemptAt: now.toISOString(),
+        leaseUntil: new Date(now.getTime() + leaseMs).toISOString(),
+      }, now)
+      this.shared.records.set(executionId, claimed)
+      await this.persist()
+      return { status: 'claimed', record: structuredClone(claimed) }
+    })
+  }
+
+  private recordUpdate(current: LifecycleRecord, patch: LifecyclePatch, now: Date): LifecycleRecord {
+    return { ...current, ...patch, executionId: current.executionId, request: current.request, createdAt: current.createdAt,
+      updatedAt: now.toISOString() }
   }
 
   async get(executionId: string): Promise<LifecycleRecord | undefined> {
@@ -185,33 +232,32 @@ export async function reconcilePending(
   const now = options.now ?? new Date()
   const results: ReconcileResult[] = []
   for (const record of await lifecycle.pending()) {
-    if (record.attempts >= maxAttempts) {
-      results.push({ executionId: record.executionId, outcome: 'skipped', record })
+    const deadline = Date.parse(record.deadlineAt)
+    const leaseMs = Math.max(30_000, Number.isFinite(deadline) ? deadline - now.getTime() + 30_000 : 30_000)
+    const claim = await lifecycle.claimAttempt(record.executionId, maxAttempts, leaseMs, now)
+    if (claim.status === 'missing') continue
+    if (claim.status === 'skipped') {
+      results.push({ executionId: record.executionId, outcome: 'skipped', record: claim.record })
       continue
     }
-    const deadline = Date.parse(record.deadlineAt)
-    if (!Number.isFinite(deadline) || deadline <= now.getTime()) {
-      const expired = await lifecycle.update(record.executionId, {
-        phase: 'cleanup_unknown', cleanup: 'cleanup_unknown', lastAttemptAt: now.toISOString(),
-        lastError: 'reconciliation deadline expired',
-      }, now)
-      results.push({ executionId: record.executionId, outcome: 'expired', record: expired })
+    if (claim.status === 'expired') {
+      results.push({ executionId: record.executionId, outcome: 'expired', record: claim.record })
       continue
     }
 
-    const attempt = record.attempts + 1
-    const attemptedAt = now.toISOString()
-    // Persist the attempt before calling the provider: a process crash must consume one attempt.
-    await lifecycle.update(record.executionId, { attempts: attempt, lastAttemptAt: attemptedAt }, now)
-    const remaining = Math.max(1, deadline - now.getTime())
+    const claimed = claim.record
+    const attempt = claimed.attempts
+    const attemptedAt = claimed.lastAttemptAt ?? now.toISOString()
+    const claimedDeadline = Date.parse(claimed.deadlineAt)
+    const remaining = Math.max(1, Number.isFinite(claimedDeadline) ? claimedDeadline - now.getTime() : 1)
     const attemptSignal = AbortSignal.timeout(remaining)
     const signal = options.signal ? AbortSignal.any([options.signal, attemptSignal]) : attemptSignal
     try {
-      const execution = await adapter.recover(record.request, artifacts, signal)
+      const execution = await adapter.recover(claimed.request, artifacts, signal)
       if (!execution) {
         const updated = await lifecycle.update(record.executionId, {
           phase: 'cleanup_unknown', cleanup: 'cleanup_unknown', attempts: attempt, lastAttemptAt: attemptedAt,
-          lastError: 'Provider could not confirm whether the resource exists',
+          leaseUntil: undefined, lastError: 'Provider could not confirm whether the resource exists',
         }, now)
         results.push({ executionId: record.executionId, outcome: 'unknown', record: updated })
         continue
@@ -222,7 +268,7 @@ export async function reconcilePending(
         if (termination.state !== 'completed') {
           const updated = await lifecycle.update(record.executionId, {
             phase: 'cleanup_unknown', cleanup: 'cleanup_failed', attempts: attempt, lastAttemptAt: attemptedAt,
-            providerExecutionId: execution.providerExecutionId,
+            leaseUntil: undefined, providerExecutionId: execution.providerExecutionId,
             lastError: `Teardown reported ${termination.state}${termination.endReason ? `: ${termination.endReason}` : ''}`,
           }, now)
           results.push({ executionId: record.executionId, outcome: 'failed', record: updated })
@@ -230,20 +276,20 @@ export async function reconcilePending(
         }
         const updated = await lifecycle.update(record.executionId, {
           phase: 'reconciled', cleanup: 'cleanup_confirmed', attempts: attempt, lastAttemptAt: attemptedAt,
-          providerExecutionId: execution.providerExecutionId,
+          leaseUntil: undefined, providerExecutionId: execution.providerExecutionId,
         }, now)
         results.push({ executionId: record.executionId, outcome: 'recovered', record: updated })
       } catch (error) {
         const updated = await lifecycle.update(record.executionId, {
           phase: 'cleanup_unknown', cleanup: 'cleanup_failed', attempts: attempt, lastAttemptAt: attemptedAt,
-          lastError: errorText(error),
+          leaseUntil: undefined, lastError: errorText(error),
         }, now)
         results.push({ executionId: record.executionId, outcome: 'failed', record: updated })
       }
     } catch (error) {
       const updated = await lifecycle.update(record.executionId, {
         phase: 'cleanup_unknown', cleanup: 'cleanup_unknown', attempts: attempt, lastAttemptAt: attemptedAt,
-        lastError: errorText(error),
+        leaseUntil: undefined, lastError: errorText(error),
       }, now)
       results.push({ executionId: record.executionId, outcome: 'unknown', record: updated })
     }

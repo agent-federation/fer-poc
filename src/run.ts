@@ -127,20 +127,26 @@ export async function runExecution(
       throw error
     }
     if (cleanup) {
+      let cleanupError: unknown
       try {
         // The caller's signal may already be aborted. Teardown gets its own bounded
         // signal so cancellation cannot turn TTL into the only cleanup mechanism.
-        await adapter.terminate(cleanup, AbortSignal.timeout(CLEANUP_TIMEOUT_MS))
-        if (lifecycle && begun) {
+        const termination = await adapter.terminate(cleanup, AbortSignal.timeout(CLEANUP_TIMEOUT_MS))
+        if (termination.state !== 'completed') {
+          cleanupError = new Error(`Teardown reported ${termination.state}${termination.endReason ? `: ${termination.endReason}` : ''}`)
+        } else if (lifecycle && begun) {
           await lifecycle.update(request.executionId, { phase: 'failed', cleanup: 'cleanup_confirmed',
-            lastError: errorText(error) }).catch(() => { /* preserve the original error */ })
+            lastError: errorText(error) })
         }
-      } catch (cleanupError) {
+      } catch (failure) {
+        cleanupError = failure
+      }
+      if (cleanupError) {
         if (lifecycle && begun) {
           await lifecycle.update(request.executionId, { phase: 'cleanup_unknown', cleanup: 'cleanup_failed',
-            lastError: errorText(cleanupError) }).catch(() => { /* preserve the aggregate */ })
+            lastError: errorText(cleanupError) }).catch(() => { /* preserve the cleanup failure */ })
         }
-        throw new AggregateError([error, cleanupError], 'Execution failed and cleanup failed')
+        throw new CleanupFailedError([error, cleanupError], 'Execution failed and cleanup was not confirmed')
       }
     } else if (lifecycle && begun) {
       // A non-ambiguous create error means the adapter did not produce a known resource.

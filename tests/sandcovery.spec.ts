@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { CleanupFailedError } from '../src/errors.ts'
 import { SandcoveryAdapter, SandcoveryError } from '../src/providers/sandcovery.ts'
 import type { AdapterExecution } from '../src/adapter.ts'
 import { InMemoryArtifactStore } from '../src/store.ts'
@@ -79,6 +80,23 @@ describe('Sandcovery adapter', () => {
     expect(calls.filter(call => call.method === 'POST')).toHaveLength(1)
     expect(calls.some(call => call.method === 'PUT')).toBe(false)
     expect(calls[0]?.idempotencyKey).toBe('exec-1')
+  })
+
+  test('does not confirm a create cleanup that still reports destroying', async () => {
+    const calls: { method: string; url: string }[] = []
+    const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      calls.push({ method, url })
+      if (url.endsWith('/sandboxes') && method === 'POST') return jsonResponse(sandbox, 201)
+      if (url.includes('/files/content') && method === 'PUT') return jsonResponse({ error: 'invalid_request', message: 'upload refused' }, 400)
+      if (url.includes('/sandboxes/sbx_1') && method === 'DELETE') return jsonResponse({ ...sandbox, status: 'destroying' })
+      return jsonResponse({ error: 'not_found', message: 'not found' }, 404)
+    }) as unknown as typeof fetch
+    const adapter = new SandcoveryAdapter({ apiKey: 'test', fetch: fetchImpl })
+    const store = new InMemoryArtifactStore({ 'input:hello': new TextEncoder().encode('hello\n') })
+    await expect(adapter.create(sampleRequest(), store)).rejects.toBeInstanceOf(CleanupFailedError)
+    expect(calls.some(call => call.method === 'DELETE' && call.url.includes('/sandboxes/sbx_1'))).toBe(true)
   })
 
   test('surfaces a create cleanup failure', async () => {

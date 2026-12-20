@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import type { AdapterExecution, AdapterStatus, ArtifactStore, CollectedArtifact, ExecutionAdapter } from '../src/adapter.ts'
 import type { ExecutionRequest } from '../src/contract.ts'
+import { CleanupFailedError } from '../src/errors.ts'
 import { runExecution } from '../src/run.ts'
 import { InMemoryArtifactStore } from '../src/store.ts'
 import { sampleRequest, sha256 } from './fixtures.ts'
@@ -10,6 +11,7 @@ class FakeAdapter implements ExecutionAdapter {
   terminated = 0
   failExec = false
   failTerminate = false
+  terminateState: AdapterStatus['state'] = 'completed'
   lastTerminateSignal?: AbortSignal
 
   async create(request: ExecutionRequest, _store: ArtifactStore): Promise<AdapterExecution> {
@@ -43,7 +45,8 @@ class FakeAdapter implements ExecutionAdapter {
     this.terminated += 1
     this.lastTerminateSignal = signal
     if (this.failTerminate) throw new Error('cleanup failed')
-    return { state: 'completed', startedAt: '2026-12-20T00:00:01.000Z', endedAt: '2026-12-20T00:00:02.000Z', endReason: 'destroyed' }
+    return { state: this.terminateState, startedAt: '2026-12-20T00:00:01.000Z', endedAt: '2026-12-20T00:00:02.000Z',
+      endReason: this.terminateState === 'completed' ? 'destroyed' : 'provider refused teardown' }
   }
 }
 
@@ -75,6 +78,15 @@ describe('FER runner', () => {
     await expect(runExecution(adapter, sampleRequest(), store, { signal: controller.signal })).rejects.toThrow('exec failed')
     expect(adapter.terminated).toBe(1)
     expect(adapter.lastTerminateSignal?.aborted).toBe(false)
+  })
+
+  test('does not confirm cleanup when terminate returns failed', async () => {
+    const adapter = new FakeAdapter()
+    adapter.failExec = true
+    adapter.terminateState = 'failed'
+    const store = new InMemoryArtifactStore({ 'input:hello': new TextEncoder().encode('hello\n') })
+    await expect(runExecution(adapter, sampleRequest(), store)).rejects.toBeInstanceOf(CleanupFailedError)
+    expect(adapter.terminated).toBe(1)
   })
 
   test('surfaces a cleanup failure instead of hiding it', async () => {

@@ -41,7 +41,8 @@ federation-level trust. Those remain separate concerns.
   not a cross-process lock and not tamper-evident.
 - Ambiguous creates and unconfirmed teardowns are persisted in a bounded lifecycle state machine;
   `cleanup_confirmed`, `cleanup_unknown` and `cleanup_failed` are distinct states. State is shared
-  by all store instances for the same normalized path in one process.
+  by all store instances for the same normalized path in one process; a reconciliation pass claims
+  a bounded lease before calling the provider.
 - Provider metadata (`provider`, `slug`, `attempts`, cost) is operational evidence, not proof.
 
 ## Quickstart

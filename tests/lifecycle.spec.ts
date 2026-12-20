@@ -76,6 +76,28 @@ describe('FER lifecycle reconciliation', () => {
     expect(adapter.liveResources()).toHaveLength(1)
   })
 
+  test('claims one reconciliation attempt under concurrent passes', async () => {
+    const { lifecycle, artifacts, request } = await fixture()
+    const adapter = new FakeExecutionAdapter({ create: 'lost_response', recover: 'found' })
+    const recover = adapter.recover.bind(adapter)
+    let recoverCalls = 0
+    adapter.recover = async (req, store, signal) => {
+      recoverCalls += 1
+      await new Promise(resolve => setTimeout(resolve, 100))
+      return recover(req, store, signal)
+    }
+    await expect(runExecution(adapter, request, artifacts, { lifecycle })).rejects.toBeInstanceOf(AmbiguousCreateError)
+
+    const [first, second] = await Promise.all([
+      reconcilePending(adapter, lifecycle, artifacts),
+      reconcilePending(adapter, lifecycle, artifacts),
+    ])
+    expect(recoverCalls).toBe(1)
+    expect([...first, ...second].filter(result => result.outcome === 'recovered')).toHaveLength(1)
+    expect(await lifecycle.get(request.executionId)).toMatchObject({ cleanup: 'cleanup_confirmed', attempts: 1 })
+    expect(adapter.liveResources()).toHaveLength(0)
+  })
+
   test('reports cleanup_failed when teardown cannot be confirmed', async () => {
     const { lifecycle, artifacts, request } = await fixture()
     const adapter = new FakeExecutionAdapter({ create: 'lost_response', recover: 'found', terminate: 'fail' })
@@ -153,6 +175,13 @@ describe('FER lifecycle reconciliation', () => {
     adapter.create = async () => { throw new CleanupFailedError([new Error('create failed'), new Error('cleanup failed')]) }
     await expect(runExecution(adapter, request, artifacts, { lifecycle })).rejects.toBeInstanceOf(CleanupFailedError)
     expect(await lifecycle.get(request.executionId)).toMatchObject({ phase: 'cleanup_unknown', cleanup: 'cleanup_failed' })
+  })
+
+  test('marks cleanup_failed when execution cleanup returns failed status', async () => {
+    const { lifecycle, artifacts, request } = await fixture()
+    const adapter = new FakeExecutionAdapter({ create: 'success', exec: 'fail', terminate: 'failed_status' })
+    await expect(runExecution(adapter, request, artifacts, { lifecycle })).rejects.toBeInstanceOf(CleanupFailedError)
+    expect(await lifecycle.get(request.executionId)).toMatchObject({ cleanup: 'cleanup_failed' })
   })
 
   test('marks a non-ambiguous create failure as cleanup_confirmed', async () => {

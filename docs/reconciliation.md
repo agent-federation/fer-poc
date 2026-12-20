@@ -45,8 +45,11 @@ it does not throw.
 
 - `reconcilePending()` performs at most one recovery attempt per pending record per call.
 - `maxAttempts` defaults to 3 and is checked before every attempt.
-- The attempt counter and `lastAttemptAt` are persisted **before** calling `recover()`, so a
-  process crash during recovery still consumes an attempt.
+- A pass atomically claims a record (increments `attempts`, sets `lastAttemptAt` and a bounded
+  `leaseUntil`) under the shared lock. A concurrent pass skips a live lease, so one claim produces
+  at most one provider call.
+- The claim is persisted **before** calling `recover()`, so a process crash during recovery still
+  consumes an attempt; the lease expires if that process never returns.
 - Every record has an absolute `deadlineAt` (default 10 minutes after `begin`).
 - The remaining deadline becomes the recovery signal; `recover()` cannot run past it.
 - An exhausted record is `skipped`; an expired record is marked `cleanup_unknown`.
