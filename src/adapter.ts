@@ -51,7 +51,11 @@ export interface CollectedArtifact extends ArtifactRef {
 
 export interface ExecutionAdapter {
   readonly name: string
-  /** Create the execution and upload every declared input. Returns once the execution can run. */
+  /**
+   * Create the execution and upload every declared input. Returns once the execution can run.
+   * Throw `AmbiguousCreateError` when the provider may have created a resource but no usable id
+   * reached the adapter; a plain error asserts that no resource was created.
+   */
   create(request: ExecutionRequest, store: ArtifactStore, signal?: AbortSignal): Promise<AdapterExecution>
   inspect(execution: AdapterExecution, signal?: AbortSignal): Promise<AdapterStatus>
   /** Run the declared command. A non-zero exit code is a result, not an adapter failure. */
@@ -60,6 +64,20 @@ export interface ExecutionAdapter {
   collect(execution: AdapterExecution, paths: string[], maxBytes: number, signal?: AbortSignal): Promise<CollectedArtifact[]>
   terminate(execution: AdapterExecution, signal?: AbortSignal): Promise<AdapterStatus>
 }
+
+/**
+ * An adapter that can recover an execution by its idempotency key after an ambiguous create.
+ *
+ * `undefined` means the provider cannot establish whether the resource exists. It must not be
+ * treated as proof that nothing was created.
+ */
+export interface ReconciliationAdapter extends ExecutionAdapter {
+  recover(request: ExecutionRequest, store: ArtifactStore, signal?: AbortSignal): Promise<AdapterExecution | undefined>
+}
+
+/** Narrow an adapter to one that supports lifecycle recovery. */
+export const canReconcile = (adapter: ExecutionAdapter): adapter is ReconciliationAdapter =>
+  typeof (adapter as Partial<ReconciliationAdapter>).recover === 'function'
 
 /** Limits the adapter may apply on its own; the request remains authoritative. */
 export type AdapterLimits = Pick<ExecutionLimits, 'ttlSeconds' | 'commandTimeoutSeconds' | 'maxOutputBytes'>
