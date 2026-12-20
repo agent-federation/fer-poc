@@ -118,6 +118,9 @@ execution was correct or safe.
   `UNSUPPORTED`. See [docs/pap-mapping.md](docs/pap-mapping.md).
 - UIA identity is intentionally not a dependency. FER IDs are opaque strings; a UIA mapping can be
   added when UIA reaches a stable release.
+- The boundary gate before any DSH integration is in
+  [docs/architecture-gate.md](docs/architecture-gate.md): FER executes and verifies, DSH decides,
+  and provider claims stay claims.
 
 ## Layout
 
