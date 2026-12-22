@@ -123,11 +123,11 @@ $ tsc --noEmit
 (exit 0)
 
 $ bun test tests/mvp
-161 pass, 0 fail, 579 expect() calls
+161 pass, 0 fail, 578 expect() calls
 Ran 161 tests across 11 files.
 
 $ bun run check
-210 pass, 2 skip, 0 fail, 709 expect() calls
+210 pass, 2 skip, 0 fail, 708 expect() calls
 Ran 212 tests across 19 files.
 
 $ bun scripts/mvp/acceptance.ts --manifest docs/mvp/m2a-acceptance.manifest.json \
