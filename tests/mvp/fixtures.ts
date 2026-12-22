@@ -15,11 +15,16 @@ import { sampleReceipt, sampleRequest, sha256 } from '../fixtures.ts'
 export const NOW = '2026-12-22T00:00:00.000Z'
 export const REQUEST_DIGEST = sha256('request-line')
 
+/** A sandbox path that is not a publicly writable host directory. */
+const SANDBOX = '/sandbox/fer'
+const INPUT_PATH = `${SANDBOX}/input.txt`
+const OUTPUT_PATH = `${SANDBOX}/out.txt`
+
 const artifactBytes = new TextEncoder().encode('done\n')
 
 export const collectedArtifacts: CollectedArtifact[] = [{
-  id: 'output:/tmp/fer/out.txt',
-  path: '/tmp/fer/out.txt',
+  id: `output:${OUTPUT_PATH}`,
+  path: OUTPUT_PATH,
   mediaType: 'text/plain',
   bytes: artifactBytes.length,
   digest: sha256('done\n'),
@@ -32,9 +37,21 @@ export const mvpArtifacts: MvpArtifact[] = collectedArtifacts.map(({ data, ...re
   data: Buffer.from(data).toString('base64'),
 }))
 
-export const executionReceipt = sampleReceipt({ createdAt: NOW, startedAt: NOW, endedAt: NOW })
+export const executionReceipt = sampleReceipt({
+  createdAt: NOW,
+  startedAt: NOW,
+  endedAt: NOW,
+  outputs: sampleReceipt().outputs.map(output => ({ ...output, id: `output:${OUTPUT_PATH}`, path: OUTPUT_PATH })),
+})
 
-export const ferReport: MvpVerificationReport = verifyExecution(sampleRequest(), executionReceipt, collectedArtifacts)
+const baseRequest = sampleRequest()
+const sandboxRequest = sampleRequest({
+  cwd: SANDBOX,
+  inputs: baseRequest.inputs.map(input => ({ ...input, path: INPUT_PATH })),
+  expectedOutput: { paths: [OUTPUT_PATH] },
+})
+
+export const ferReport: MvpVerificationReport = verifyExecution(sandboxRequest, executionReceipt, collectedArtifacts)
 
 export const confirmedTermination: TerminationResult = {
   cleanup: 'confirmed',

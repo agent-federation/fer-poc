@@ -24,7 +24,7 @@ function requestWith(entries: InputSpec[]): MvpRequest {
       policyVersion: 'fer-mvp-0',
       inputs: entries.map((entry, index) => ({
         id: entry.id,
-        path: `/tmp/fer/${index}.bin`,
+        path: `/sandbox/fer/${index}.bin`,
         digest: sha256Digest(entry.bytes),
         bytes: entry.bytes.length,
         mediaType: 'application/octet-stream',

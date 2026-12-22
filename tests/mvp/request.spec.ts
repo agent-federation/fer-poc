@@ -120,7 +120,7 @@ describe('MVP request line', () => {
   test('rejects more than 16 inputs (v0.1 cap)', () => {
     const value = exampleObject()
     value.request.inputs = Array.from({ length: 17 }, (_, index) => ({
-      ...value.request.inputs[0], id: `input:${index}`, path: `/tmp/fer/${index}.txt`,
+      ...value.request.inputs[0], id: `input:${index}`, path: `/sandbox/fer/${index}.txt`,
     }))
     value.inputData = value.request.inputs.map((input: { id: string }) => ({
       id: input.id, encoding: 'base64', data: 'aGVsbG8K',

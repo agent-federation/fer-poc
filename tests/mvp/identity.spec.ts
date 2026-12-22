@@ -16,10 +16,10 @@ function requestObject(provider = 'sandcovery', data = Buffer.from(payload).toSt
       taskId: 'task-1',
       policyVersion: 'fer-mvp-0',
       inputs: [{
-        id: 'input:hello', path: '/tmp/fer/input.txt', digest: sha256Digest(payload),
+        id: 'input:hello', path: '/sandbox/fer/input.txt', digest: sha256Digest(payload),
         bytes: payload.length, mediaType: 'text/plain',
       }],
-      command: 'cat /tmp/fer/input.txt',
+      command: 'cat /sandbox/fer/input.txt',
       limits: { ttlSeconds: 300, commandTimeoutSeconds: 60, maxOutputBytes: 65536 },
       egress: { mode: 'deny_all' },
     },
