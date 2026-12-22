@@ -2764,7 +2764,7 @@
       "id": "ADV-01",
       "title": "Invalid inventory: capabilities/1 missing, output-digest/1 N/A, all others PASS",
       "admission": "ADMITTED",
-      "valid_inventory": true,
+      "valid_inventory": false,
       "source_reachable": {
         "flag": false,
         "note": "missing required check ID; rejected by \u00a711 before any aggregate is valid"
@@ -3035,7 +3035,7 @@
       "id": "ADV-02",
       "title": "Invalid inventory: capabilities/1 NOT_APPLICABLE (N/A is O-01/output-digest only)",
       "admission": "ADMITTED",
-      "valid_inventory": true,
+      "valid_inventory": false,
       "source_reachable": {
         "flag": false,
         "note": "NOT_APPLICABLE is permitted only for output-digest/1 under O-01 (\u00a711, \u00a711.3)"
@@ -3456,7 +3456,7 @@
           "context_dependent_predicates": [
             {
               "predicate": "\u00a711.3 O-05a-f/O-13 schema refs/O-14/O-15/O-16 schema validation",
-              "status": "NOT_EVALUATED (context prohibited)"
+              "status": "DISCARDED (mutation)"
             }
           ],
           "recorded_independent_outcome": "FAIL",
@@ -3602,14 +3602,14 @@
     },
     {
       "id": "ADV-04",
-      "title": "Unreachable abstraction: ADMISSION_FAIL with all 11 execution checks PASS",
+      "title": "ADMISSION_FAIL: synthetic all-PASS counterfactual vs source-derived outcomes",
       "admission": "ADMISSION_FAIL",
       "valid_inventory": true,
       "source_reachable": {
-        "flag": false,
-        "note": "output-limit/1, capabilities/1 and cleanup/1 are forced FAIL under ADMISSION_FAIL; this state is an abstraction artifact, not source-reachable."
+        "flag": true,
+        "note": "The source-derived vector is reachable under ADMISSION_FAIL: independent checks pass, mixed checks are forced FAIL."
       },
-      "validity": "UNREACHABLE",
+      "validity": "VALID",
       "state": {
         "execution_checks": {
           "contract/1": "PASS",
@@ -3620,11 +3620,11 @@
           "egress-policy/1": "PASS",
           "lifecycle/1": "PASS",
           "producer-claims/1": "PASS",
-          "output-digest/1": "PASS",
-          "output-limit/1": "PASS",
-          "capabilities/1": "PASS"
+          "output-digest/1": "FAIL",
+          "output-limit/1": "FAIL",
+          "capabilities/1": "FAIL"
         },
-        "cleanup/1": "PASS"
+        "cleanup/1": "FAIL"
       },
       "predicate_records": {
         "contract/1": {
@@ -3736,18 +3736,19 @@
           "classification": "mixed",
           "independent_predicates": [
             {
-              "predicate": "\u00a711.3 independent rows",
+              "predicate": "artifact metadata/digest reconciliation",
               "outcome": "PASS"
             }
           ],
           "context_dependent_predicates": [
             {
-              "predicate": "\u00a711.3 O-05a-f/O-13 schema refs/O-14/O-15/O-16 schema validation",
-              "status": "NOT_EVALUATED (context prohibited)"
+              "predicate": "schema validation (schema obligation present)",
+              "status": "FORCED FAIL"
             }
           ],
           "recorded_independent_outcome": "PASS",
-          "check_outcome": "PASS"
+          "check_outcome": "FAIL",
+          "note": "The retained independent PASS is not promoted: the context-dependent predicate forces the check FAIL (D1-C)."
         },
         "output-limit/1": {
           "check": "output-limit/1",
@@ -3765,7 +3766,7 @@
             }
           ],
           "recorded_independent_outcome": "PASS",
-          "check_outcome": "PASS"
+          "check_outcome": "FAIL"
         },
         "capabilities/1": {
           "check": "capabilities/1",
@@ -3783,77 +3784,77 @@
             }
           ],
           "recorded_independent_outcome": "PASS",
-          "check_outcome": "PASS"
+          "check_outcome": "FAIL"
         }
       },
       "cleanup_record": {
         "check": "cleanup/1",
         "scope": "cleanup",
         "classification": "mixed",
-        "recorded_independent_outcome": "PASS",
+        "recorded_independent_outcome": "FAIL",
         "context_dependent_predicates": "FORCED FAIL",
-        "check_outcome": "PASS",
-        "cleanupVerdict": "confirmed"
+        "check_outcome": "FAIL",
+        "cleanupVerdict": "failed"
       },
-      "mandatory_limitations": [],
+      "mandatory_limitations": [
+        {
+          "code": "fer.trust.verifier-context-invalid"
+        },
+        {
+          "code": "fer.integrity.cleanup-failed"
+        }
+      ],
       "aggregation": {
-        "step7_literal": "UNDEFINED",
-        "step7_owner_d7a2": "UNDEFINED",
+        "step7_literal": "FAIL",
+        "step7_owner_d7a2": "FAIL",
         "s110_report_aggregate": "FAIL"
       },
       "serialization": {
-        "cleanupVerdict": "confirmed",
+        "cleanupVerdict": "failed",
         "literal": {
           "semantics": "literal",
           "valid": false,
           "errors": [
-            "verdict None is not in ExecutionVerdict",
-            "confirmed cleanup under non-admitted context is forbidden"
+            "verdict None is not in ExecutionVerdict"
           ],
-          "expected_verdict": "UNDEFINED",
-          "cleanup_expected": "confirmed"
+          "expected_verdict": "FAIL",
+          "cleanup_expected": "failed"
         },
         "owner_d7a2": {
           "semantics": "owner_d7a2",
           "valid": false,
           "errors": [
-            "verdict None is not in ExecutionVerdict",
-            "confirmed cleanup under non-admitted context is forbidden"
+            "verdict None is not in ExecutionVerdict"
           ],
-          "expected_verdict": "UNDEFINED",
-          "cleanup_expected": "confirmed"
+          "expected_verdict": "FAIL",
+          "cleanup_expected": "failed"
         },
         "literal_candidates": {
           "PASS": {
             "semantics": "literal",
             "valid": false,
             "errors": [
-              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)",
-              "PASS under non-admitted context is forbidden",
-              "confirmed cleanup under non-admitted context is forbidden"
+              "verdict 'PASS' != pipeline result 'FAIL'",
+              "PASS under non-admitted context is forbidden"
             ],
-            "expected_verdict": "UNDEFINED",
-            "cleanup_expected": "confirmed"
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "failed"
           },
           "INCOMPLETE": {
             "semantics": "literal",
             "valid": false,
             "errors": [
-              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)",
-              "confirmed cleanup under non-admitted context is forbidden"
+              "verdict 'INCOMPLETE' != pipeline result 'FAIL'"
             ],
-            "expected_verdict": "UNDEFINED",
-            "cleanup_expected": "confirmed"
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "failed"
           },
           "FAIL": {
             "semantics": "literal",
-            "valid": false,
-            "errors": [
-              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)",
-              "confirmed cleanup under non-admitted context is forbidden"
-            ],
-            "expected_verdict": "UNDEFINED",
-            "cleanup_expected": "confirmed"
+            "valid": true,
+            "errors": [],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "failed"
           }
         },
         "owner_d7a2_candidates": {
@@ -3861,48 +3862,36 @@
             "semantics": "owner_d7a2",
             "valid": false,
             "errors": [
-              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)",
-              "PASS under non-admitted context is forbidden",
-              "confirmed cleanup under non-admitted context is forbidden"
+              "verdict 'PASS' != pipeline result 'FAIL'",
+              "PASS under non-admitted context is forbidden"
             ],
-            "expected_verdict": "UNDEFINED",
-            "cleanup_expected": "confirmed"
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "failed"
           },
           "INCOMPLETE": {
             "semantics": "owner_d7a2",
             "valid": false,
             "errors": [
-              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)",
-              "confirmed cleanup under non-admitted context is forbidden"
+              "verdict 'INCOMPLETE' != pipeline result 'FAIL'"
             ],
-            "expected_verdict": "UNDEFINED",
-            "cleanup_expected": "confirmed"
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "failed"
           },
           "FAIL": {
             "semantics": "owner_d7a2",
-            "valid": false,
-            "errors": [
-              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)",
-              "confirmed cleanup under non-admitted context is forbidden"
-            ],
-            "expected_verdict": "UNDEFINED",
-            "cleanup_expected": "confirmed"
+            "valid": true,
+            "errors": [],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "failed"
           }
         }
       },
-      "notes": "Literal step 7 is UNDEFINED here (guard fails), but the state cannot occur; this is why W6 must be re-evaluated with the full inventory."
-    },
-    {
-      "id": "ADV-05",
-      "title": "Unreachable abstraction: ADMISSION_INCOMPLETE with all 11 execution checks PASS",
-      "admission": "ADMISSION_INCOMPLETE",
-      "valid_inventory": true,
-      "source_reachable": {
-        "flag": false,
-        "note": "output-limit/1 and capabilities/1 cannot be PASS under ADMISSION_INCOMPLETE (\u00a711.0)."
-      },
-      "validity": "UNREACHABLE",
-      "state": {
+      "notes": "The historical purpose (the all-PASS abstraction is not a source state) is preserved in counterfactual_outcome_vector; the top-level record is the source-derived counterpart.",
+      "counterfactual_outcome_vector": {
+        "label": "SYNTHETIC COUNTERFACTUAL \u2014 NOT SOURCE-DERIVED, NOT REACHABLE",
+        "synthetic": true,
+        "source_reachable": false,
+        "why_unreachable": "Under ADMISSION_FAIL, context-dependent predicates are forced FAIL, so output-limit/1 and capabilities/1 cannot be PASS and cleanup/1 cannot be PASS/confirmed (\u00a711.0).",
         "execution_checks": {
           "contract/1": "PASS",
           "request-binding/1": "PASS",
@@ -3915,6 +3904,68 @@
           "output-digest/1": "PASS",
           "output-limit/1": "PASS",
           "capabilities/1": "PASS"
+        },
+        "cleanup/1": "PASS",
+        "cleanupVerdict": "confirmed",
+        "step7_literal": "UNDEFINED",
+        "step7_owner_d7a2": "UNDEFINED",
+        "s110_report_aggregate": "FAIL",
+        "serializable_verdicts_literal": [],
+        "serializable_verdicts_owner_d7a2": []
+      },
+      "source_derived_outcomes": {
+        "label": "SOURCE-DERIVED (\u00a711.0/\u00a711.1 aggregation over the complete inventory)",
+        "synthetic": false,
+        "source_reachable": true,
+        "execution_checks": {
+          "contract/1": "PASS",
+          "request-binding/1": "PASS",
+          "task-binding/1": "PASS",
+          "placement/1": "PASS",
+          "input-digest/1": "PASS",
+          "egress-policy/1": "PASS",
+          "lifecycle/1": "PASS",
+          "producer-claims/1": "PASS",
+          "output-digest/1": "FAIL",
+          "output-limit/1": "FAIL",
+          "capabilities/1": "FAIL"
+        },
+        "cleanup/1": "FAIL",
+        "cleanupVerdict": "failed",
+        "step7_literal": "FAIL",
+        "step7_owner_d7a2": "FAIL",
+        "s110_report_aggregate": "FAIL",
+        "serializable_verdicts_literal": [
+          "FAIL"
+        ],
+        "serializable_verdicts_owner_d7a2": [
+          "FAIL"
+        ]
+      }
+    },
+    {
+      "id": "ADV-05",
+      "title": "ADMISSION_INCOMPLETE: synthetic all-PASS counterfactual vs source-derived outcomes",
+      "admission": "ADMISSION_INCOMPLETE",
+      "valid_inventory": true,
+      "source_reachable": {
+        "flag": true,
+        "note": "The source-derived vector is reachable under ADMISSION_INCOMPLETE: independent checks pass, mixed checks cannot establish success."
+      },
+      "validity": "VALID",
+      "state": {
+        "execution_checks": {
+          "contract/1": "PASS",
+          "request-binding/1": "PASS",
+          "task-binding/1": "PASS",
+          "placement/1": "PASS",
+          "input-digest/1": "PASS",
+          "egress-policy/1": "PASS",
+          "lifecycle/1": "PASS",
+          "producer-claims/1": "PASS",
+          "output-digest/1": "INCOMPLETE",
+          "output-limit/1": "INCOMPLETE",
+          "capabilities/1": "INCOMPLETE"
         },
         "cleanup/1": "INCOMPLETE"
       },
@@ -4028,18 +4079,18 @@
           "classification": "mixed",
           "independent_predicates": [
             {
-              "predicate": "\u00a711.3 independent rows",
+              "predicate": "artifact metadata/digest reconciliation",
               "outcome": "PASS"
             }
           ],
           "context_dependent_predicates": [
             {
-              "predicate": "\u00a711.3 O-05a-f/O-13 schema refs/O-14/O-15/O-16 schema validation",
-              "status": "NOT_EVALUATED (context prohibited)"
+              "predicate": "schema validation (schema obligation present)",
+              "status": "NOT EVALUATED (context prohibited; cannot establish success)"
             }
           ],
           "recorded_independent_outcome": "PASS",
-          "check_outcome": "PASS"
+          "check_outcome": "INCOMPLETE"
         },
         "output-limit/1": {
           "check": "output-limit/1",
@@ -4057,7 +4108,7 @@
             }
           ],
           "recorded_independent_outcome": "PASS",
-          "check_outcome": "PASS"
+          "check_outcome": "INCOMPLETE"
         },
         "capabilities/1": {
           "check": "capabilities/1",
@@ -4075,7 +4126,7 @@
             }
           ],
           "recorded_independent_outcome": "PASS",
-          "check_outcome": "PASS"
+          "check_outcome": "INCOMPLETE"
         }
       },
       "cleanup_record": {
@@ -4087,10 +4138,20 @@
         "check_outcome": "INCOMPLETE",
         "cleanupVerdict": "unknown"
       },
-      "mandatory_limitations": [],
+      "mandatory_limitations": [
+        {
+          "code": "fer.trust.verifier-context-missing"
+        },
+        {
+          "code": "fer.integrity.stream-completeness-unknown"
+        },
+        {
+          "code": "fer.integrity.cleanup-unconfirmed"
+        }
+      ],
       "aggregation": {
-        "step7_literal": "UNDEFINED",
-        "step7_owner_d7a2": "UNDEFINED",
+        "step7_literal": "INCOMPLETE",
+        "step7_owner_d7a2": "INCOMPLETE",
         "s110_report_aggregate": "INCOMPLETE"
       },
       "serialization": {
@@ -4101,7 +4162,7 @@
           "errors": [
             "verdict None is not in ExecutionVerdict"
           ],
-          "expected_verdict": "UNDEFINED",
+          "expected_verdict": "INCOMPLETE",
           "cleanup_expected": "unknown"
         },
         "owner_d7a2": {
@@ -4110,7 +4171,7 @@
           "errors": [
             "verdict None is not in ExecutionVerdict"
           ],
-          "expected_verdict": "UNDEFINED",
+          "expected_verdict": "INCOMPLETE",
           "cleanup_expected": "unknown"
         },
         "literal_candidates": {
@@ -4118,28 +4179,26 @@
             "semantics": "literal",
             "valid": false,
             "errors": [
-              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)",
+              "verdict 'PASS' != pipeline result 'INCOMPLETE'",
               "PASS under non-admitted context is forbidden"
             ],
-            "expected_verdict": "UNDEFINED",
+            "expected_verdict": "INCOMPLETE",
             "cleanup_expected": "unknown"
           },
           "INCOMPLETE": {
             "semantics": "literal",
-            "valid": false,
-            "errors": [
-              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
-            ],
-            "expected_verdict": "UNDEFINED",
+            "valid": true,
+            "errors": [],
+            "expected_verdict": "INCOMPLETE",
             "cleanup_expected": "unknown"
           },
           "FAIL": {
             "semantics": "literal",
             "valid": false,
             "errors": [
-              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
+              "verdict 'FAIL' != pipeline result 'INCOMPLETE'"
             ],
-            "expected_verdict": "UNDEFINED",
+            "expected_verdict": "INCOMPLETE",
             "cleanup_expected": "unknown"
           }
         },
@@ -4148,33 +4207,86 @@
             "semantics": "owner_d7a2",
             "valid": false,
             "errors": [
-              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)",
+              "verdict 'PASS' != pipeline result 'INCOMPLETE'",
               "PASS under non-admitted context is forbidden"
             ],
-            "expected_verdict": "UNDEFINED",
+            "expected_verdict": "INCOMPLETE",
             "cleanup_expected": "unknown"
           },
           "INCOMPLETE": {
             "semantics": "owner_d7a2",
-            "valid": false,
-            "errors": [
-              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
-            ],
-            "expected_verdict": "UNDEFINED",
+            "valid": true,
+            "errors": [],
+            "expected_verdict": "INCOMPLETE",
             "cleanup_expected": "unknown"
           },
           "FAIL": {
             "semantics": "owner_d7a2",
             "valid": false,
             "errors": [
-              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
+              "verdict 'FAIL' != pipeline result 'INCOMPLETE'"
             ],
-            "expected_verdict": "UNDEFINED",
+            "expected_verdict": "INCOMPLETE",
             "cleanup_expected": "unknown"
           }
         }
       },
-      "notes": "Literal step 7 is UNDEFINED here; the full inventory makes it unreachable."
+      "notes": "The historical purpose (the all-PASS abstraction is not a source state) is preserved in counterfactual_outcome_vector; the top-level record is the source-derived counterpart.",
+      "counterfactual_outcome_vector": {
+        "label": "SYNTHETIC COUNTERFACTUAL \u2014 NOT SOURCE-DERIVED, NOT REACHABLE",
+        "synthetic": true,
+        "source_reachable": false,
+        "why_unreachable": "Under ADMISSION_INCOMPLETE, output-limit/1 and capabilities/1 cannot be PASS (\u00a711.0: context predicates cannot PASS), so the all-PASS vector is not a source state.",
+        "execution_checks": {
+          "contract/1": "PASS",
+          "request-binding/1": "PASS",
+          "task-binding/1": "PASS",
+          "placement/1": "PASS",
+          "input-digest/1": "PASS",
+          "egress-policy/1": "PASS",
+          "lifecycle/1": "PASS",
+          "producer-claims/1": "PASS",
+          "output-digest/1": "PASS",
+          "output-limit/1": "PASS",
+          "capabilities/1": "PASS"
+        },
+        "cleanup/1": "INCOMPLETE",
+        "cleanupVerdict": "unknown",
+        "step7_literal": "UNDEFINED",
+        "step7_owner_d7a2": "UNDEFINED",
+        "s110_report_aggregate": "INCOMPLETE",
+        "serializable_verdicts_literal": [],
+        "serializable_verdicts_owner_d7a2": []
+      },
+      "source_derived_outcomes": {
+        "label": "SOURCE-DERIVED (\u00a711.0/\u00a711.1 aggregation over the complete inventory)",
+        "synthetic": false,
+        "source_reachable": true,
+        "execution_checks": {
+          "contract/1": "PASS",
+          "request-binding/1": "PASS",
+          "task-binding/1": "PASS",
+          "placement/1": "PASS",
+          "input-digest/1": "PASS",
+          "egress-policy/1": "PASS",
+          "lifecycle/1": "PASS",
+          "producer-claims/1": "PASS",
+          "output-digest/1": "INCOMPLETE",
+          "output-limit/1": "INCOMPLETE",
+          "capabilities/1": "INCOMPLETE"
+        },
+        "cleanup/1": "INCOMPLETE",
+        "cleanupVerdict": "unknown",
+        "step7_literal": "INCOMPLETE",
+        "step7_owner_d7a2": "INCOMPLETE",
+        "s110_report_aggregate": "INCOMPLETE",
+        "serializable_verdicts_literal": [
+          "INCOMPLETE"
+        ],
+        "serializable_verdicts_owner_d7a2": [
+          "INCOMPLETE"
+        ]
+      }
     },
     {
       "id": "ADV-06",
@@ -4619,20 +4731,28 @@
     },
     "ADV-04": {
       "admission": "ADMISSION_FAIL",
-      "step7_literal": "UNDEFINED",
+      "step7_literal": "FAIL",
       "s110": "FAIL",
-      "step7_owner_d7a2": "UNDEFINED",
-      "literal_serializable_verdicts": [],
-      "owner_serializable_verdicts": [],
-      "cleanupVerdict": "confirmed"
+      "step7_owner_d7a2": "FAIL",
+      "literal_serializable_verdicts": [
+        "FAIL"
+      ],
+      "owner_serializable_verdicts": [
+        "FAIL"
+      ],
+      "cleanupVerdict": "failed"
     },
     "ADV-05": {
       "admission": "ADMISSION_INCOMPLETE",
-      "step7_literal": "UNDEFINED",
+      "step7_literal": "INCOMPLETE",
       "s110": "INCOMPLETE",
-      "step7_owner_d7a2": "UNDEFINED",
-      "literal_serializable_verdicts": [],
-      "owner_serializable_verdicts": [],
+      "step7_owner_d7a2": "INCOMPLETE",
+      "literal_serializable_verdicts": [
+        "INCOMPLETE"
+      ],
+      "owner_serializable_verdicts": [
+        "INCOMPLETE"
+      ],
       "cleanupVerdict": "unknown"
     },
     "ADV-06": {

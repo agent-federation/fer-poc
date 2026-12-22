@@ -1,0 +1,30 @@
+{
+  "schema": "agent-federation/fer-poc/G7-package-manifest/1",
+  "status": "FER: DRAFT / NOT NORMATIVE / IMPLEMENTATION NOT AUTHORIZED; implementation authorization: NONE",
+  "task": "https://github.com/agent-federation/fer-poc/issues/22",
+  "baseline": {
+    "repository": "agent-federation/fer-poc",
+    "commit": "c10f0fecdd56429ae84ae3a724f8871326f4a00f",
+    "contract": "docs/fer-execution-contract-v0.2.3.3.11.md",
+    "contract_version": "v0.2.3.3.11",
+    "contract_lines_wc_l": 2876,
+    "contract_sha256": "97c5bca75f5f18cef00961c5111c2922bb47ec24d2a2ddcc2c4dd87b890ef0f6"
+  },
+  "final_bounded_verdict": "UNNECESSARY under D7-A2 owner semantics and full inventory; literal pinned text in isolation has one valid counterexample (W1-O01)",
+  "layers": {
+    "L1_step7_literal": "UNDEFINED at W1-O01 only",
+    "L2_owner_d7a2": "PASS at W1-O01; 0 undefined states",
+    "L3_s110": "FAIL/INCOMPLETE for non-admitted; NOT_DEFINED for admitted",
+    "L4_serialization": "no undefined member in ExecutionVerdict; invalid inventories rejected"
+  },
+  "counts": {
+    "enumerated_states": 15873,
+    "literal_undefined_states": 1,
+    "d7a2_undefined_states": 0,
+    "step7_vs_s110_disagreements_non_admitted": 0
+  },
+  "manifests": {
+    "SHA256SUMS": "23af8acc54e1c4d08a08035374c518161ad7affbeb7c9e4e17ddfcea0646bb5d",
+    "PACKAGE-SHA256SUMS": "839ae8b0f74a1484497331ce104cb984c38798e65d3f39337e528c72d1252cfe"
+  }
+}

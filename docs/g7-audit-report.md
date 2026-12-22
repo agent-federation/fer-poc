@@ -249,9 +249,13 @@ verdict; with it, 0.
 | D8-B2 leakage into other checks | None: under `ADMISSION_FAIL`, `output-limit/1` and `capabilities/1` are always `FAIL`, `cleanup/1` always `FAIL`; only `output-digest/1` may be non-FAIL. |
 | cleanup/1 in execution aggregation | None: execution verdict is invariant under every cleanup outcome (0 violations); CP-09 and ADV-06 witness it. |
 
-Additional unreachable abstractions recorded: `ADMISSION_FAIL` with all checks `PASS` (ADV-04) and
-`ADMISSION_INCOMPLETE` with all checks `PASS` (ADV-05) both compute `UNDEFINED` at step 7 but are
-**not source-reachable**; they are abstraction artifacts, not counterexamples.
+Repaired adversarial witnesses (G7-C1): for ADV-04 and ADV-05 the historical all-`PASS` vector is
+kept only as a `counterfactual_outcome_vector` explicitly labeled **synthetic and unreachable**; it
+computes `UNDEFINED` at step 7. The `source_derived_outcomes` of the same witnesses are computed from
+the complete inventory and §11.0: under `ADMISSION_FAIL` the mixed checks are `FAIL` (report
+`FAIL`); under `ADMISSION_INCOMPLETE` they are `INCOMPLETE` (report `INCOMPLETE`). The top-level
+aggregation uses only the source-derived vector. A counterfactual is never presented as a computed
+result.
 
 ---
 
@@ -310,27 +314,35 @@ A skipped check is not a pass: none of the above was silently treated as verifie
 
 ## 11. Reproduction
 
-```bash
-cd /home/zaebee/audits/fer-11-03-g7
+The complete reproducibility package is published in the repository under `audits/g7/` (PR #23):
 
-# 1. Baseline (must print the pinned SHA-256)
+```bash
+git clone https://github.com/agent-federation/fer-poc.git
+cd fer-poc/audits/g7
+
+# 1. Integrity
+sha256sum -c SHA256SUMS
+cd .. && sha256sum -c g7/PACKAGE-SHA256SUMS && cd g7
+
+# 2. Baseline (must print the pinned SHA-256)
 sha256sum baseline/fer-execution-contract-v0.2.3.3.11.md
 wc -l baseline/fer-execution-contract-v0.2.3.3.11.md
 
-# 2. Primary model -> witnesses/G7-WITNESS-MATRIX.json, results/G7-RESULTS.json
-python3 model/g7_model.py --write
+# 3. Primary model + invariant and witness-consistency assertions
+python3 model/g7_model.py --check --write
 
-# 3. Independent second encoding -> results/INDEPENDENT-CROSS-CHECK.json
+# 4. Independent second encoding
 python3 model/independent_check.py
 
-# 4. Package integrity
-sha256sum -c SHA256SUMS
-sha256sum -c PACKAGE-SHA256SUMS
+# 5. Reproducibility: regenerated files must be byte-identical to the committed ones
+git diff --exit-code
+cmp witnesses/G7-WITNESS-MATRIX.json ../../docs/g7-witness-matrix.json
 ```
 
-Python 3 standard library only; no network access; the contract is read-only.
-
----
+Python 3 standard library only; no network access; the contract is read-only. The model has no
+timestamps, randomness or environment-dependent fields, so the outputs are byte-deterministic.
+`results/stdout.json` in the local package is the same payload the model prints; it is not needed for
+reproduction.
 
 ## 12. Acceptance criteria (issue #22 §6)
 
@@ -339,13 +351,13 @@ Python 3 standard library only; no network access; the contract is read-only.
 | Pinned baseline identity verified | **MET** |
 | Exact 11-check execution inventory modeled | **MET** |
 | `cleanup/1` modeled separately | **MET** |
-| All CP-01–CP-10 evaluated or explicitly invalid/unreachable with reasons | **MET** (CP-10 invalid; ADV-04/05 unreachable) |
+| All CP-01–CP-10 evaluated or explicitly invalid/unreachable with reasons | **MET** (CP-10 invalid; ADV-04/05 counterfactual vectors unreachable, their source-derived counterparts reachable) |
 | Every witness contains predicate, check, step-7, §11.0 and serialized outcomes | **MET for non-empty witnesses**; CP-10 is empty by definition and carries step-7/§11.0/serialization but no predicates |
 | W5 and W6 evaluated against the complete inventory | **MET** (W5 → INCOMPLETE/INCOMPLETE; W6 counterpart → FAIL/FAIL) |
 | D7-A2 modeled as owner overlay, not normative text | **MET** |
 | All valid source-reachable no-branch states enumerated or bounded | **MET** (exactly one, W1-O01; family enumeration complete) |
 | Completion-policy necessity assessed with WP-D categories | **MET** (`UNNECESSARY` with literal-source caveat) |
-| Report reproducible and integrity-protected | **MET** (scripts + SHA256SUMS + PACKAGE-SHA256SUMS) |
+| Report reproducible and integrity-protected | **MET** (`audits/g7/` package + `SHA256SUMS` + `PACKAGE-SHA256SUMS`; 101/101 witness consistency assertions) |
 | No pinned baseline or prior frozen artifact modified | **MET** (read-only; G7 lives in a new directory) |
 
 ---
@@ -367,8 +379,32 @@ still open. This audit does not decide it. What the evidence now supports:
 
 ---
 
+## 14. Corrective note (G7-C1, independent-review findings)
+
+**What was wrong.**
+
+1. The published package referenced an operator-local directory (`/home/zaebee/audits/fer-11-03-g7/`), so the model source, raw results and manifests could not be obtained or verified by an independent reviewer from the repository.
+2. `ADV-04` and `ADV-05` recorded context-dependent predicate statuses (`FORCED FAIL` / `CANNOT ESTABLISH SUCCESS`) while reporting a synthetic all-`PASS` check vector. The all-`PASS` vector is a counterfactual, not a source-derived result: under `ADMISSION_FAIL` the mixed checks resolve to `FAIL` (and `cleanupVerdict:'failed'`), and under `ADMISSION_INCOMPLETE` they resolve to `INCOMPLETE`.
+
+**What changed.**
+
+- The reproducibility package is published under `audits/g7/`: exact model source, independent checker, pinned contract input, raw results, witness matrix, `SHA256SUMS`, `PACKAGE-SHA256SUMS` and `PACKAGE-MANIFEST.json`.
+- `ADV-04`/`ADV-05` now separate `counterfactual_outcome_vector` (labeled synthetic/unreachable) from `source_derived_outcomes` (actual §11.0/§11.1 outcomes). Top-level aggregation uses only the source-derived vector.
+- `valid_inventory` is computed from the inventory instead of being hardcoded.
+- A witness-wide consistency harness runs 101 assertions over all 16 witnesses (all PASS).
+
+**Regenerated outputs.** `witnesses/G7-WITNESS-MATRIX.json`, `results/G7-RESULTS.json`, `results/INDEPENDENT-CROSS-CHECK.json`, manifests and checksums. The independent second encoding still agrees on all 15,873 states with 0 mismatches.
+
+**Original verdict.** Unchanged: `UNNECESSARY` under D7-A2, with the literal-source `REQUIRED` caveat. ADV-04/05 were counterfactual/unreachable illustrations and never contributed to the verdict.
+
+**Reproduction.** `cd audits/g7 && python3 model/g7_model.py --check --write && python3 model/independent_check.py && git diff --exit-code`
+**Checksum verification.** `cd audits/g7 && sha256sum -c SHA256SUMS`; `cd audits && sha256sum -c g7/PACKAGE-SHA256SUMS`.
+
+---
+
 `FER: DRAFT / NOT NORMATIVE / IMPLEMENTATION NOT AUTHORIZED`
 `Implementation authorization: NONE`
 
-Artifacts: `G7-WITNESS-MATRIX.json`, `G7-RESULTS.json`, `INDEPENDENT-CROSS-CHECK.json`,
-`G7-TRACEABILITY.md`, `model/g7_model.py`, `model/independent_check.py`, integrity manifests.
+Artifacts: repository package `audits/g7/` (model, independent checker, raw results, witness matrix,
+manifests) and the published copies `docs/g7-audit-report.md`, `docs/g7-traceability.md`,
+`docs/g7-witness-matrix.json` in PR #23.

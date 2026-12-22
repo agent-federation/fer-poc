@@ -88,3 +88,6 @@ These are **not** normative amendments and are modeled only as an explicitly lab
 | Mutation modeled as terminal all-FAIL | §2.1/§10.1 step 4 | mutation timing and partial evidence are abstracted |
 | Cleanup outcome varied independently of execution outcomes | cleanup predicates are separate (§11.0) | used only to test verdict invariance |
 | Limitation codes only where the source assigns one | §14 open registry | no code is invented for unassigned check-specific failures |
+| Counterfactual vectors are synthetic and never aggregated as source-derived | corrective G7-C1; a counterfactual is by definition not a computed source result | only `source_derived_outcomes` feed the top-level aggregation of ADV-04/ADV-05 |
+| `valid_inventory` is derived from the §11 inventory rule (exact 12 IDs, N/A only for `output-digest/1` under O-01) | §11 intro (L2184–2200) | an invalid inventory can never be presented as aggregable |
+| Witness consistency harness | model check over the §11.0/§11.1 aggregation rules, not a new source clause | 101 assertions over all 16 witnesses |
