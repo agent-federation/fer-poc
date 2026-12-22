@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { writeFile } from 'node:fs/promises'
+import { writeFile, mkdir, rename } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { JsonLifecycleStore } from '../../src/lifecycle.ts'
 import { artifactRef, decodeArtifact } from '../../src/mvp/m2a/artifacts.ts'
@@ -335,6 +335,121 @@ describe('M2a runner: usage consistency', () => {
     tamperedBytes.receipt.usage.outputBytes += 1
     const bytesReport = checkResponse(tamperedBytes)
     expect(bytesReport.predicates.find(item => item.id === 'mvp.check.usage-output-bytes/1')?.outcome).toBe('FAIL')
+  })
+})
+
+describe('M2a runner: hard stage deadlines for non-cooperative providers', () => {
+  test('a create that ignores its abort signal cannot block the runner', async () => {
+    const started = performance.now()
+    const { outcome, provider, lifecycle } = await run({
+      scenario: { create: 'ignore-signal' },
+      runner: { maxExecutionMs: 25 },
+    })
+    expect(performance.now() - started).toBeLessThan(1000)
+    expect(outcome.exitCode).toBe(M2A_EXIT_CODES.TERMINAL)
+    const error = errorOf(outcome)
+    expect(error.code).toBe('create_ambiguous')
+    expect(error.lifecycle).toEqual({ phase: 'cleanup_unknown', cleanup: 'cleanup_unknown' })
+    // No execution handle exists, so termination cannot be called; the resource stays pending.
+    expect(provider.calls.terminate).toBe(0)
+    expect(provider.liveResources()).toHaveLength(1)
+    expect(await lifecycle.get('exec-m2a-1')).toMatchObject({
+      phase: 'cleanup_unknown',
+      cleanup: 'cleanup_unknown',
+    })
+    expect((await lifecycle.pending()).map(item => item.executionId)).toContain('exec-m2a-1')
+  })
+
+  test('an exec that ignores its abort signal still reaches bounded teardown', async () => {
+    const started = performance.now()
+    const { outcome, provider } = await run({
+      scenario: { exec: { kind: 'ignore-signal' } },
+      runner: { maxExecutionMs: 25, teardownTimeoutMs: 25 },
+    })
+    expect(performance.now() - started).toBeLessThan(1000)
+    expect(outcome.exitCode).toBe(M2A_EXIT_CODES.TERMINAL)
+    const error = errorOf(outcome)
+    expect(error.code).toBe('execution_timed_out')
+    expect(error.partial?.receipt?.workload.status).toBe('timed_out')
+    expect(error.partial?.receipt?.termination.cleanup).toBe('confirmed')
+    expect(error.lifecycle).toEqual({ phase: 'failed', cleanup: 'cleanup_confirmed' })
+    expect(provider.calls.terminate).toBe(1)
+  })
+
+  test('a collect that ignores its abort signal still reaches bounded teardown', async () => {
+    const started = performance.now()
+    const { outcome, provider } = await run({
+      scenario: { collect: 'ignore-signal' },
+      runner: { maxExecutionMs: 25, teardownTimeoutMs: 25 },
+    })
+    expect(performance.now() - started).toBeLessThan(1000)
+    expect(outcome.exitCode).toBe(M2A_EXIT_CODES.TERMINAL)
+    const error = errorOf(outcome)
+    expect(error.code).toBe('output_collection_timed_out')
+    expect(error.partial?.receipt?.workload.status).toBe('completed')
+    expect(error.partial?.receipt?.termination.cleanup).toBe('confirmed')
+    expect(error.lifecycle).toEqual({ phase: 'completed', cleanup: 'cleanup_confirmed' })
+    expect(provider.calls.terminate).toBe(1)
+  })
+})
+
+describe('M2a runner: lifecycle persistence failures are observable', () => {
+  test('a failed update after begin is reported, not swallowed', async () => {
+    const lifecyclePath = await tempLifecyclePath()
+    const durableBackup = `${lifecyclePath}.durable`
+    const provider = new FakeExecutionProvider()
+    const originalCreate = provider.create.bind(provider)
+    provider.create = async (request, store) => {
+      const execution = await originalCreate(request, store)
+      // Sabotage every post-begin write while keeping the last durable file readable.
+      await rename(lifecyclePath, durableBackup)
+      await mkdir(lifecyclePath)
+      return execution
+    }
+
+    const { outcome, lifecycle } = await run({ provider, lifecyclePath })
+    expect(outcome.exitCode).toBe(M2A_EXIT_CODES.FATAL)
+    const error = errorOf(outcome)
+    expect(error.code).toBe('lifecycle_persistence_failed')
+    expect(error.lifecycle).toEqual({ phase: 'creating', cleanup: 'cleanup_pending' })
+    expect(error.partial?.receipt?.termination.cleanup).toBe('confirmed')
+
+    // The v0.1 store advanced in memory but could not write; the response reports the durable
+    // state, and the test records the inconsistency rather than trusting the in-memory record.
+    expect(await lifecycle.get('exec-m2a-1')).toMatchObject({
+      phase: 'completed',
+      cleanup: 'cleanup_confirmed',
+    })
+    const durable = JSON.parse(await Bun.file(durableBackup).text())
+    expect(durable.records[0]).toMatchObject({ phase: 'creating', cleanup: 'cleanup_pending' })
+  })
+
+  test('a failed final cleanup transition never claims cleanup_confirmed', async () => {
+    const lifecyclePath = await tempLifecyclePath()
+    const durableBackup = `${lifecyclePath}.durable`
+    const provider = new FakeExecutionProvider()
+    const originalTerminate = provider.terminate.bind(provider)
+    provider.terminate = async (execution, signal) => {
+      await rename(lifecyclePath, durableBackup)
+      await mkdir(lifecyclePath)
+      return originalTerminate(execution, signal)
+    }
+
+    const { outcome, lifecycle } = await run({ provider, lifecyclePath })
+    expect(outcome.exitCode).toBe(M2A_EXIT_CODES.FATAL)
+    const error = errorOf(outcome)
+    expect(error.code).toBe('lifecycle_persistence_failed')
+    expect(error.lifecycle).toEqual({ phase: 'completed', cleanup: 'cleanup_pending' })
+    expect(error.lifecycle?.cleanup).not.toBe('cleanup_confirmed')
+    expect(error.partial?.receipt?.termination.cleanup).toBe('confirmed')
+    expect(error.partial?.artifacts).toHaveLength(1)
+
+    expect(await lifecycle.get('exec-m2a-1')).toMatchObject({
+      phase: 'completed',
+      cleanup: 'cleanup_confirmed',
+    })
+    const durable = JSON.parse(await Bun.file(durableBackup).text())
+    expect(durable.records[0]).toMatchObject({ phase: 'completed', cleanup: 'cleanup_pending' })
   })
 })
 

@@ -14,11 +14,13 @@ export type M2aErrorCode =
   | 'egress_mismatch'
   | 'execution_failed'
   | 'execution_timed_out'
+  | 'output_collection_timed_out'
   | 'execution_cancelled'
   | 'create_ambiguous'
   | 'usage_inconsistent'
   | 'response_too_large'
   | 'lifecycle_failed'
+  | 'lifecycle_persistence_failed'
   | 'cleanup_timeout'
   | 'internal_error'
 

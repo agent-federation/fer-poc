@@ -21,6 +21,7 @@ import type { ExecutionProvider, ProviderCapabilities, TerminationResult } from 
 export type FakeExecScenario =
   | { kind: 'return'; exitCode?: number; stdout?: string; stderr?: string; durationMs?: number }
   | { kind: 'block' }
+  | { kind: 'ignore-signal' }
   | { kind: 'throw'; message?: string }
 
 export type FakeCollectScenario =
@@ -29,6 +30,7 @@ export type FakeCollectScenario =
   | 'tamper-bytes'
   | 'tamper-data'
   | 'oversize'
+  | 'ignore-signal'
   | 'throw'
 
 export type FakeTerminateScenario =
@@ -40,7 +42,7 @@ export type FakeTerminateScenario =
   | 'block'
 
 export interface FakeProviderScenario {
-  create?: 'success' | 'fail' | 'ambiguous' | 'widened-egress'
+  create?: 'success' | 'fail' | 'ambiguous' | 'widened-egress' | 'ignore-signal'
   exec?: FakeExecScenario
   collect?: FakeCollectScenario
   terminate?: FakeTerminateScenario
@@ -75,6 +77,9 @@ function waitForAbort(signal?: AbortSignal): Promise<never> {
     signal.addEventListener('abort', () => reject(abortError(signal)), { once: true })
   })
 }
+
+/** A never-settling operation, used to prove the runner does not depend on cooperation. */
+const never = (): Promise<never> => new Promise<never>(() => {})
 
 export class FakeExecutionProvider implements ExecutionProvider {
   readonly name: string
@@ -128,6 +133,7 @@ export class FakeExecutionProvider implements ExecutionProvider {
     if (this.scenario.create === 'ambiguous') {
       throw new AmbiguousCreateError('fake create response was lost', request.executionId)
     }
+    if (this.scenario.create === 'ignore-signal') return never()
     return execution
   }
 
@@ -151,6 +157,7 @@ export class FakeExecutionProvider implements ExecutionProvider {
       await waitForAbort(signal)
       throw abortError(signal)
     }
+    if (scenario.kind === 'ignore-signal') return never()
     return {
       exitCode: scenario.exitCode ?? 0,
       stdout: scenario.stdout ?? 'ok\n',
@@ -168,6 +175,7 @@ export class FakeExecutionProvider implements ExecutionProvider {
     this.calls.collect += 1
     const scenario = this.scenario.collect ?? 'default'
     if (scenario === 'throw') throw new Error('fake collect failed')
+    if (scenario === 'ignore-signal') return never()
     const artifacts: CollectedArtifact[] = []
     for (const path of paths) {
       if (signal?.aborted) throw abortError(signal)

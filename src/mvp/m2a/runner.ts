@@ -92,6 +92,12 @@ interface LifecycleSnapshot {
   cleanup: CleanupStatus
 }
 
+/** Durable lifecycle evidence: only states whose write actually succeeded. */
+interface LifecyclePersistenceState {
+  lastPersisted?: LifecycleSnapshot
+  failure?: { message: string }
+}
+
 const MAX_DETAIL_CHARS = 1000
 
 const boundedDetail = (text: string): string =>
@@ -144,19 +150,6 @@ export async function terminateBounded(
     return classifyTermination({ outcome: 'no-response', detail: boundedDetail(`Teardown call failed: ${errorText(error)}`) })
   } finally {
     clearTimeout(timer)
-  }
-}
-
-async function safeLifecycleUpdate(
-  store: JsonLifecycleStore,
-  executionId: string,
-  patch: LifecyclePatch,
-  diagnostics: M2aDiagnostics,
-): Promise<void> {
-  try {
-    await store.update(executionId, patch)
-  } catch (error) {
-    diagnostics.write(`lifecycle update failed for ${executionId}: ${errorText(error)}\n`)
   }
 }
 
@@ -288,8 +281,10 @@ export async function runM2a(options: M2aRunnerOptions): Promise<M2aRunOutcome> 
   }
 
   // ---- Lifecycle persistence happens only after ingress validated the request.
+  const lifecyclePersistence: LifecyclePersistenceState = {}
   try {
-    await options.lifecycle.begin(request, options.lifecycleDeadlineMs)
+    const begun = await options.lifecycle.begin(request, options.lifecycleDeadlineMs)
+    lifecyclePersistence.lastPersisted = { phase: begun.phase, cleanup: begun.cleanup }
   } catch (error) {
     return emitWithRequestCap(buildMvpError({
       code: 'lifecycle_failed',
@@ -297,6 +292,25 @@ export async function runM2a(options: M2aRunnerOptions): Promise<M2aRunOutcome> 
       executionId,
       requestDigest,
     }), M2A_EXIT_CODES.FATAL)
+  }
+
+  /**
+   * Persist one lifecycle transition and record whether it actually reached the durable file.
+   *
+   * `JsonLifecycleStore.update()` advances its in-memory record before persisting, so a failed
+   * write must not be reported as success. The last durable snapshot is tracked separately and
+   * the run is downgraded to an explicit persistence error at the end.
+   */
+  const persistLifecycle = async (patch: LifecyclePatch): Promise<boolean> => {
+    try {
+      const record = await options.lifecycle.update(executionId, patch)
+      lifecyclePersistence.lastPersisted = { phase: record.phase, cleanup: record.cleanup }
+      return true
+    } catch (error) {
+      lifecyclePersistence.failure ??= { message: errorText(error) }
+      diagnostics.write(`lifecycle persistence failed for ${executionId}: ${errorText(error)}\n`)
+      return false
+    }
   }
 
   let execution: AdapterExecution | undefined
@@ -318,6 +332,28 @@ export async function runM2a(options: M2aRunnerOptions): Promise<M2aRunOutcome> 
   const timeoutTimer = setTimeout(() => {
     executionController.abort(new M2aError('execution_timed_out', `Execution exceeded ${executionTimeoutMs} ms`))
   }, executionTimeoutMs)
+  const executionDeadlineMs = clock.monotonicMs() + executionTimeoutMs
+  const remainingExecutionMs = (): number => Math.max(1, Math.round(executionDeadlineMs - clock.monotonicMs()))
+
+  /**
+   * Race one provider stage against the runner's remaining execution budget.
+   *
+   * The abort signal is still passed to the provider, but it is not the enforcement mechanism:
+   * the race guarantees the runner proceeds even when the provider ignores cancellation. A
+   * create timeout is ambiguous because the provider may already have allocated a resource.
+   */
+  const stageDeadline = <T>(operation: Promise<T>, stage: 'create' | 'exec' | 'collect'): Promise<T> =>
+    withDeadline(operation, remainingExecutionMs(), () => {
+      const error = stage === 'create'
+        ? new M2aError('create_ambiguous',
+            `Provider create exceeded the ${executionTimeoutMs} ms execution bound; allocation is ambiguous`)
+        : stage === 'exec'
+          ? new M2aError('execution_timed_out', `Command exceeded the ${executionTimeoutMs} ms execution bound`)
+          : new M2aError('output_collection_timed_out',
+              `Output collection exceeded the ${executionTimeoutMs} ms execution bound`)
+      executionController.abort(error)
+      return error
+    })
   const onExternalAbort = (): void => {
     executionController.abort(new M2aError('execution_cancelled', 'Execution cancelled by signal'))
   }
@@ -325,12 +361,13 @@ export async function runM2a(options: M2aRunnerOptions): Promise<M2aRunOutcome> 
   else options.signal?.addEventListener('abort', onExternalAbort, { once: true })
 
   try {
-    execution = await provider.create(request, prepared.inputData.store, executionController.signal)
-    await safeLifecycleUpdate(options.lifecycle, executionId, {
+    execution = await stageDeadline(
+      provider.create(request, prepared.inputData.store, executionController.signal), 'create')
+    await persistLifecycle({
       phase: 'created',
       cleanup: 'cleanup_pending',
       providerExecutionId: execution.providerExecutionId,
-    }, diagnostics)
+    })
     if (!isDeepStrictEqual(execution.egress, request.egress)) {
       throw new M2aError('egress_mismatch',
         `Provider reported egress ${JSON.stringify(execution.egress)} but the request requires ${JSON.stringify(request.egress)}`)
@@ -339,8 +376,9 @@ export async function runM2a(options: M2aRunnerOptions): Promise<M2aRunOutcome> 
     const execStartedMs = clock.monotonicMs()
     const workloadStartedAt = clock.now().toISOString()
     try {
-      const execResult = await provider.exec(
-        execution, request.command, request.limits.commandTimeoutSeconds, executionController.signal)
+      const execResult = await stageDeadline(
+        provider.exec(execution, request.command, request.limits.commandTimeoutSeconds, executionController.signal),
+        'exec')
       commandDurationMs = Math.max(0, Math.round(clock.monotonicMs() - execStartedMs))
       workload = produceWorkloadResult(
         { kind: 'returned', exitCode: execResult.exitCode, durationMs: commandDurationMs },
@@ -350,7 +388,7 @@ export async function runM2a(options: M2aRunnerOptions): Promise<M2aRunOutcome> 
       commandDurationMs = Math.max(0, Math.round(clock.monotonicMs() - execStartedMs))
       const outcome: WorkloadOutcome = options.signal?.aborted
         ? { kind: 'cancelled', durationMs: commandDurationMs }
-        : executionController.signal.aborted
+        : executionController.signal.aborted || (error instanceof M2aError && error.code === 'execution_timed_out')
           ? { kind: 'timed-out', durationMs: commandDurationMs }
           : { kind: 'failed', durationMs: commandDurationMs }
       workload = produceWorkloadResult(outcome, { startedAt: workloadStartedAt, endedAt: clock.now().toISOString() })
@@ -363,8 +401,10 @@ export async function runM2a(options: M2aRunnerOptions): Promise<M2aRunOutcome> 
 
     if (workload.status === 'completed') {
       try {
-        const items = await provider.collect(
-          execution, request.expectedOutput?.paths ?? [], request.limits.maxOutputBytes, executionController.signal)
+        const items = await stageDeadline(
+          provider.collect(
+            execution, request.expectedOutput?.paths ?? [], request.limits.maxOutputBytes, executionController.signal),
+          'collect')
         const allowedPaths = new Set(request.expectedOutput?.paths ?? [])
         const seenArtifactIds = new Set<string>()
         for (const item of items) {
@@ -396,6 +436,7 @@ export async function runM2a(options: M2aRunnerOptions): Promise<M2aRunOutcome> 
   } catch (error) {
     if (!execution) {
       ambiguousCreate = error instanceof AmbiguousCreateError
+        || (error instanceof M2aError && error.code === 'create_ambiguous')
         || executionController.signal.aborted
         || Boolean(options.signal?.aborted)
       executionError = ambiguousCreate
@@ -412,23 +453,25 @@ export async function runM2a(options: M2aRunnerOptions): Promise<M2aRunOutcome> 
 
     if (execution) {
       const phase: LifecyclePhase = workload?.status === 'completed' ? 'completed' : 'failed'
-      await safeLifecycleUpdate(options.lifecycle, executionId, { phase }, diagnostics)
+      await persistLifecycle({ phase })
       termination = await terminateBounded(
         provider, execution, options.teardownTimeoutMs ?? M2A_LIMITS.defaultTeardownTimeoutMs)
       const patch = terminationToLifecycle(termination)
-      await safeLifecycleUpdate(options.lifecycle, executionId, {
+      const persisted = await persistLifecycle({
         cleanup: patch.cleanup,
         ...(patch.phase ? { phase: patch.phase } : {}),
         ...(patch.lastError ? { lastError: patch.lastError } : {}),
-      }, diagnostics)
-      lifecycleSnapshot = { phase: patch.phase ?? phase, cleanup: patch.cleanup }
+      })
+      lifecycleSnapshot = persisted
+        ? { phase: patch.phase ?? phase, cleanup: patch.cleanup }
+        : lifecyclePersistence.lastPersisted
     } else {
       const phase: LifecyclePhase = ambiguousCreate ? 'cleanup_unknown' : 'failed'
       const cleanup: CleanupStatus = ambiguousCreate ? 'cleanup_unknown' : 'cleanup_confirmed'
-      await safeLifecycleUpdate(options.lifecycle, executionId, {
+      const persisted = await persistLifecycle({
         phase, cleanup, ...(executionError ? { lastError: executionError.message } : {}),
-      }, diagnostics)
-      lifecycleSnapshot = { phase, cleanup }
+      })
+      lifecycleSnapshot = persisted ? { phase, cleanup } : lifecyclePersistence.lastPersisted
     }
   }
 
@@ -470,6 +513,24 @@ export async function runM2a(options: M2aRunnerOptions): Promise<M2aRunOutcome> 
             }
           : { commandDurationMs, wallMs, outputBytes: collectedBytes, costSource: 'unavailable' },
       })
+    }
+
+    // A lifecycle write that failed is never reported as a durable transition. Evidence is kept,
+    // but the response lifecycle snapshot is the last state that actually persisted.
+    if (lifecyclePersistence.failure) {
+      const durable = lifecyclePersistence.lastPersisted
+      const durableText = durable ? `${durable.phase}/${durable.cleanup}` : 'unknown'
+      const response = buildMvpError({
+        code: 'lifecycle_persistence_failed',
+        message: `At least one lifecycle write failed: ${lifecyclePersistence.failure.message}. Last durable lifecycle state: ${durableText}; the in-memory record may be ahead and is not treated as durable. Provider termination: ${finalTermination.cleanup}.`,
+        executionId,
+        requestDigest,
+        ...(receipt
+          ? { partial: { receipt, ...(report ? { report } : {}), ...(artifacts.length ? { artifacts } : {}) } }
+          : {}),
+        ...(durable ? { lifecycle: durable } : {}),
+      })
+      return emitWithRequestCap(response, M2A_EXIT_CODES.FATAL)
     }
 
     // Unconfirmed teardown wins when a resource was actually torn down: the run is not a
