@@ -14,13 +14,16 @@ collection → typed termination → lifecycle persistence → NDJSON terminal r
 | Item | Value |
 | --- | --- |
 | Repository | `agent-federation/fer-poc` |
-| Baseline `main` | `47164fe8308ac5e41ef5e0f9a6b5dc9d1d60658e` (`feat(mvp): M0–M1 experimental protocol foundation (#25)`) |
-| Implementation commit | `bd835aa043f2230a0badf8f565954abad09423db` (`feat(mvp): add M2a fake-provider vertical slice`) |
-| Review follow-up commit | `0ff0003c9ca8e856db902705aea5f8fb2ab11ac6` (`fix(mvp): enforce M2a stage deadlines and lifecycle persistence failures`) |
+| Baseline `main` (original M2a task) | `47164fe8308ac5e41ef5e0f9a6b5dc9d1d60658e` (`feat(mvp): M0–M1 experimental protocol foundation (#25)`) |
+| Rebased onto | `22092dad987330f541edb75273ebd28a290fe395` (`docs(mvp): add M2a acceptance harness and manifest (#26)`) |
+| Implementation commits (post-rebase) | `0928780` initial slice; `b632b48` stage deadlines + persistence failures; `dffad92` acceptance gate + path validation |
+| Report commits (post-rebase) | `6a7d7eb`, `7ea310b`, and the docs-only commit following `dffad92` |
 | Branch | `feat/m2a-fake-provider-slice` |
-| Report commits | Initial report `fecbe0d`; revised by the docs-only commit following `0ff0003` |
 
-`47164fe..bd835aa` adds 13 files and 1 831 lines; no existing file is modified.
+The branch is rebased onto `22092da` so it contains the merged #26 acceptance contract
+(`docs/mvp/m2a-acceptance-harness.md`, `docs/mvp/m2a-acceptance.manifest.json`). The original slice
+at `47164fe` added 13 files and 1 831 lines without modifying an existing file; the acceptance
+follow-up fills the manifest and adds `scripts/mvp/` and the per-row acceptance spec.
 
 ## 2. Architecture and execution flow
 
@@ -76,6 +79,17 @@ output-cap overflow.
 | Diagnostic stderr | 64 KiB with one explicit truncation marker |
 | Protocol stdout | One frame only; no diagnostics |
 
+**Sandbox paths.** The frozen `AbsolutePathSchema` only requires a leading `/`. M2a validates
+`expectedOutput.paths` at ingress and every collected artifact path again before transport:
+absolute, normalized, no `.`/`..` segments, no NUL, no trailing slash (`src/mvp/m2a/paths.ts`). A
+traversal path is rejected before lifecycle persistence; a provider-returned traversal path is an
+execution-level error that still reaches independent teardown.
+
+**Acceptance gate.** `scripts/mvp/acceptance.ts` executes every row of the #26 manifest with a
+scrubbed environment, a per-row timeout, raw logs, per-row JSON and `summary.json`;
+`scripts/mvp/scope-check.ts` enforces the M2A-08 path, `src/contract.ts` and forbidden-reference
+invariants. The recorded run is in §4.
+
 ## 3. Files changed
 
 | File | Purpose |
@@ -85,18 +99,23 @@ output-cap overflow.
 | `src/mvp/m2a/clock.ts` | Wall and monotonic clock interface (injectable for determinism) |
 | `src/mvp/m2a/transport.ts` | Bounded stdin reader, frame encoder, `BoundedStderr`, exit codes |
 | `src/mvp/m2a/artifacts.ts` | Base64 transport with recomputed byte count/SHA-256, decode check, receipt ref |
-| `src/mvp/m2a/fake-provider.ts` | Deterministic fake `ExecutionProvider` and scenarios |
-| `src/mvp/m2a/runner.ts` | Bounded runner, lifecycle integration, typed termination, response assembly |
+| `src/mvp/m2a/paths.ts` | Sandbox-path validation: absolute, normalized, no `.`/`..`, NUL or trailing slash |
+| `src/mvp/m2a/fake-provider.ts` | Deterministic fake `ExecutionProvider` and scenarios (including non-cooperative stages) |
+| `src/mvp/m2a/runner.ts` | Bounded runner, stage deadlines, lifecycle persistence tracking, typed termination, path validation, response assembly |
 | `src/mvp/m2a/cli.ts` | Process entry point: bounded stdin, signal handling, one frame, exit code |
 | `src/mvp/m2a/index.ts` | M2a surface (not re-exported from `src/mvp/index.ts` or `src/index.ts`) |
+| `scripts/mvp/acceptance.ts` | Manifest-driven acceptance harness: scrubbed env, timeouts, predicates, cleanup, logs and `summary.json` |
+| `scripts/mvp/scope-check.ts` | M2A-08 path, `src/contract.ts`, G7 and forbidden-reference check |
+| `docs/mvp/m2a-acceptance.manifest.json` | #26 manifest with every row's command, predicates and cleanup filled |
 | `tests/mvp/m2a-fixtures.ts` | Deterministic request/clock/temp-lifecycle fixtures |
-| `tests/mvp/m2a-runner.spec.ts` | Runner and fake-provider boundary tests (23) |
+| `tests/mvp/m2a-runner.spec.ts` | Runner and fake-provider boundary tests (33) |
 | `tests/mvp/m2a-transport.spec.ts` | NDJSON, stderr, frame-encoding tests (9) |
 | `tests/mvp/m2a-cli.spec.ts` | Real process tests for one frame, exit 2 and no persistence (3) |
+| `tests/mvp/m2a-acceptance.spec.ts` | One executable test per M2A-01…M2A-09 manifest row (9) |
 
 ## 4. Test commands and actual results
 
-Run on Bun 1.4.2 from `0ff0003` (initial M2a at `bd835aa`):
+Run on Bun 1.4.2 on the post-rebase branch:
 
 ```text
 $ bun run typecheck
@@ -104,13 +123,25 @@ $ tsc --noEmit
 (exit 0)
 
 $ bun test tests/mvp
-147 pass, 0 fail, 454 expect() calls
-Ran 147 tests across 10 files.
+161 pass, 0 fail, 579 expect() calls
+Ran 161 tests across 11 files.
 
 $ bun run check
-196 pass, 2 skip, 0 fail, 584 expect() calls
-Ran 198 tests across 18 files.
+210 pass, 2 skip, 0 fail, 709 expect() calls
+Ran 212 tests across 19 files.
+
+$ bun scripts/mvp/acceptance.ts --manifest docs/mvp/m2a-acceptance.manifest.json \
+    --run-id m2a-final --evidence-dir tmp/m2a-evidence/m2a-final
+M2A-01 PASS   M2A-02 PASS   M2A-03 PASS   M2A-04 PASS   M2A-05 PASS
+M2A-06 PASS   M2A-07 PASS   M2A-08 PASS   M2A-09 PASS
+Verdict: PASS (9 pass, 0 fail, 0 blocked)
 ```
+
+The acceptance run records `manifestDigest`
+`sha256:106f4f16743026971174adaff880ece4a74c9a0ccc61bb5465d242a441c1ea70`, Bun 1.4.2, uname
+`6.12.116+deb13-cloud-amd64`, a scrubbed environment and `SANDCOVERY_API_KEY` absent. Evidence is
+written under the git-ignored `tmp/m2a-evidence/m2a-final/` and attached to PR #27 as the summary;
+it is not committed.
 
 The two skips are the opt-in Sandcovery E2E tests (`tests/sandcovery.e2e.test.ts`,
 `tests/sandcovery.idempotency.e2e.test.ts`): `SANDCOVERY_API_KEY` is not set, so no live provider
@@ -130,8 +161,9 @@ call was made. They are unrelated to M2a and were already skips at the baseline.
 | Required adversarial tests pass | Matrix in §6 below |
 | NDJSON framing and exit semantics follow §4.6 | `bounded NDJSON input` and `one terminal frame per process` tests; `an oversize response becomes an error frame, never a truncated protocol frame`; `a lifecycle persistence failure is a fatal internal failure` |
 | `bun run typecheck` passes | §4, exit 0 |
-| `bun test tests/mvp` passes | §4, 147 pass / 0 fail |
-| `bun run check` passes, skips explained | §4, 196 pass / 2 skip / 0 fail; skips are the opt-in Sandcovery E2E tests without a key |
+| `bun test tests/mvp` passes | §4, 161 pass / 0 fail |
+| `bun run check` passes, skips explained | §4, 210 pass / 2 skip / 0 fail; skips are the opt-in Sandcovery E2E tests without a key |
+| M2A acceptance manifest is executable | §4 and §7.3: the `m2a-final` harness run reports `M2A-01…M2A-09` all PASS |
 | No live provider calls, credentials, DSH dependencies or normative changes | §8 |
 
 ## 6. Required adversarial case matrix
@@ -151,9 +183,11 @@ call was made. They are unrelated to M2a and were already skips at the baseline.
 | 11. Exit codes | Protocol (2): `an empty input is a protocol error`, `a truncated JSON frame ...`, CLI `a protocol error frame exits 2 and persists nothing`. Execution-level error (0 with terminal frame): teardown 404/failed tests. Fatal (3): `a lifecycle persistence failure is a fatal internal failure`, `an oversize response ...` |
 | 12. Resource bounds | `the output cap is enforced without emitting oversized artifacts`; `caps diagnostics and writes the truncation marker exactly once`; `an oversize response becomes an error frame, never a truncated protocol frame` |
 
-## 7. Review follow-up (PR #27, review `6460058608`)
+## 7. Review follow-ups (PR #27)
 
-### 7.1 Runner-side stage deadlines
+Two independent reviews requested changes. Every blocking finding from both is addressed below.
+
+### 7.1 Runner-side stage deadlines (review `6460058608`)
 
 **Root cause.** The execution timer only aborted an `AbortSignal`, while `provider.create`, `provider.exec`
 and `provider.collect` were awaited directly. A provider that ignores cancellation could block the
@@ -194,7 +228,7 @@ rejection.
 provider may have allocated cannot be terminated by the runner. It is recorded `cleanup_unknown`
 and left pending; provider TTL remains the backstop.
 
-### 7.2 Lifecycle persistence failures
+### 7.2 Lifecycle persistence failures (review `6460058608`)
 
 **Root cause.** `safeLifecycleUpdate` caught and swallowed write errors. `JsonLifecycleStore.update()`
 advances its in-memory record before persisting, so a failed final write could leave the durable
@@ -221,6 +255,55 @@ evidence, and exit 3. The unpersisted in-memory state is never presented as dura
 after a failed write. The runner makes that inconsistency explicit and refuses to claim durability;
 it does not repair the store.
 
+### 7.3 Executable acceptance gate (review `6460303821`)
+
+**Root cause.** The branch was based on `47164fe`, before #26, so it contained neither the
+acceptance harness contract nor the manifest. Every `M2A-01…M2A-09` row still had
+`"command": null`, which the contract defines as `BLOCKED`, never `PASS`.
+
+**Fix.** The branch is rebased onto `22092da` (#26). Then:
+
+- `docs/mvp/m2a-acceptance.manifest.json`: every row has an executable `command`, ordered
+  `predicates` and a `cleanup` command.
+- `scripts/mvp/acceptance.ts`: implements the
+  contract's exit codes (`0` all PASS, `1` any FAIL, `2` BLOCKED, `3` harness error), scrubbed
+  environment, per-row timeout, cleanup even after failure, first-false predicate semantics with
+  expected/actual, raw stdout/stderr logs, per-row JSON, `summary.json`, and the environment
+  fingerprint (`uname`, Bun, git HEAD, manifest digest, key absence).
+- `scripts/mvp/scope-check.ts`: the M2A-08 invariant check over the merge base with `origin/main`
+  (allowed path prefixes, `src/contract.ts` unchanged, no G7 change, no Sandcovery provider import,
+  DSH import, signing/authority, or key reference in the runtime slice).
+- `tests/mvp/m2a-acceptance.spec.ts`: one test per manifest row. Each row command filters that test
+  by name, and its predicates require exit 0, `1 pass` and `0 fail` so a filter that matches nothing
+  cannot pass. Bun writes test results to stderr, so the predicates read stderr. M2A-08 runs
+  `scope-check.ts && bun run check`.
+
+**Evidence.** Run `m2a-final`: **9 PASS, 0 FAIL, 0 BLOCKED**, manifest digest
+`sha256:106f4f16743026971174adaff880ece4a74c9a0ccc61bb5465d242a441c1ea70`. Raw logs and
+`summary.json` are under `tmp/m2a-evidence/m2a-final/` and the summary is attached to PR #27.
+
+**Remaining limitation.** The contract's SIGTERM action is still covered at the runner level by an
+external `AbortSignal`, not by sending a real signal to the CLI (see §8). The evidence directory is
+not committed, per the harness contract.
+
+### 7.4 Artifact path traversal (review `6460303821`)
+
+**Root cause.** The collect loop only checked `allowedPaths.has(item.path)`. The frozen
+`AbsolutePathSchema` is `/^\//`, so `/../../etc/passwd` was schema-valid and would be transported
+verbatim (no host write, but no traversal control).
+
+**Fix.** `src/mvp/m2a/paths.ts` adds `assertSandboxPath`: absolute, normalized (`path.posix.normalize`
+equals the input), no `.`/`..` segments, no NUL and no trailing slash. `runM2a` applies it to
+`request.expectedOutput.paths` at ingress, before lifecycle persistence or any provider call, and
+again to every collected artifact path before the allowed-path check.
+
+**Tests.** `M2a runner: sandbox path validation` covers `/../../etc/passwd`, `/sandbox/./out.txt`,
+`/sandbox//out.txt`, `/sandbox/out/` and a NUL path; each is rejected with exit 2, `path_invalid`,
+no provider call and no lifecycle record. The acceptance row M2A-05 repeats the traversal control.
+
+**Remaining limitation.** The check is syntactic normalization, not proof that the provider honors
+sandbox confinement; provider isolation remains an unattested claim.
+
 ## 8. Known limitations and unverified assumptions
 
 - **Fake provider only.** No live Sandcovery behavior was observed. M2b is not started; no
@@ -233,6 +316,9 @@ it does not repair the store.
 - **CLI signal path not integration-tested.** SIGINT/SIGTERM handling is thin (abort the execution
   signal) and the bounded-teardown behavior is tested at the runner level with an external
   `AbortSignal` (`an external signal cancels the workload but teardown gets its own signal`).
+- **Acceptance evidence is not committed.** The harness writes raw logs and `summary.json` under
+  the git-ignored `tmp/m2a-evidence/<run-id>/` as the #26 contract requires; the `m2a-final`
+  summary is attached to PR #27 instead of being committed.
 - **Lifecycle persistence is the v0.1 `JsonLifecycleStore`.** Evidence file permissions
   (`0700`/`0600`) and cross-process locking are not implemented here; they remain M2b/M4
   preconditions per the readiness assessment. In-process state is shared per normalized path.
@@ -268,6 +354,13 @@ FER_MVP_PROVIDER=fake FER_MVP_LIFECYCLE=tmp/fer-mvp/lifecycle.json \
 Exit codes: `0` terminal frame written (including execution-level errors), `2` protocol/input
 error frame, `3` fatal internal failure.
 
+```bash
+# Acceptance gate over every manifest row (evidence under the git-ignored tmp/)
+bun scripts/mvp/acceptance.ts \
+  --manifest docs/mvp/m2a-acceptance.manifest.json \
+  --run-id m2a-final --evidence-dir tmp/m2a-evidence/m2a-final
+```
+
 ## 10. Scope confirmation
 
 - No Sandcovery API was called and `SANDCOVERY_API_KEY` was neither read nor required. The only
@@ -275,7 +368,8 @@ error frame, `3` fatal internal failure.
 - No DSH repository or DSH code was modified or imported.
 - `src/contract.ts`, `src/index.ts`, the v0.1 runtime (`src/run.ts`, `src/verifier.ts`,
   `src/lifecycle.ts`, `src/ledger.ts`, `src/adapter.ts`, `src/store.ts`), `src/mvp/*` M1 modules,
-  the G7 branch and the normative FER contract are unchanged. `47164fe..bd835aa` contains only
-  new files under `src/mvp/m2a/` and `tests/mvp/`.
+  the G7 branch and the normative FER contract are unchanged. The branch diff against `22092da`
+  touches only `src/mvp/`, `tests/mvp/`, `scripts/mvp/` and `docs/mvp/`; `scripts/mvp/scope-check.ts`
+  enforces that in the M2A-08 row.
 - No M2b/M3/M4 work, no scheduler, worker pool, marketplace, retry framework or multi-provider
   routing was introduced.
