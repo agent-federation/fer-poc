@@ -14,15 +14,32 @@ const liveEnv = (): Record<string, string | undefined> => ({
 
 const frame = (text: string): AsyncIterable<Uint8Array> => Readable.from([new TextEncoder().encode(text)])
 
+const countedFrame = (text: string): { stream: AsyncIterable<Uint8Array>; reads: () => number } => {
+  let reads = 0
+  return {
+    reads: () => reads,
+    stream: {
+      async *[Symbol.asyncIterator]() {
+        reads += 1
+        yield new TextEncoder().encode(text)
+      },
+    },
+  }
+}
+
 describe('M2b live CLI', () => {
   test('a missing live configuration fails closed before reading a frame', async () => {
-    const exit = await main(frame('{}\n'), {})
+    const input = countedFrame('{}\n')
+    const exit = await main(input.stream, {})
     expect(exit).toBe(M2A_EXIT_CODES.FATAL)
+    expect(input.reads()).toBe(0)
   })
 
   test('an unknown provider fails closed', async () => {
-    const exit = await main(frame('{}\n'), { ...liveEnv(), FER_MVP_PROVIDER: 'fake' })
+    const input = countedFrame('{}\n')
+    const exit = await main(input.stream, { ...liveEnv(), FER_MVP_PROVIDER: 'fake' })
     expect(exit).toBe(M2A_EXIT_CODES.FATAL)
+    expect(input.reads()).toBe(0)
   })
 
   test('the live CLI accepts a valid configuration and reports a malformed frame as protocol error', async () => {

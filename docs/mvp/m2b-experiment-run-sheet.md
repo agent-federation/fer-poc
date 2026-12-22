@@ -96,6 +96,16 @@ Fill before the live-run GO; TBD blocks the run.
 
 ## 6. Execution record
 
+Run with the trusted live configuration; no image, so E2B's default base is used:
+
+```sh
+FER_MVP_PROVIDER=sandcovery FER_MVP_LIVE=1 \
+FER_MVP_SANDCOVERY_SLUG=e2b/2x4 \
+FER_MVP_SANDCOVERY_KEY_FILE=/run/secrets/sandcovery.key \
+FER_MVP_SANDCOVERY_SPEND_CAP_MICRO_USD=27600 \
+  bun run src/mvp/m2b/cli.ts < request.ndjson
+```
+
 | Step | Record |
 | --- | --- |
 | Request line / digest | |
