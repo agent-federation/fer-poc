@@ -36,6 +36,17 @@ is Level 3 evidence for one provider and one configuration, not Level 4.
 M2b may add only `src/mvp/m2b/`, `tests/mvp/m2b*`, `scripts/mvp/m2b-*` and docs. It must not modify
 `src/contract.ts`, the frozen v0.1 adapter semantics, G7, or M1/M2a behavior.
 
+### 2.1 Mandatory preconditions
+
+Two readiness-assessment preconditions are part of the M2b boundary, not implementation details:
+
+1. **Ingress before persistence and provider calls.** Runtime schema validation, the MVP profile
+   checks and input-data validation must complete before `lifecycle.begin()` and before any
+   provider call. A rejected request leaves no lifecycle record and makes zero provider calls.
+2. **Overall execution deadline.** The runner enforces one overall execution deadline in addition
+   to independent per-provider-API deadlines. A provider call that ignores cancellation cannot
+   block the runner past that overall bound; timeout evidence is classified, not claimed as success.
+
 ## 3. Out of scope
 
 - M3 independent DSH validator, DSH runtime, architecture-gate closure;
@@ -131,13 +142,13 @@ unknown**. A simulation must never be presented as a live provider failure.
 
 If termination is `cleanup_unknown`:
 
-1. stop all further execution operations immediately;
+1. stop all further execution/provider operations immediately;
 2. do not create a second sandbox;
 3. preserve the partial evidence;
 4. record the provider resource ID if it is not a secret, the time of observation and the provider's
    declared TTL residual;
-5. hand the situation to the operator for manual control until destruction is confirmed or the TTL
-   expires;
+5. hand the situation to the operator and continue operator-side monitoring/handling until
+   destruction is confirmed or the TTL expires — monitoring is not an execution operation;
 6. do not claim a clean success.
 
 M4 reconciliation is not implemented in M2b, but a potentially live sandbox must never be left
@@ -156,6 +167,8 @@ without a recorded residual.
 | **M2B-07** | Artifact bytes/digest/size recomputed, caps honored, path-safe; key absent from receipt/ledger/logs/artifacts |
 | **M2B-08** | Unit-tested negative matrix (404/timeout/5xx/refusal/ambiguous create/post-create timeout/tampered artifact); no second paid sandbox |
 | **M2B-09** | Evidence pack complete (see §12), reproducible command and fingerprint present; no claim of isolation, DSH acceptance or conformance |
+| **M2B-10** | Ingress ordering: schema/profile/input validation completes before `lifecycle.begin()` and before any provider call; rejection leaves no lifecycle record and zero provider calls |
+| **M2B-11** | Overall execution deadline enforced in addition to independent per-provider-API deadlines; a provider call that ignores cancellation cannot block the runner; timeout evidence is classified |
 
 ## 12. Evidence pack
 
@@ -194,9 +207,13 @@ acceptance proof.
 
 ## 15. Stop conditions
 
-Abort immediately on: spend cap reached; key found in evidence; `cleanup_unknown` with a possibly
-live sandbox; VM has any DSH access; provider requires weakening `deny_all` or a cap; or a change to a
-frozen contract is needed to continue.
+Abort the experiment's execution/provider operations immediately on: spend cap reached; key found in
+evidence; `cleanup_unknown` with a possibly live sandbox; VM has any DSH access; provider requires
+weakening `deny_all` or a cap; or a change to a frozen contract is needed to continue.
+
+For `cleanup_unknown`, aborting execution is **not** aborting monitoring or evidence handling: keep
+the partial evidence and continue operator-side monitoring/handling until destruction is confirmed
+or the TTL expires. Do not start a second sandbox and do not claim a clean success.
 
 ## 16. Frozen constraints
 
