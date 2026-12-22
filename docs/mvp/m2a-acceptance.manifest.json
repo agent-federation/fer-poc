@@ -1,7 +1,7 @@
 {
   "manifestVersion": "m2a-ac/1",
   "specification": "FER MVP readiness assessment revision 2 §5 M2a; m0-freeze §10",
-  "status": "contract; commands are filled by the M2a implementation",
+  "status": "filled by the M2a implementation; every row is executable",
   "prerequisites": [
     "fake provider available without network or SANDCOVERY_API_KEY",
     "M2a runner and NDJSON framing implemented",
@@ -12,11 +12,33 @@
     {
       "id": "M2A-01",
       "specRef": "readiness §5 M2a; m0-freeze §10",
-      "requires": ["fake-provider", "runner"],
-      "command": null,
+      "requires": [
+        "fake-provider",
+        "runner"
+      ],
+      "command": "bun test tests/mvp/m2a-acceptance.spec.ts -t 'M2A-01'",
       "timeoutSeconds": 300,
-      "predicates": [],
-      "cleanup": null,
+      "predicates": [
+        {
+          "expr": "exitCode == 0",
+          "path": "exitCode",
+          "op": "==",
+          "value": 0
+        },
+        {
+          "expr": "stderr contains '1 pass'",
+          "path": "stderr",
+          "op": "contains",
+          "value": "1 pass"
+        },
+        {
+          "expr": "stderr contains '0 fail'",
+          "path": "stderr",
+          "op": "contains",
+          "value": "0 fail"
+        }
+      ],
+      "cleanup": "rm -rf tmp/fer-mvp tmp/m2a-acceptance",
       "negativeControls": [
         "no provider call",
         "second frame refused",
@@ -26,11 +48,33 @@
     {
       "id": "M2A-02",
       "specRef": "readiness §4.6; §5 M2a",
-      "requires": ["runner", "ndjson"],
-      "command": null,
+      "requires": [
+        "runner",
+        "ndjson"
+      ],
+      "command": "bun test tests/mvp/m2a-acceptance.spec.ts -t 'M2A-02'",
       "timeoutSeconds": 300,
-      "predicates": [],
-      "cleanup": null,
+      "predicates": [
+        {
+          "expr": "exitCode == 0",
+          "path": "exitCode",
+          "op": "==",
+          "value": 0
+        },
+        {
+          "expr": "stderr contains '1 pass'",
+          "path": "stderr",
+          "op": "contains",
+          "value": "1 pass"
+        },
+        {
+          "expr": "stderr contains '0 fail'",
+          "path": "stderr",
+          "op": "contains",
+          "value": "0 fail"
+        }
+      ],
+      "cleanup": "rm -rf tmp/fer-mvp tmp/m2a-acceptance",
       "negativeControls": [
         "two lines refused or single-request process",
         "truncated final line is a protocol error",
@@ -41,11 +85,34 @@
     {
       "id": "M2A-03",
       "specRef": "readiness §4.7; §5 M2a",
-      "requires": ["fake-provider", "runner", "lifecycle"],
-      "command": null,
+      "requires": [
+        "fake-provider",
+        "runner",
+        "lifecycle"
+      ],
+      "command": "bun test tests/mvp/m2a-acceptance.spec.ts -t 'M2A-03'",
       "timeoutSeconds": 300,
-      "predicates": [],
-      "cleanup": null,
+      "predicates": [
+        {
+          "expr": "exitCode == 0",
+          "path": "exitCode",
+          "op": "==",
+          "value": 0
+        },
+        {
+          "expr": "stderr contains '1 pass'",
+          "path": "stderr",
+          "op": "contains",
+          "value": "1 pass"
+        },
+        {
+          "expr": "stderr contains '0 fail'",
+          "path": "stderr",
+          "op": "contains",
+          "value": "0 fail"
+        }
+      ],
+      "cleanup": "rm -rf tmp/fer-mvp tmp/m2a-acceptance",
       "negativeControls": [
         "404 never becomes confirmed",
         "reservation not released",
@@ -55,11 +122,34 @@
     {
       "id": "M2A-04",
       "specRef": "readiness §4.8; §5 M2a",
-      "requires": ["fake-provider", "runner", "lifecycle"],
-      "command": null,
+      "requires": [
+        "fake-provider",
+        "runner",
+        "lifecycle"
+      ],
+      "command": "bun test tests/mvp/m2a-acceptance.spec.ts -t 'M2A-04'",
       "timeoutSeconds": 300,
-      "predicates": [],
-      "cleanup": null,
+      "predicates": [
+        {
+          "expr": "exitCode == 0",
+          "path": "exitCode",
+          "op": "==",
+          "value": 0
+        },
+        {
+          "expr": "stderr contains '1 pass'",
+          "path": "stderr",
+          "op": "contains",
+          "value": "1 pass"
+        },
+        {
+          "expr": "stderr contains '0 fail'",
+          "path": "stderr",
+          "op": "contains",
+          "value": "0 fail"
+        }
+      ],
+      "cleanup": "rm -rf tmp/fer-mvp tmp/m2a-acceptance",
       "negativeControls": [
         "no evidence dropped",
         "no confirmed result",
@@ -69,11 +159,33 @@
     {
       "id": "M2A-05",
       "specRef": "readiness §4.4; §5 M2a",
-      "requires": ["runner", "artifacts"],
-      "command": null,
+      "requires": [
+        "runner",
+        "artifacts"
+      ],
+      "command": "bun test tests/mvp/m2a-acceptance.spec.ts -t 'M2A-05'",
       "timeoutSeconds": 300,
-      "predicates": [],
-      "cleanup": null,
+      "predicates": [
+        {
+          "expr": "exitCode == 0",
+          "path": "exitCode",
+          "op": "==",
+          "value": 0
+        },
+        {
+          "expr": "stderr contains '1 pass'",
+          "path": "stderr",
+          "op": "contains",
+          "value": "1 pass"
+        },
+        {
+          "expr": "stderr contains '0 fail'",
+          "path": "stderr",
+          "op": "contains",
+          "value": "0 fail"
+        }
+      ],
+      "cleanup": "rm -rf tmp/fer-mvp tmp/m2a-acceptance",
       "negativeControls": [
         "tampered bytes rejected",
         "tampered digest rejected",
@@ -84,11 +196,34 @@
     {
       "id": "M2A-06",
       "specRef": "readiness §5 M2a; §3.4",
-      "requires": ["runner", "predicates", "fixtures"],
-      "command": null,
+      "requires": [
+        "runner",
+        "predicates",
+        "fixtures"
+      ],
+      "command": "bun test tests/mvp/m2a-acceptance.spec.ts -t 'M2A-06'",
       "timeoutSeconds": 300,
-      "predicates": [],
-      "cleanup": null,
+      "predicates": [
+        {
+          "expr": "exitCode == 0",
+          "path": "exitCode",
+          "op": "==",
+          "value": 0
+        },
+        {
+          "expr": "stderr contains '1 pass'",
+          "path": "stderr",
+          "op": "contains",
+          "value": "1 pass"
+        },
+        {
+          "expr": "stderr contains '0 fail'",
+          "path": "stderr",
+          "op": "contains",
+          "value": "0 fail"
+        }
+      ],
+      "cleanup": "rm -rf tmp/fer-mvp tmp/m2a-acceptance",
       "negativeControls": [
         "tampered request digest fails",
         "provider assertion mismatch fails",
@@ -99,11 +234,34 @@
     {
       "id": "M2A-07",
       "specRef": "readiness §5 M2a; M4 boundary",
-      "requires": ["fake-provider", "runner", "test-hooks"],
-      "command": null,
+      "requires": [
+        "fake-provider",
+        "runner",
+        "test-hooks"
+      ],
+      "command": "bun test tests/mvp/m2a-acceptance.spec.ts -t 'M2A-07'",
       "timeoutSeconds": 300,
-      "predicates": [],
-      "cleanup": null,
+      "predicates": [
+        {
+          "expr": "exitCode == 0",
+          "path": "exitCode",
+          "op": "==",
+          "value": 0
+        },
+        {
+          "expr": "stderr contains '1 pass'",
+          "path": "stderr",
+          "op": "contains",
+          "value": "1 pass"
+        },
+        {
+          "expr": "stderr contains '0 fail'",
+          "path": "stderr",
+          "op": "contains",
+          "value": "0 fail"
+        }
+      ],
+      "cleanup": "rm -rf tmp/fer-mvp tmp/m2a-acceptance",
       "negativeControls": [
         "timeout never becomes completed",
         "cancellation never becomes completed",
@@ -114,11 +272,27 @@
     {
       "id": "M2A-08",
       "specRef": "readiness §5 M2a; M0 freeze",
-      "requires": ["git", "bun"],
-      "command": null,
+      "requires": [
+        "git",
+        "bun"
+      ],
+      "command": "bun run scripts/mvp/scope-check.ts && bun run check",
       "timeoutSeconds": 300,
-      "predicates": [],
-      "cleanup": null,
+      "predicates": [
+        {
+          "expr": "exitCode == 0",
+          "path": "exitCode",
+          "op": "==",
+          "value": 0
+        },
+        {
+          "expr": "stderr contains '0 fail'",
+          "path": "stderr",
+          "op": "contains",
+          "value": "0 fail"
+        }
+      ],
+      "cleanup": "rm -rf tmp/fer-mvp tmp/m2a-acceptance",
       "negativeControls": [
         "src/contract.ts unchanged",
         "no G7 change",
@@ -130,11 +304,32 @@
     {
       "id": "M2A-09",
       "specRef": "readiness §5 M2a; m0-freeze §10",
-      "requires": ["docs"],
-      "command": null,
+      "requires": [
+        "docs"
+      ],
+      "command": "bun test tests/mvp/m2a-acceptance.spec.ts -t 'M2A-09'",
       "timeoutSeconds": 120,
-      "predicates": [],
-      "cleanup": null,
+      "predicates": [
+        {
+          "expr": "exitCode == 0",
+          "path": "exitCode",
+          "op": "==",
+          "value": 0
+        },
+        {
+          "expr": "stderr contains '1 pass'",
+          "path": "stderr",
+          "op": "contains",
+          "value": "1 pass"
+        },
+        {
+          "expr": "stderr contains '0 fail'",
+          "path": "stderr",
+          "op": "contains",
+          "value": "0 fail"
+        }
+      ],
+      "cleanup": "rm -rf tmp/fer-mvp tmp/m2a-acceptance",
       "negativeControls": [
         "no DSH integration claim",
         "no isolation or conformance claim",
