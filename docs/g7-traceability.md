@@ -26,6 +26,10 @@ Line numbers are from the pinned 2,876-line file. This map covers WP-A of G7.
 | O-01 facts are explicit inputs, not inferred from the check outcome | corrective G7-C2 | MODEL | `o01_facts` is carried in the serialization inputs; missing/unknown facts never establish O-01 |
 | Per-check `scope` metadata is required | §11 (L2186–2194), `VerificationCheck` (L2225–2231), inventory scope column (L2210–2246) | SOURCE | missing/unknown/duplicate/mismatched scope is rejected |
 | Report rejection on disagreement | §10.1 step 8 (L2172–2178), §11 verdict rules (L2248–2279) | SOURCE | verdict, cleanup mapping, inventory and applicability must all agree |
+| Trusted O-01 source context | §11 (L2186–2192: applicability/scope from request/receipt, not the report producer), §11.3 (L2427–2434), O-01 (L2461) | SOURCE for the facts and provenance; MODEL for the `{value, source, status}` record | report-controlled facts are never authoritative |
+| Serialized `checks` is an ordered array | §10 `VerificationReport` (L1970–1981), `VerificationCheck` (L2225–2231) | SOURCE | duplicate IDs are detectable only on the array |
+| Closed outcome/verdict/admission enums | §10 types (L1964–1981), §11 (L2225–2231), §14 limitation registry (L2685–2750) | SOURCE | unknown values invalidate independently of the aggregate |
+| Report-controlled O-01 annotations are untrusted | derivative of §11 (L2186–2192) | MODEL | recorded, never consulted; validity is invariant to them (C18) |
 
 ## 2. §10.1 pipeline
 

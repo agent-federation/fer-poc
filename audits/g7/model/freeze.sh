@@ -18,7 +18,7 @@ CORE=(
 )
 # Human-readable copies exist only in the working package, not in audits/g7/.
 for opt in report/G7-REPORT.md report/G7-TRACEABILITY.md context/G6-OWNER-DECISION-RECORD.md; do
-  [ -f "$opt" ] && CORE+=("$opt")
+  [[ -f "$opt" ]] && CORE+=("$opt")
 done
 
 : > SHA256SUMS

@@ -108,49 +108,87 @@ def aggregate(checks, admission, semantics):
 
 
 # --- independent serialization boundary -------------------------------------
+# Re-declared from the pinned clauses; does not reuse g7_model's helpers.
+
+EXEC_OUTCOMES = {"PASS", "FAIL", "INCOMPLETE", "UNSUPPORTED", "NOT_EVALUATED", "NOT_APPLICABLE"}
+CLEANUP_OUTCOMES = {"PASS", "INCOMPLETE", "FAIL"}
+ADMISSIONS = {"ADMITTED", "ADMISSION_INCOMPLETE", "ADMISSION_FAIL", "MUTATION"}
+VERDICTS = {"PASS", "FAIL", "INCOMPLETE"}
+CLEANUP_VERDICTS = {"confirmed", "unknown", "failed"}
+PROVENANCE = {
+    "expected_output_paths": "request",
+    "expected_output_schema": "request",
+    "receipt_outputs": "receipt",
+    "artifacts": "verification-input",
+}
 
 
-def scope_problem(scopes, ids):
-    if scopes is None:
-        return "scope metadata missing"
-    if isinstance(scopes, list):
-        keys = [item[0] for item in scopes]
-        if len(keys) != len(set(keys)):
-            return "duplicate scope record"
-        scopes = dict(scopes)
-    for i in ids:
-        if i not in scopes:
-            return f"scope missing: {i}"
-        if scopes[i] != EXPECTED_SCOPE[i]:
-            return f"scope mismatch: {i}"
-    for k in scopes:
-        if k not in ids:
-            return f"unknown scope: {k}"
+def wire_problem(entries):
+    """Validate the serialized check array; duplicates are checked on the array."""
+    if not isinstance(entries, list):
+        return "checks is not an array"
+    ids = []
+    for e in entries:
+        if not isinstance(e, dict):
+            return "non-object check entry"
+        cid = e.get("id")
+        if cid not in EXPECTED_SCOPE:
+            return f"unknown or missing check id: {cid!r}"
+        ids.append(cid)
+        if e.get("scope") != EXPECTED_SCOPE[cid]:
+            return f"scope mismatch: {cid}"
+        if cid == CLEANUP:
+            if e.get("outcome") not in CLEANUP_OUTCOMES:
+                return "cleanup outcome outside the v0.2 domain"
+        elif e.get("outcome") not in EXEC_OUTCOMES:
+            return f"outcome outside the enum: {cid}"
+    if len(ids) != len(set(ids)):
+        return "duplicate check id"
+    if set(ids) != set(FULL):
+        return "inventory is not exactly the required set"
     return None
 
 
-def o01_holds(facts):
-    """Independent O-01 predicate: obligation absent AND artifacts null/[]."""
-    if not facts:
-        return False
-    paths = facts.get("expected_output_paths", UNKNOWN)
-    schema = facts.get("expected_output_schema", UNKNOWN)
-    outputs = facts.get("receipt_outputs", UNKNOWN)
-    artifacts = facts.get("artifacts", UNKNOWN)
-    if UNKNOWN in (paths, schema, outputs, artifacts):
-        return False
-    obligation = bool(paths) or schema is not None or bool(outputs)
-    return (not obligation) and (artifacts is None or artifacts == [])
+def keyed(entries):
+    out = {}
+    for e in entries:
+        out.setdefault(e["id"], e["outcome"])
+    cleanup = out.pop(CLEANUP, None)
+    return out, cleanup
 
 
-def na_problem(checks, cleanup, facts):
+def o01_holds(ctx):
+    """Independent O-01 predicate over trusted source context."""
+    if not ctx:
+        return False
+    for key, provenance in PROVENANCE.items():
+        rec = ctx.get(key)
+        if not isinstance(rec, dict):
+            return False
+        if rec.get("source") != provenance:
+            return False
+        if rec.get("status") != "ESTABLISHED":
+            return False
+        value = rec.get("value")
+        if key == "expected_output_schema":
+            if value is not None:
+                return False
+        elif key == "artifacts":
+            if value not in (None, []):
+                return False
+        elif value:
+            return False
+    return True
+
+
+def na_problem(checks, cleanup, ctx):
     for c, o in checks.items():
         if o == "NOT_APPLICABLE" and c != "output-digest/1":
-            return f"N/A not permitted: {c}"
+            return f"N/A on {c}"
     if cleanup == "NOT_APPLICABLE":
-        return "N/A not permitted: cleanup"
-    if checks.get("output-digest/1") == "NOT_APPLICABLE" and not o01_holds(facts):
-        return "N/A claimed without O-01"
+        return "N/A on cleanup"
+    if checks.get("output-digest/1") == "NOT_APPLICABLE" and not o01_holds(ctx):
+        return "N/A without O-01 from trusted context"
     return None
 
 
@@ -158,15 +196,19 @@ def cleanup_map(outcome):
     return {"PASS": "confirmed", "INCOMPLETE": "unknown", "FAIL": "failed"}.get(outcome)
 
 
-def report_ok(checks, cleanup, admission, verdict, cleanup_verdict, scopes, facts, semantics):
-    ids = list(checks) + ([CLEANUP] if cleanup is not None else [])
-    if set(ids) != set(FULL) or len(ids) != len(set(ids)):
+def report_ok(entries, ctx, admission, verdict, cleanup_verdict, semantics):
+    if wire_problem(entries):
         return False
-    if scope_problem(scopes, ids):
+    checks, cleanup = keyed(entries)
+    if admission not in ADMISSIONS:
         return False
-    if na_problem(checks, cleanup, facts):
+    if na_problem(checks, cleanup, ctx):
+        return False
+    if cleanup_verdict not in CLEANUP_VERDICTS:
         return False
     if cleanup_verdict != cleanup_map(cleanup):
+        return False
+    if verdict not in VERDICTS:
         return False
     expected = aggregate(checks, admission, semantics)
     if expected == "UNDEFINED" or verdict != expected:
@@ -203,15 +245,12 @@ def main():
 
     report_mismatches = []
     for w in matrix["witnesses"]:
-        checks = w["state"]["execution_checks"]
-        cleanup = w["state"]["cleanup/1"]
+        entries = w["serialization_inputs"]["checks_wire"]
+        ctx = w["serialization_inputs"]["trusted_source_context"]
         admission = w["admission"]
-        scopes = w["serialization_inputs"]["scopes"]
-        facts = w["serialization_inputs"]["o01_facts"]
         for sem, key in (("literal", "literal_candidates"), ("owner", "owner_d7a2_candidates")):
             for verdict, rec in w["serialization"][key].items():
-                mine = report_ok(checks, cleanup, admission, verdict, w["serialization"]["cleanupVerdict"],
-                                 scopes, facts, sem)
+                mine = report_ok(entries, ctx, admission, verdict, w["serialization"]["cleanupVerdict"], sem)
                 if mine != rec["valid"]:
                     report_mismatches.append(
                         {"witness": w["id"], "semantics": sem, "verdict": verdict, "mine": mine, "recorded": rec["valid"]}
@@ -220,8 +259,8 @@ def main():
         if cf:
             for sem, key in (("literal", "serializable_verdicts_literal"), ("owner", "serializable_verdicts_owner_d7a2")):
                 for verdict in ("PASS", "INCOMPLETE", "FAIL"):
-                    mine = report_ok(cf["execution_checks"], cf["cleanup/1"], admission, verdict,
-                                     cf["cleanupVerdict"], cf["scopes"], cf["o01_facts"], sem)
+                    mine = report_ok(cf["checks_wire"], cf["trusted_source_context"], admission, verdict,
+                                     cf["cleanupVerdict"], sem)
                     if mine != (verdict in cf[key]):
                         report_mismatches.append(
                             {"witness": w["id"], "vector": "counterfactual", "semantics": sem,

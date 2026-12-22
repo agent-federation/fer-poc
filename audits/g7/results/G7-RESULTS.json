@@ -130,219 +130,67 @@
   "inventory_rejection_cases": [
     {
       "case": "empty execution inventory",
-      "check_ids": [
-        "cleanup/1"
-      ],
       "errors": [
         "missing check ID(s): ['contract/1', 'request-binding/1', 'task-binding/1', 'placement/1', 'input-digest/1', 'egress-policy/1', 'lifecycle/1', 'producer-claims/1', 'output-digest/1', 'output-limit/1', 'capabilities/1']"
-      ],
-      "scope_errors": []
+      ]
     },
     {
       "case": "missing capabilities/1",
-      "check_ids": [
-        "contract/1",
-        "request-binding/1",
-        "task-binding/1",
-        "placement/1",
-        "input-digest/1",
-        "egress-policy/1",
-        "lifecycle/1",
-        "producer-claims/1",
-        "output-digest/1",
-        "output-limit/1",
-        "cleanup/1"
-      ],
       "errors": [
         "missing check ID(s): ['capabilities/1']"
-      ],
-      "scope_errors": []
+      ]
     },
     {
       "case": "duplicate output-digest/1",
-      "check_ids": [
-        "contract/1",
-        "request-binding/1",
-        "task-binding/1",
-        "placement/1",
-        "input-digest/1",
-        "egress-policy/1",
-        "lifecycle/1",
-        "producer-claims/1",
-        "output-digest/1",
-        "output-limit/1",
-        "capabilities/1",
-        "cleanup/1",
-        "output-digest/1"
-      ],
       "errors": [
-        "duplicate check ID"
-      ],
-      "scope_errors": []
+        "duplicate check ID 'output-digest/1'"
+      ]
     },
     {
       "case": "unknown check ID",
-      "check_ids": [
-        "contract/1",
-        "request-binding/1",
-        "task-binding/1",
-        "placement/1",
-        "input-digest/1",
-        "egress-policy/1",
-        "lifecycle/1",
-        "producer-claims/1",
-        "output-digest/1",
-        "output-limit/1",
-        "capabilities/1",
-        "cleanup/1",
-        "fer.check.unknown/1"
-      ],
       "errors": [
-        "unknown check ID(s): ['fer.check.unknown/1']"
-      ],
-      "scope_errors": []
+        "checks[12] unknown check ID 'fer.check.unknown/1'"
+      ]
     },
     {
-      "case": "scope mismatch: output-digest/1 reported as cleanup",
-      "check_ids": [
-        "contract/1",
-        "request-binding/1",
-        "task-binding/1",
-        "placement/1",
-        "input-digest/1",
-        "egress-policy/1",
-        "lifecycle/1",
-        "producer-claims/1",
-        "output-digest/1",
-        "output-limit/1",
-        "capabilities/1",
-        "cleanup/1"
-      ],
-      "errors": [],
-      "scope_errors": [
+      "case": "scope mismatch: output-digest/1 as cleanup",
+      "errors": [
         "output-digest/1 must have scope 'execution', got 'cleanup'"
       ]
     },
     {
       "case": "cleanup/1 omitted",
-      "check_ids": [
-        "contract/1",
-        "request-binding/1",
-        "task-binding/1",
-        "placement/1",
-        "input-digest/1",
-        "egress-policy/1",
-        "lifecycle/1",
-        "producer-claims/1",
-        "output-digest/1",
-        "output-limit/1",
-        "capabilities/1"
-      ],
       "errors": [
         "missing check ID(s): ['cleanup/1']"
-      ],
-      "scope_errors": []
+      ]
     },
     {
       "case": "scope metadata entirely missing",
-      "check_ids": [
-        "contract/1",
-        "request-binding/1",
-        "task-binding/1",
-        "placement/1",
-        "input-digest/1",
-        "egress-policy/1",
-        "lifecycle/1",
-        "producer-claims/1",
-        "output-digest/1",
-        "output-limit/1",
-        "capabilities/1",
-        "cleanup/1"
-      ],
-      "errors": []
-    },
-    {
-      "case": "one scope record missing",
-      "check_ids": [
-        "contract/1",
-        "request-binding/1",
-        "task-binding/1",
-        "placement/1",
-        "input-digest/1",
-        "egress-policy/1",
-        "lifecycle/1",
-        "producer-claims/1",
-        "output-digest/1",
-        "output-limit/1",
-        "capabilities/1",
-        "cleanup/1"
-      ],
-      "errors": [],
-      "scope_errors": [
-        "scope missing for lifecycle/1"
+      "errors": [
+        "contract/1: invalid scope None",
+        "request-binding/1: invalid scope None",
+        "task-binding/1: invalid scope None",
+        "placement/1: invalid scope None",
+        "input-digest/1: invalid scope None",
+        "egress-policy/1: invalid scope None",
+        "lifecycle/1: invalid scope None",
+        "producer-claims/1: invalid scope None",
+        "output-digest/1: invalid scope None",
+        "output-limit/1: invalid scope None",
+        "capabilities/1: invalid scope None",
+        "cleanup/1: invalid scope None"
       ]
     },
     {
-      "case": "cleanup/1 reported as execution",
-      "check_ids": [
-        "contract/1",
-        "request-binding/1",
-        "task-binding/1",
-        "placement/1",
-        "input-digest/1",
-        "egress-policy/1",
-        "lifecycle/1",
-        "producer-claims/1",
-        "output-digest/1",
-        "output-limit/1",
-        "capabilities/1",
-        "cleanup/1"
-      ],
-      "errors": [],
-      "scope_errors": [
-        "cleanup/1 must have scope 'cleanup', got 'execution'"
+      "case": "scope value outside the enum",
+      "errors": [
+        "capabilities/1: invalid scope 'verification'"
       ]
     },
     {
-      "case": "unknown scope record",
-      "check_ids": [
-        "contract/1",
-        "request-binding/1",
-        "task-binding/1",
-        "placement/1",
-        "input-digest/1",
-        "egress-policy/1",
-        "lifecycle/1",
-        "producer-claims/1",
-        "output-digest/1",
-        "output-limit/1",
-        "capabilities/1",
-        "cleanup/1"
-      ],
-      "errors": [],
-      "scope_errors": [
-        "unknown scope record for fer.check.unknown/1"
-      ]
-    },
-    {
-      "case": "duplicate scope record",
-      "check_ids": [
-        "contract/1",
-        "request-binding/1",
-        "task-binding/1",
-        "placement/1",
-        "input-digest/1",
-        "egress-policy/1",
-        "lifecycle/1",
-        "producer-claims/1",
-        "output-digest/1",
-        "output-limit/1",
-        "capabilities/1",
-        "cleanup/1"
-      ],
-      "errors": [],
-      "scope_errors": [
-        "duplicate scope record for cleanup/1"
+      "case": "outcome outside the enum",
+      "errors": [
+        "lifecycle/1: unknown outcome 'BOGUS'"
       ]
     }
   ],
@@ -119231,17 +119079,17 @@
     }
   },
   "witness_consistency_checks": {
-    "assertions": 212,
-    "passed": 212,
+    "assertions": 367,
+    "passed": 367,
     "failed": 0,
-    "witnesses_covered": 28,
+    "witnesses_covered": 46,
     "rows": [
       {
         "witness": "CP-01",
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
         "status": "PASS",
-        "detail": "cleanup/1=PASS -> confirmed"
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
       },
       {
         "witness": "CP-01",
@@ -119267,16 +119115,23 @@
       {
         "witness": "CP-01",
         "check": "C15",
-        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 facts are fully established",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 is established from trusted source context",
         "status": "PASS",
         "detail": "established=True; disposition=ACCEPT; reasons=[]"
       },
       {
         "witness": "CP-01",
         "check": "C16",
-        "statement": "Scope metadata is present and matches the pinned inventory",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
         "status": "PASS",
-        "detail": "scope errors=[]"
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "CP-01",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[True, False, False]; without=[True, False, False]"
       },
       {
         "witness": "CP-01",
@@ -119297,7 +119152,7 @@
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
         "status": "PASS",
-        "detail": "cleanup/1=PASS -> confirmed"
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
       },
       {
         "witness": "CP-02",
@@ -119323,16 +119178,23 @@
       {
         "witness": "CP-02",
         "check": "C15",
-        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 facts are fully established",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 is established from trusted source context",
         "status": "PASS",
         "detail": "established=True; disposition=ACCEPT; reasons=[]"
       },
       {
         "witness": "CP-02",
         "check": "C16",
-        "statement": "Scope metadata is present and matches the pinned inventory",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
         "status": "PASS",
-        "detail": "scope errors=[]"
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "CP-02",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, True]; without=[False, False, True]"
       },
       {
         "witness": "CP-02",
@@ -119360,7 +119222,7 @@
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
         "status": "PASS",
-        "detail": "cleanup/1=INCOMPLETE -> unknown"
+        "detail": "cleanup/1=INCOMPLETE -> unknown; recorded=unknown"
       },
       {
         "witness": "CP-03",
@@ -119400,16 +119262,23 @@
       {
         "witness": "CP-03",
         "check": "C15",
-        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 facts are fully established",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 is established from trusted source context",
         "status": "PASS",
         "detail": "established=True; disposition=ACCEPT; reasons=[]"
       },
       {
         "witness": "CP-03",
         "check": "C16",
-        "statement": "Scope metadata is present and matches the pinned inventory",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
         "status": "PASS",
-        "detail": "scope errors=[]"
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "CP-03",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, True, False]; without=[False, True, False]"
       },
       {
         "witness": "CP-03",
@@ -119444,7 +119313,7 @@
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
         "status": "PASS",
-        "detail": "cleanup/1=FAIL -> failed"
+        "detail": "cleanup/1=FAIL -> failed; recorded=failed"
       },
       {
         "witness": "CP-04",
@@ -119484,16 +119353,23 @@
       {
         "witness": "CP-04",
         "check": "C15",
-        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 facts are fully established",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 is established from trusted source context",
         "status": "PASS",
         "detail": "established=True; disposition=ACCEPT; reasons=[]"
       },
       {
         "witness": "CP-04",
         "check": "C16",
-        "statement": "Scope metadata is present and matches the pinned inventory",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
         "status": "PASS",
-        "detail": "scope errors=[]"
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "CP-04",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, True]; without=[False, False, True]"
       },
       {
         "witness": "CP-04",
@@ -119521,7 +119397,7 @@
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
         "status": "PASS",
-        "detail": "cleanup/1=INCOMPLETE -> unknown"
+        "detail": "cleanup/1=INCOMPLETE -> unknown; recorded=unknown"
       },
       {
         "witness": "CP-05",
@@ -119554,9 +119430,16 @@
       {
         "witness": "CP-05",
         "check": "C16",
-        "statement": "Scope metadata is present and matches the pinned inventory",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
         "status": "PASS",
-        "detail": "scope errors=[]"
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "CP-05",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, True, False]; without=[False, True, False]"
       },
       {
         "witness": "CP-05",
@@ -119584,7 +119467,7 @@
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
         "status": "PASS",
-        "detail": "cleanup/1=INCOMPLETE -> unknown"
+        "detail": "cleanup/1=INCOMPLETE -> unknown; recorded=unknown"
       },
       {
         "witness": "CP-06",
@@ -119617,9 +119500,16 @@
       {
         "witness": "CP-06",
         "check": "C16",
-        "statement": "Scope metadata is present and matches the pinned inventory",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
         "status": "PASS",
-        "detail": "scope errors=[]"
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "CP-06",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, True, False]; without=[False, True, False]"
       },
       {
         "witness": "CP-06",
@@ -119654,7 +119544,7 @@
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
         "status": "PASS",
-        "detail": "cleanup/1=FAIL -> failed"
+        "detail": "cleanup/1=FAIL -> failed; recorded=failed"
       },
       {
         "witness": "CP-07",
@@ -119687,9 +119577,16 @@
       {
         "witness": "CP-07",
         "check": "C16",
-        "statement": "Scope metadata is present and matches the pinned inventory",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
         "status": "PASS",
-        "detail": "scope errors=[]"
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "CP-07",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, True]; without=[False, False, True]"
       },
       {
         "witness": "CP-07",
@@ -119724,7 +119621,7 @@
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
         "status": "PASS",
-        "detail": "cleanup/1=INCOMPLETE -> unknown"
+        "detail": "cleanup/1=INCOMPLETE -> unknown; recorded=unknown"
       },
       {
         "witness": "CP-08",
@@ -119764,16 +119661,23 @@
       {
         "witness": "CP-08",
         "check": "C15",
-        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 facts are fully established",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 is established from trusted source context",
         "status": "PASS",
         "detail": "established=True; disposition=ACCEPT; reasons=[]"
       },
       {
         "witness": "CP-08",
         "check": "C16",
-        "statement": "Scope metadata is present and matches the pinned inventory",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
         "status": "PASS",
-        "detail": "scope errors=[]"
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "CP-08",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, True]; without=[False, False, True]"
       },
       {
         "witness": "CP-08",
@@ -119801,7 +119705,7 @@
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
         "status": "PASS",
-        "detail": "cleanup/1=FAIL -> failed"
+        "detail": "cleanup/1=FAIL -> failed; recorded=failed"
       },
       {
         "witness": "CP-09",
@@ -119841,16 +119745,23 @@
       {
         "witness": "CP-09",
         "check": "C15",
-        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 facts are fully established",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 is established from trusted source context",
         "status": "PASS",
         "detail": "established=True; disposition=ACCEPT; reasons=[]"
       },
       {
         "witness": "CP-09",
         "check": "C16",
-        "statement": "Scope metadata is present and matches the pinned inventory",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
         "status": "PASS",
-        "detail": "scope errors=[]"
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "CP-09",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, True, False]; without=[False, True, False]"
       },
       {
         "witness": "CP-09",
@@ -119864,7 +119775,7 @@
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
         "status": "PASS",
-        "detail": "cleanup/1=PASS -> confirmed"
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
       },
       {
         "witness": "CP-10",
@@ -119876,16 +119787,23 @@
       {
         "witness": "CP-10",
         "check": "C10",
-        "statement": "Invalid or empty inventory is rejected and cannot produce a vacuous PASS",
+        "statement": "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)",
         "status": "PASS",
         "detail": "literal step7=PASS; no candidate serializes"
       },
       {
         "witness": "CP-10",
         "check": "C16",
-        "statement": "Scope metadata is present and matches the pinned inventory",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
         "status": "PASS",
-        "detail": "scope errors=[]"
+        "detail": "wire errors=[\"missing check ID(s): ['contract/1', 'request-binding/1', 'task-binding/1', 'placement/1', 'input-digest/1', 'egress-policy/1', 'lifecycle/1', 'producer-claims/1', 'output-digest/1', 'output-limit/1', 'capabilities/1']\"]"
+      },
+      {
+        "witness": "CP-10",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, False]; without=[False, False, False]"
       },
       {
         "witness": "CP-10",
@@ -119899,7 +119817,7 @@
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
         "status": "PASS",
-        "detail": "cleanup/1=PASS -> confirmed"
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
       },
       {
         "witness": "ADV-01",
@@ -119918,23 +119836,30 @@
       {
         "witness": "ADV-01",
         "check": "C10",
-        "statement": "Invalid or empty inventory is rejected and cannot produce a vacuous PASS",
+        "statement": "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)",
         "status": "PASS",
         "detail": "literal step7=UNDEFINED; no candidate serializes"
       },
       {
         "witness": "ADV-01",
         "check": "C15",
-        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 facts are fully established",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 is established from trusted source context",
         "status": "PASS",
         "detail": "established=True; disposition=REJECT; reasons=[]"
       },
       {
         "witness": "ADV-01",
         "check": "C16",
-        "statement": "Scope metadata is present and matches the pinned inventory",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
         "status": "PASS",
-        "detail": "scope errors=[]"
+        "detail": "wire errors=[\"missing check ID(s): ['capabilities/1']\"]"
+      },
+      {
+        "witness": "ADV-01",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, False]; without=[False, False, False]"
       },
       {
         "witness": "ADV-01",
@@ -119948,7 +119873,7 @@
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
         "status": "PASS",
-        "detail": "cleanup/1=PASS -> confirmed"
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
       },
       {
         "witness": "ADV-02",
@@ -119960,16 +119885,23 @@
       {
         "witness": "ADV-02",
         "check": "C10",
-        "statement": "Invalid or empty inventory is rejected and cannot produce a vacuous PASS",
+        "statement": "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)",
         "status": "PASS",
         "detail": "literal step7=UNDEFINED; no candidate serializes"
       },
       {
         "witness": "ADV-02",
         "check": "C16",
-        "statement": "Scope metadata is present and matches the pinned inventory",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
         "status": "PASS",
-        "detail": "scope errors=[]"
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "ADV-02",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, False]; without=[False, False, False]"
       },
       {
         "witness": "ADV-02",
@@ -119990,7 +119922,7 @@
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
         "status": "PASS",
-        "detail": "cleanup/1=FAIL -> failed"
+        "detail": "cleanup/1=FAIL -> failed; recorded=failed"
       },
       {
         "witness": "ADV-03",
@@ -120016,9 +119948,16 @@
       {
         "witness": "ADV-03",
         "check": "C16",
-        "statement": "Scope metadata is present and matches the pinned inventory",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
         "status": "PASS",
-        "detail": "scope errors=[]"
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "ADV-03",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, True]; without=[False, False, True]"
       },
       {
         "witness": "ADV-03",
@@ -120053,7 +119992,7 @@
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
         "status": "PASS",
-        "detail": "cleanup/1=FAIL -> failed"
+        "detail": "cleanup/1=FAIL -> failed; recorded=failed"
       },
       {
         "witness": "ADV-04",
@@ -120093,9 +120032,16 @@
       {
         "witness": "ADV-04",
         "check": "C16",
-        "statement": "Scope metadata is present and matches the pinned inventory",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
         "status": "PASS",
-        "detail": "scope errors=[]"
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "ADV-04",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, True]; without=[False, False, True]"
       },
       {
         "witness": "ADV-04",
@@ -120123,7 +120069,7 @@
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
         "status": "PASS",
-        "detail": "cleanup/1=INCOMPLETE -> unknown"
+        "detail": "cleanup/1=INCOMPLETE -> unknown; recorded=unknown"
       },
       {
         "witness": "ADV-05",
@@ -120163,9 +120109,16 @@
       {
         "witness": "ADV-05",
         "check": "C16",
-        "statement": "Scope metadata is present and matches the pinned inventory",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
         "status": "PASS",
-        "detail": "scope errors=[]"
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "ADV-05",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, True, False]; without=[False, True, False]"
       },
       {
         "witness": "ADV-05",
@@ -120179,7 +120132,7 @@
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
         "status": "PASS",
-        "detail": "cleanup/1=FAIL -> failed"
+        "detail": "cleanup/1=FAIL -> failed; recorded=failed"
       },
       {
         "witness": "ADV-06",
@@ -120205,16 +120158,23 @@
       {
         "witness": "ADV-06",
         "check": "C15",
-        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 facts are fully established",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 is established from trusted source context",
         "status": "PASS",
         "detail": "established=True; disposition=ACCEPT; reasons=[]"
       },
       {
         "witness": "ADV-06",
         "check": "C16",
-        "statement": "Scope metadata is present and matches the pinned inventory",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
         "status": "PASS",
-        "detail": "scope errors=[]"
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "ADV-06",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[True, False, False]; without=[True, False, False]"
       },
       {
         "witness": "ADV-06",
@@ -120235,7 +120195,7 @@
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
         "status": "PASS",
-        "detail": "cleanup/1=PASS -> confirmed"
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
       },
       {
         "witness": "ADV-07",
@@ -120247,16 +120207,23 @@
       {
         "witness": "ADV-07",
         "check": "C10",
-        "statement": "Invalid or empty inventory is rejected and cannot produce a vacuous PASS",
+        "statement": "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)",
         "status": "PASS",
         "detail": "literal step7=FAIL; no candidate serializes"
       },
       {
         "witness": "ADV-07",
         "check": "C16",
-        "statement": "Scope metadata is present and matches the pinned inventory",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
         "status": "PASS",
-        "detail": "scope errors=[]"
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "ADV-07",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, False]; without=[False, False, False]"
       },
       {
         "witness": "ADV-07",
@@ -120270,7 +120237,7 @@
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
         "status": "PASS",
-        "detail": "cleanup/1=PASS -> confirmed"
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
       },
       {
         "witness": "ADV-08",
@@ -120296,16 +120263,23 @@
       {
         "witness": "ADV-08",
         "check": "C15",
-        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 facts are fully established",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 is established from trusted source context",
         "status": "PASS",
         "detail": "established=True; disposition=ACCEPT; reasons=[]"
       },
       {
         "witness": "ADV-08",
         "check": "C16",
-        "statement": "Scope metadata is present and matches the pinned inventory",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
         "status": "PASS",
-        "detail": "scope errors=[]"
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "ADV-08",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[True, False, False]; without=[True, False, False]"
       },
       {
         "witness": "ADV-08",
@@ -120319,7 +120293,7 @@
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
         "status": "PASS",
-        "detail": "cleanup/1=PASS -> confirmed"
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
       },
       {
         "witness": "ADV-09",
@@ -120338,23 +120312,30 @@
       {
         "witness": "ADV-09",
         "check": "C10",
-        "statement": "Invalid or empty inventory is rejected and cannot produce a vacuous PASS",
+        "statement": "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)",
         "status": "PASS",
         "detail": "literal step7=UNDEFINED; no candidate serializes"
       },
       {
         "witness": "ADV-09",
         "check": "C15",
-        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 facts are fully established",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 is established from trusted source context",
         "status": "PASS",
-        "detail": "established=False; disposition=REJECT; reasons=['expectedOutput.paths non-empty']"
+        "detail": "established=False; disposition=REJECT; reasons=['expected_output_paths non-empty']"
       },
       {
         "witness": "ADV-09",
         "check": "C16",
-        "statement": "Scope metadata is present and matches the pinned inventory",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
         "status": "PASS",
-        "detail": "scope errors=[]"
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "ADV-09",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, False]; without=[False, False, False]"
       },
       {
         "witness": "ADV-09",
@@ -120368,7 +120349,7 @@
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
         "status": "PASS",
-        "detail": "cleanup/1=PASS -> confirmed"
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
       },
       {
         "witness": "ADV-10",
@@ -120387,23 +120368,30 @@
       {
         "witness": "ADV-10",
         "check": "C10",
-        "statement": "Invalid or empty inventory is rejected and cannot produce a vacuous PASS",
+        "statement": "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)",
         "status": "PASS",
         "detail": "literal step7=UNDEFINED; no candidate serializes"
       },
       {
         "witness": "ADV-10",
         "check": "C15",
-        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 facts are fully established",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 is established from trusted source context",
         "status": "PASS",
         "detail": "established=False; disposition=REJECT; reasons=['expectedOutput.schema present']"
       },
       {
         "witness": "ADV-10",
         "check": "C16",
-        "statement": "Scope metadata is present and matches the pinned inventory",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
         "status": "PASS",
-        "detail": "scope errors=[]"
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "ADV-10",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, False]; without=[False, False, False]"
       },
       {
         "witness": "ADV-10",
@@ -120417,7 +120405,7 @@
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
         "status": "PASS",
-        "detail": "cleanup/1=PASS -> confirmed"
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
       },
       {
         "witness": "ADV-11",
@@ -120436,23 +120424,30 @@
       {
         "witness": "ADV-11",
         "check": "C10",
-        "statement": "Invalid or empty inventory is rejected and cannot produce a vacuous PASS",
+        "statement": "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)",
         "status": "PASS",
         "detail": "literal step7=UNDEFINED; no candidate serializes"
       },
       {
         "witness": "ADV-11",
         "check": "C15",
-        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 facts are fully established",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 is established from trusted source context",
         "status": "PASS",
-        "detail": "established=False; disposition=REJECT; reasons=['receipt.outputs non-empty']"
+        "detail": "established=False; disposition=REJECT; reasons=['receipt_outputs non-empty']"
       },
       {
         "witness": "ADV-11",
         "check": "C16",
-        "statement": "Scope metadata is present and matches the pinned inventory",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
         "status": "PASS",
-        "detail": "scope errors=[]"
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "ADV-11",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, False]; without=[False, False, False]"
       },
       {
         "witness": "ADV-11",
@@ -120466,7 +120461,7 @@
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
         "status": "PASS",
-        "detail": "cleanup/1=PASS -> confirmed"
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
       },
       {
         "witness": "ADV-12",
@@ -120485,23 +120480,30 @@
       {
         "witness": "ADV-12",
         "check": "C10",
-        "statement": "Invalid or empty inventory is rejected and cannot produce a vacuous PASS",
+        "statement": "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)",
         "status": "PASS",
         "detail": "literal step7=UNDEFINED; no candidate serializes"
       },
       {
         "witness": "ADV-12",
         "check": "C15",
-        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 facts are fully established",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 is established from trusted source context",
         "status": "PASS",
-        "detail": "established=False; disposition=REJECT; reasons=['expectedOutput.schema unknown']"
+        "detail": "established=False; disposition=REJECT; reasons=['expected_output_schema: UNKNOWN']"
       },
       {
         "witness": "ADV-12",
         "check": "C16",
-        "statement": "Scope metadata is present and matches the pinned inventory",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
         "status": "PASS",
-        "detail": "scope errors=[]"
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "ADV-12",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, False]; without=[False, False, False]"
       },
       {
         "witness": "ADV-12",
@@ -120515,7 +120517,7 @@
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
         "status": "PASS",
-        "detail": "cleanup/1=PASS -> confirmed"
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
       },
       {
         "witness": "ADV-13",
@@ -120527,16 +120529,23 @@
       {
         "witness": "ADV-13",
         "check": "C10",
-        "statement": "Invalid or empty inventory is rejected and cannot produce a vacuous PASS",
+        "statement": "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)",
         "status": "PASS",
         "detail": "literal step7=PASS; no candidate serializes"
       },
       {
         "witness": "ADV-13",
         "check": "C16",
-        "statement": "Scope metadata is present and matches the pinned inventory",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
         "status": "PASS",
-        "detail": "scope errors=['scope metadata missing for every check']"
+        "detail": "wire errors=['contract/1: invalid scope None', 'request-binding/1: invalid scope None', 'task-binding/1: invalid scope None', 'placement/1: invalid scope None', 'input-digest/1: invalid scope None', 'egress-policy/1: invalid scope None', 'lifecycle/1: invalid scope None', 'producer-claims/1: invalid scope None', 'output-digest/1: invalid scope None', 'output-limit/1: invalid scope None', 'capabilities/1: invalid scope None', 'cleanup/1: invalid scope None']"
+      },
+      {
+        "witness": "ADV-13",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, False]; without=[False, False, False]"
       },
       {
         "witness": "ADV-13",
@@ -120550,7 +120559,7 @@
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
         "status": "PASS",
-        "detail": "cleanup/1=PASS -> confirmed"
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
       },
       {
         "witness": "ADV-14",
@@ -120562,16 +120571,23 @@
       {
         "witness": "ADV-14",
         "check": "C10",
-        "statement": "Invalid or empty inventory is rejected and cannot produce a vacuous PASS",
+        "statement": "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)",
         "status": "PASS",
         "detail": "literal step7=PASS; no candidate serializes"
       },
       {
         "witness": "ADV-14",
         "check": "C16",
-        "statement": "Scope metadata is present and matches the pinned inventory",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
         "status": "PASS",
-        "detail": "scope errors=['scope missing for lifecycle/1']"
+        "detail": "wire errors=['lifecycle/1: invalid scope None']"
+      },
+      {
+        "witness": "ADV-14",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, False]; without=[False, False, False]"
       },
       {
         "witness": "ADV-14",
@@ -120585,7 +120601,7 @@
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
         "status": "PASS",
-        "detail": "cleanup/1=PASS -> confirmed"
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
       },
       {
         "witness": "ADV-15",
@@ -120597,16 +120613,23 @@
       {
         "witness": "ADV-15",
         "check": "C10",
-        "statement": "Invalid or empty inventory is rejected and cannot produce a vacuous PASS",
+        "statement": "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)",
         "status": "PASS",
         "detail": "literal step7=PASS; no candidate serializes"
       },
       {
         "witness": "ADV-15",
         "check": "C16",
-        "statement": "Scope metadata is present and matches the pinned inventory",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
         "status": "PASS",
-        "detail": "scope errors=[\"cleanup/1 must have scope 'cleanup', got 'execution'\"]"
+        "detail": "wire errors=[\"cleanup/1 must have scope 'cleanup', got 'execution'\"]"
+      },
+      {
+        "witness": "ADV-15",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, False]; without=[False, False, False]"
       },
       {
         "witness": "ADV-15",
@@ -120620,7 +120643,7 @@
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
         "status": "PASS",
-        "detail": "cleanup/1=PASS -> confirmed"
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
       },
       {
         "witness": "ADV-16",
@@ -120632,16 +120655,23 @@
       {
         "witness": "ADV-16",
         "check": "C10",
-        "statement": "Invalid or empty inventory is rejected and cannot produce a vacuous PASS",
+        "statement": "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)",
         "status": "PASS",
         "detail": "literal step7=PASS; no candidate serializes"
       },
       {
         "witness": "ADV-16",
         "check": "C16",
-        "statement": "Scope metadata is present and matches the pinned inventory",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
         "status": "PASS",
-        "detail": "scope errors=[\"capabilities/1 must have scope 'execution', got 'cleanup'\"]"
+        "detail": "wire errors=[\"capabilities/1 must have scope 'execution', got 'cleanup'\"]"
+      },
+      {
+        "witness": "ADV-16",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, False]; without=[False, False, False]"
       },
       {
         "witness": "ADV-16",
@@ -120655,7 +120685,7 @@
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
         "status": "PASS",
-        "detail": "cleanup/1=PASS -> confirmed"
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
       },
       {
         "witness": "ADV-17",
@@ -120667,16 +120697,23 @@
       {
         "witness": "ADV-17",
         "check": "C10",
-        "statement": "Invalid or empty inventory is rejected and cannot produce a vacuous PASS",
+        "statement": "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)",
         "status": "PASS",
         "detail": "literal step7=PASS; no candidate serializes"
       },
       {
         "witness": "ADV-17",
         "check": "C16",
-        "statement": "Scope metadata is present and matches the pinned inventory",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
         "status": "PASS",
-        "detail": "scope errors=['unknown scope record for fer.check.unknown/1']"
+        "detail": "wire errors=[\"capabilities/1: invalid scope 'verification'\"]"
+      },
+      {
+        "witness": "ADV-17",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, False]; without=[False, False, False]"
       },
       {
         "witness": "ADV-17",
@@ -120690,7 +120727,7 @@
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
         "status": "PASS",
-        "detail": "cleanup/1=PASS -> confirmed"
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
       },
       {
         "witness": "ADV-18",
@@ -120702,16 +120739,23 @@
       {
         "witness": "ADV-18",
         "check": "C10",
-        "statement": "Invalid or empty inventory is rejected and cannot produce a vacuous PASS",
+        "statement": "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)",
         "status": "PASS",
         "detail": "literal step7=PASS; no candidate serializes"
       },
       {
         "witness": "ADV-18",
         "check": "C16",
-        "statement": "Scope metadata is present and matches the pinned inventory",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
         "status": "PASS",
-        "detail": "scope errors=['duplicate scope record for cleanup/1']"
+        "detail": "wire errors=[\"duplicate check ID 'cleanup/1'\"]"
+      },
+      {
+        "witness": "ADV-18",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, False]; without=[False, False, False]"
       },
       {
         "witness": "ADV-18",
@@ -120719,6 +120763,895 @@
         "statement": "Expected disposition agrees with the serialization results",
         "status": "PASS",
         "detail": "disposition=REJECT; serializable=False"
+      },
+      {
+        "witness": "G7-C3-01",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
+      },
+      {
+        "witness": "G7-C3-01",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "G7-C3-01",
+        "check": "C8",
+        "statement": "D7-A2 leaves output-digest/1 NOT_APPLICABLE and any PASS is report-level and scoped",
+        "status": "PASS",
+        "detail": "check stays N/A; owner report=PASS"
+      },
+      {
+        "witness": "G7-C3-01",
+        "check": "C10",
+        "statement": "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)",
+        "status": "PASS",
+        "detail": "literal step7=UNDEFINED; no candidate serializes"
+      },
+      {
+        "witness": "G7-C3-01",
+        "check": "C15",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 is established from trusted source context",
+        "status": "PASS",
+        "detail": "established=False; disposition=REJECT; reasons=['expected_output_paths non-empty']"
+      },
+      {
+        "witness": "G7-C3-01",
+        "check": "C16",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
+        "status": "PASS",
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "G7-C3-01",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, False]; without=[False, False, False]"
+      },
+      {
+        "witness": "G7-C3-01",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=REJECT; serializable=False"
+      },
+      {
+        "witness": "G7-C3-02",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
+      },
+      {
+        "witness": "G7-C3-02",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "G7-C3-02",
+        "check": "C8",
+        "statement": "D7-A2 leaves output-digest/1 NOT_APPLICABLE and any PASS is report-level and scoped",
+        "status": "PASS",
+        "detail": "check stays N/A; owner report=PASS"
+      },
+      {
+        "witness": "G7-C3-02",
+        "check": "C10",
+        "statement": "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)",
+        "status": "PASS",
+        "detail": "literal step7=UNDEFINED; no candidate serializes"
+      },
+      {
+        "witness": "G7-C3-02",
+        "check": "C15",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 is established from trusted source context",
+        "status": "PASS",
+        "detail": "established=False; disposition=REJECT; reasons=['expectedOutput.schema present']"
+      },
+      {
+        "witness": "G7-C3-02",
+        "check": "C16",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
+        "status": "PASS",
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "G7-C3-02",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, False]; without=[False, False, False]"
+      },
+      {
+        "witness": "G7-C3-02",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=REJECT; serializable=False"
+      },
+      {
+        "witness": "G7-C3-03",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
+      },
+      {
+        "witness": "G7-C3-03",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "G7-C3-03",
+        "check": "C8",
+        "statement": "D7-A2 leaves output-digest/1 NOT_APPLICABLE and any PASS is report-level and scoped",
+        "status": "PASS",
+        "detail": "check stays N/A; owner report=PASS"
+      },
+      {
+        "witness": "G7-C3-03",
+        "check": "C10",
+        "statement": "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)",
+        "status": "PASS",
+        "detail": "literal step7=UNDEFINED; no candidate serializes"
+      },
+      {
+        "witness": "G7-C3-03",
+        "check": "C15",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 is established from trusted source context",
+        "status": "PASS",
+        "detail": "established=False; disposition=REJECT; reasons=['receipt_outputs non-empty']"
+      },
+      {
+        "witness": "G7-C3-03",
+        "check": "C16",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
+        "status": "PASS",
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "G7-C3-03",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, False]; without=[False, False, False]"
+      },
+      {
+        "witness": "G7-C3-03",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=REJECT; serializable=False"
+      },
+      {
+        "witness": "G7-C3-04",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
+      },
+      {
+        "witness": "G7-C3-04",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "G7-C3-04",
+        "check": "C8",
+        "statement": "D7-A2 leaves output-digest/1 NOT_APPLICABLE and any PASS is report-level and scoped",
+        "status": "PASS",
+        "detail": "check stays N/A; owner report=PASS"
+      },
+      {
+        "witness": "G7-C3-04",
+        "check": "C10",
+        "statement": "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)",
+        "status": "PASS",
+        "detail": "literal step7=UNDEFINED; no candidate serializes"
+      },
+      {
+        "witness": "G7-C3-04",
+        "check": "C15",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 is established from trusted source context",
+        "status": "PASS",
+        "detail": "established=False; disposition=REJECT; reasons=['trusted source context missing']"
+      },
+      {
+        "witness": "G7-C3-04",
+        "check": "C16",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
+        "status": "PASS",
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "G7-C3-04",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, False]; without=[False, False, False]"
+      },
+      {
+        "witness": "G7-C3-04",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=REJECT; serializable=False"
+      },
+      {
+        "witness": "G7-C3-05",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
+      },
+      {
+        "witness": "G7-C3-05",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "G7-C3-05",
+        "check": "C8",
+        "statement": "D7-A2 leaves output-digest/1 NOT_APPLICABLE and any PASS is report-level and scoped",
+        "status": "PASS",
+        "detail": "check stays N/A; owner report=PASS"
+      },
+      {
+        "witness": "G7-C3-05",
+        "check": "C9",
+        "statement": "No valid non-empty inventory produces a serialized UNDEFINED verdict under D7-A2",
+        "status": "PASS",
+        "detail": "owner aggregate=PASS; serializable=['PASS']"
+      },
+      {
+        "witness": "G7-C3-05",
+        "check": "C15",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 is established from trusted source context",
+        "status": "PASS",
+        "detail": "established=True; disposition=ACCEPT; reasons=[]"
+      },
+      {
+        "witness": "G7-C3-05",
+        "check": "C16",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
+        "status": "PASS",
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "G7-C3-05",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[True, False, False]; without=[True, False, False]"
+      },
+      {
+        "witness": "G7-C3-05",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=ACCEPT; serializable=True"
+      },
+      {
+        "witness": "G7-C3-06",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
+      },
+      {
+        "witness": "G7-C3-06",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "G7-C3-06",
+        "check": "C8",
+        "statement": "D7-A2 leaves output-digest/1 NOT_APPLICABLE and any PASS is report-level and scoped",
+        "status": "PASS",
+        "detail": "check stays N/A; owner report=PASS"
+      },
+      {
+        "witness": "G7-C3-06",
+        "check": "C10",
+        "statement": "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)",
+        "status": "PASS",
+        "detail": "literal step7=UNDEFINED; no candidate serializes"
+      },
+      {
+        "witness": "G7-C3-06",
+        "check": "C15",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 is established from trusted source context",
+        "status": "PASS",
+        "detail": "established=False; disposition=REJECT; reasons=['expected_output_paths non-empty']"
+      },
+      {
+        "witness": "G7-C3-06",
+        "check": "C16",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
+        "status": "PASS",
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "G7-C3-06",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, False]; without=[False, False, False]"
+      },
+      {
+        "witness": "G7-C3-06",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=REJECT; serializable=False"
+      },
+      {
+        "witness": "G7-C3-07",
+        "check": "C4[source-derived]",
+        "statement": "Any execution FAIL yields step-7 FAIL",
+        "status": "PASS",
+        "detail": "step7=FAIL"
+      },
+      {
+        "witness": "G7-C3-07",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
+      },
+      {
+        "witness": "G7-C3-07",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "G7-C3-07",
+        "check": "C10",
+        "statement": "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)",
+        "status": "PASS",
+        "detail": "literal step7=FAIL; no candidate serializes"
+      },
+      {
+        "witness": "G7-C3-07",
+        "check": "C16",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
+        "status": "PASS",
+        "detail": "wire errors=[\"capabilities/1: unknown outcome 'BOGUS'\"]"
+      },
+      {
+        "witness": "G7-C3-07",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, False]; without=[False, False, False]"
+      },
+      {
+        "witness": "G7-C3-07",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=REJECT; serializable=False"
+      },
+      {
+        "witness": "G7-C3-08",
+        "check": "C4[source-derived]",
+        "statement": "Any execution FAIL yields step-7 FAIL",
+        "status": "PASS",
+        "detail": "step7=FAIL"
+      },
+      {
+        "witness": "G7-C3-08",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=FAIL -> failed; recorded=failed"
+      },
+      {
+        "witness": "G7-C3-08",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "G7-C3-08",
+        "check": "C10",
+        "statement": "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)",
+        "status": "PASS",
+        "detail": "literal step7=FAIL; no candidate serializes"
+      },
+      {
+        "witness": "G7-C3-08",
+        "check": "C13",
+        "statement": "\u00a711.0 and step 7 agree on the non-admitted aggregate",
+        "status": "PASS",
+        "detail": "step7=FAIL; \u00a711.0=FAIL"
+      },
+      {
+        "witness": "G7-C3-08",
+        "check": "C16",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
+        "status": "PASS",
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "G7-C3-08",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, False]; without=[False, False, False]"
+      },
+      {
+        "witness": "G7-C3-08",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=REJECT; serializable=False"
+      },
+      {
+        "witness": "G7-C3-09",
+        "check": "C4[source-derived]",
+        "statement": "Any execution FAIL yields step-7 FAIL",
+        "status": "PASS",
+        "detail": "step7=FAIL"
+      },
+      {
+        "witness": "G7-C3-09",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=BOGUS -> None; recorded=None"
+      },
+      {
+        "witness": "G7-C3-09",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "G7-C3-09",
+        "check": "C10",
+        "statement": "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)",
+        "status": "PASS",
+        "detail": "literal step7=FAIL; no candidate serializes"
+      },
+      {
+        "witness": "G7-C3-09",
+        "check": "C16",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
+        "status": "PASS",
+        "detail": "wire errors=[\"cleanup/1 invalid outcome 'BOGUS' (v0.2 cleanup domain is PASS/INCOMPLETE/FAIL)\"]"
+      },
+      {
+        "witness": "G7-C3-09",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, False]; without=[False, False, False]"
+      },
+      {
+        "witness": "G7-C3-09",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=REJECT; serializable=False"
+      },
+      {
+        "witness": "G7-C3-10",
+        "check": "C4[source-derived]",
+        "statement": "Any execution FAIL yields step-7 FAIL",
+        "status": "PASS",
+        "detail": "step7=FAIL"
+      },
+      {
+        "witness": "G7-C3-10",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=PASS -> confirmed; recorded=BOGUS"
+      },
+      {
+        "witness": "G7-C3-10",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "G7-C3-10",
+        "check": "C10",
+        "statement": "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)",
+        "status": "PASS",
+        "detail": "literal step7=FAIL; no candidate serializes"
+      },
+      {
+        "witness": "G7-C3-10",
+        "check": "C16",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
+        "status": "PASS",
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "G7-C3-10",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, False]; without=[False, False, False]"
+      },
+      {
+        "witness": "G7-C3-10",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=REJECT; serializable=False"
+      },
+      {
+        "witness": "G7-C3-11",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
+      },
+      {
+        "witness": "G7-C3-11",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "G7-C3-11",
+        "check": "C9",
+        "statement": "No valid non-empty inventory produces a serialized UNDEFINED verdict under D7-A2",
+        "status": "PASS",
+        "detail": "owner aggregate=PASS; serializable=['PASS']"
+      },
+      {
+        "witness": "G7-C3-11",
+        "check": "C16",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
+        "status": "PASS",
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "G7-C3-11",
+        "check": "C19",
+        "statement": "Candidate 'BOGUS' is rejected by the enum domain",
+        "status": "PASS",
+        "detail": "candidate 'BOGUS' recorded invalid"
+      },
+      {
+        "witness": "G7-C3-11",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[True, False, False]; without=[True, False, False]"
+      },
+      {
+        "witness": "G7-C3-11",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=ACCEPT; serializable=True"
+      },
+      {
+        "witness": "G7-C3-12",
+        "check": "C4[source-derived]",
+        "statement": "Any execution FAIL yields step-7 FAIL",
+        "status": "PASS",
+        "detail": "step7=FAIL"
+      },
+      {
+        "witness": "G7-C3-12",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
+      },
+      {
+        "witness": "G7-C3-12",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "G7-C3-12",
+        "check": "C9",
+        "statement": "No valid non-empty inventory produces a serialized UNDEFINED verdict under D7-A2",
+        "status": "PASS",
+        "detail": "owner aggregate=FAIL; serializable=['FAIL']"
+      },
+      {
+        "witness": "G7-C3-12",
+        "check": "C16",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
+        "status": "PASS",
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "G7-C3-12",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, True]; without=[False, False, True]"
+      },
+      {
+        "witness": "G7-C3-12",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=ACCEPT; serializable=True"
+      },
+      {
+        "witness": "G7-C3-13",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
+      },
+      {
+        "witness": "G7-C3-13",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "G7-C3-13",
+        "check": "C10",
+        "statement": "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)",
+        "status": "PASS",
+        "detail": "literal step7=PASS; no candidate serializes"
+      },
+      {
+        "witness": "G7-C3-13",
+        "check": "C16",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
+        "status": "PASS",
+        "detail": "wire errors=[\"duplicate check ID 'lifecycle/1'\"]"
+      },
+      {
+        "witness": "G7-C3-13",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, False]; without=[False, False, False]"
+      },
+      {
+        "witness": "G7-C3-13",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=REJECT; serializable=False"
+      },
+      {
+        "witness": "G7-C3-14",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
+      },
+      {
+        "witness": "G7-C3-14",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "G7-C3-14",
+        "check": "C10",
+        "statement": "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)",
+        "status": "PASS",
+        "detail": "literal step7=PASS; no candidate serializes"
+      },
+      {
+        "witness": "G7-C3-14",
+        "check": "C16",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
+        "status": "PASS",
+        "detail": "wire errors=[\"duplicate check ID 'cleanup/1'\"]"
+      },
+      {
+        "witness": "G7-C3-14",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, False]; without=[False, False, False]"
+      },
+      {
+        "witness": "G7-C3-14",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=REJECT; serializable=False"
+      },
+      {
+        "witness": "G7-C3-15",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
+      },
+      {
+        "witness": "G7-C3-15",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "G7-C3-15",
+        "check": "C10",
+        "statement": "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)",
+        "status": "PASS",
+        "detail": "literal step7=PASS; no candidate serializes"
+      },
+      {
+        "witness": "G7-C3-15",
+        "check": "C16",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
+        "status": "PASS",
+        "detail": "wire errors=['capabilities/1: invalid scope None']"
+      },
+      {
+        "witness": "G7-C3-15",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, False]; without=[False, False, False]"
+      },
+      {
+        "witness": "G7-C3-15",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=REJECT; serializable=False"
+      },
+      {
+        "witness": "G7-C3-16",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
+      },
+      {
+        "witness": "G7-C3-16",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "G7-C3-16",
+        "check": "C10",
+        "statement": "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)",
+        "status": "PASS",
+        "detail": "literal step7=PASS; no candidate serializes"
+      },
+      {
+        "witness": "G7-C3-16",
+        "check": "C16",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
+        "status": "PASS",
+        "detail": "wire errors=[\"checks[12] unknown check ID 'fer.check.unknown/1'\"]"
+      },
+      {
+        "witness": "G7-C3-16",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, False]; without=[False, False, False]"
+      },
+      {
+        "witness": "G7-C3-16",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=REJECT; serializable=False"
+      },
+      {
+        "witness": "G7-C3-17",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
+      },
+      {
+        "witness": "G7-C3-17",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "G7-C3-17",
+        "check": "C10",
+        "statement": "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)",
+        "status": "PASS",
+        "detail": "literal step7=PASS; no candidate serializes"
+      },
+      {
+        "witness": "G7-C3-17",
+        "check": "C16",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
+        "status": "PASS",
+        "detail": "wire errors=[\"capabilities/1 must have scope 'execution', got 'cleanup'\"]"
+      },
+      {
+        "witness": "G7-C3-17",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[False, False, False]; without=[False, False, False]"
+      },
+      {
+        "witness": "G7-C3-17",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=REJECT; serializable=False"
+      },
+      {
+        "witness": "G7-C3-18",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=PASS -> confirmed; recorded=confirmed"
+      },
+      {
+        "witness": "G7-C3-18",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "G7-C3-18",
+        "check": "C9",
+        "statement": "No valid non-empty inventory produces a serialized UNDEFINED verdict under D7-A2",
+        "status": "PASS",
+        "detail": "owner aggregate=PASS; serializable=['PASS']"
+      },
+      {
+        "witness": "G7-C3-18",
+        "check": "C16",
+        "statement": "Serialized checks array is structurally valid or the witness is expected to be rejected",
+        "status": "PASS",
+        "detail": "wire errors=[]"
+      },
+      {
+        "witness": "G7-C3-18",
+        "check": "C18",
+        "statement": "Report-controlled O-01 facts cannot change the validation result",
+        "status": "PASS",
+        "detail": "with=[True, False, False]; without=[True, False, False]"
+      },
+      {
+        "witness": "G7-C3-18",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=ACCEPT; serializable=True"
       }
     ]
   }

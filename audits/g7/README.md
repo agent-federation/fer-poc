@@ -38,7 +38,7 @@ are not ratified here.
 | `model/freeze.sh` | deterministic regeneration of the integrity manifests |
 | `results/G7-RESULTS.json` | raw machine-readable results (enumeration, reachability, invariants, witness consistency checks, W5/W6 comparison) |
 | `results/INDEPENDENT-CROSS-CHECK.json` | independent encoding output |
-| `witnesses/G7-WITNESS-MATRIX.json` | 28 witnesses with predicate-, check-, step-7-, §11.0- and serialization-level records, explicit O-01 facts and scope metadata (byte-identical to `docs/g7-witness-matrix.json`) |
+| `witnesses/G7-WITNESS-MATRIX.json` | 46 witnesses with predicate-, check-, step-7-, §11.0- and serialization-level records, trusted O-01 source context and the serialized wire array (byte-identical to `docs/g7-witness-matrix.json`) |
 | `SHA256SUMS` | core deliverables |
 | `PACKAGE-SHA256SUMS` | every file in this package except itself and `PACKAGE-MANIFEST.json` |
 | `PACKAGE-MANIFEST.json` | package metadata and manifest hashes |
@@ -73,8 +73,8 @@ cmp witnesses/G7-WITNESS-MATRIX.json ../../docs/g7-witness-matrix.json
 ```
 
 Expected headline counts: 15,873 enumerated states; 1 literal `UNDEFINED` state (W1-O01 only);
-0 `UNDEFINED` states under D7-A2; 0 step-7/§11.0 disagreements on non-admitted states; 212/212
-witness consistency assertions passing over all 28 witnesses; 0 mismatches between the two
+0 `UNDEFINED` states under D7-A2; 0 step-7/§11.0 disagreements on non-admitted states; 367/367
+witness consistency assertions passing over all 46 witnesses; 0 mismatches between the two
 encodings (aggregation and report validity).
 
 ## Corrective notes
@@ -93,6 +93,15 @@ labeled `counterfactual_outcome_vector` (synthetic, unreachable) from `source_de
   or unknown (`ADV-08`–`ADV-12`).
 - **F-03:** per-check `scope` metadata is required and validated for every serialized check
   (`ADV-13`–`ADV-18`).
+
+**G7-C3.** The boundary now validates the actual wire shape and trust boundary:
+- **F1:** O-01 is derived from a trusted request/receipt/verification-input context, never from
+  report-controlled facts; missing/unknown/contradictory context cannot establish O-01
+  (`G7-C3-01`–`G7-C3-06`).
+- **F2:** admission, check outcomes, cleanup outcome, `cleanupVerdict` and report verdict are
+  validated against their normative domains before aggregation (`G7-C3-07`–`G7-C3-12`).
+- **F3:** `checks` is modeled as the serialized ordered array of `{id, scope, outcome}`, so duplicate
+  IDs are detected before any keyed conversion (`G7-C3-13`–`G7-C3-18`).
 
 See the report §14. The bounded verdict is unchanged.
 

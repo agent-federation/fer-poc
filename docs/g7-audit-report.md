@@ -360,7 +360,7 @@ model prints; it is not needed for reproduction.
 | D7-A2 modeled as owner overlay, not normative text | **MET** |
 | All valid source-reachable no-branch states enumerated or bounded | **MET** (exactly one, W1-O01; family enumeration complete) |
 | Completion-policy necessity assessed with WP-D categories | **MET** (`UNNECESSARY` with literal-source caveat) |
-| Report reproducible and integrity-protected | **MET** (`audits/g7/` package + `SHA256SUMS` + `PACKAGE-SHA256SUMS`; 212/212 witness consistency assertions over 28 witnesses) |
+| Report reproducible and integrity-protected | **MET** (`audits/g7/` package + `SHA256SUMS` + `PACKAGE-SHA256SUMS`; 367/367 witness consistency assertions over 46 witnesses) |
 | No pinned baseline or prior frozen artifact modified | **MET** (read-only; G7 lives in a new directory) |
 
 ---
@@ -426,6 +426,42 @@ No frozen G7 result changed: the 15,873-state enumeration, the single literal no
 (W1-O01) and the zero D7-A2 undefined states are identical. The witness set grew from 16 to 28 and
 the consistency harness from 101 to 212 assertions (212/212 pass). The independent encoding
 cross-checks all 28 witnesses with 0 report-validity mismatches.
+
+### G7-C3 corrective: serialization-boundary fidelity
+
+| Finding | Source clause | Code change | Witnesses |
+|---|---|---|---|
+| **F1** O-01 facts were read from the report | §11 L2186–2192 (applicability and scope are derived from request/receipt, not supplied by the report producer); §11.3 L2427–2434; O-01 L2461 | `validate_report(report, source_context, …)`: O-01 is derived from a trusted source context with per-fact provenance (`request`/`receipt`/`verification-input`) and status. Report-controlled `o01_facts` are recorded but never consulted; missing, unknown or contradictory context cannot establish O-01. | `G7-C3-01`–`G7-C3-06` |
+| **F2** enums not enforced at the boundary | §10 types L1964–1981; `VerificationCheck` L2225–2231; §14 L2685–2750 | `validate_wire()` rejects unknown check outcomes; `validate_report()` rejects unknown admission, cleanup outcome, `cleanupVerdict` and verdict before any aggregate can be accepted. Unknown values are never coerced. | `G7-C3-07`–`G7-C3-12` |
+| **F3** a dict cannot represent duplicate IDs | §10 `VerificationReport.checks` array (L1970–1981); §11 L2211–2231 | The serialized representation is an ordered array of `{id, scope, outcome}`; a keyed view is derived only after the array validates. Duplicates are detected on the array. | `G7-C3-13`–`G7-C3-18` |
+
+**Trusted-context representation.** Each O-01 fact is `{value, source, status}` with `source` in
+`request`/`receipt`/`verification-input` and `status` in `ESTABLISHED`/`MISSING`/`UNKNOWN`/
+`CONTRADICTORY`. O-01 holds iff all four facts are `ESTABLISHED` from the correct source and satisfy:
+no output paths, no schema, no receipt outputs, `artifacts` null/`[]`. The four facts are exactly the
+§11.3 obligation definition plus the O-01 `artifacts` condition; the contract defines no fifth
+O-01 input.
+
+**Wire shape.** `checks` is an ordered array of `VerificationCheck` objects (`id`, `scope`,
+`outcome`), alongside the admission classification, verdict and `cleanupVerdict`. Validation order:
+array structure → duplicate IDs → inventory completeness → scope → outcome enums →
+admission/verdict/cleanupVerdict enums → N/A restriction → O-01 from trusted context → aggregate
+consistency.
+
+**SonarCloud.** The check on `fab2af8` failed the Quality Gate on *Security Rating on New Code*
+(required ≥ A; reported C). The SonarCloud project is private and its issues API is not accessible
+without a token, but the GitHub check-run annotations are retrievable and identify two findings:
+(a) `audits/g7/model/freeze.sh` L21 — "Use '[[' instead of '[' for conditional tests" (shell code
+smell; fixed); (b) `audits/g7/model/g7_model.py` L1861 — "Path Traversal via faulty LLM-supplied CLI
+arguments in g7_model.baseline_record()" (confirmed vulnerability, CWE-22; fixed by resolving the
+`--contract` path and requiring it to stay under the package root before opening). Issue keys from
+the annotation links: `AaKc-VLTdACXL0kD6S0M` (shell) and `AaKc-VM1dACXL0kD6S0N` (path traversal).
+The gate must be re-read on the new commit; no suppression was used.
+
+No frozen G7 result changed: the 15,873-state enumeration, the single literal no-branch state
+(W1-O01) and the zero D7-A2 undefined states are identical. The witness set is now 46 and the
+consistency harness 367 assertions (367/367 pass). The independent encoding cross-checks all 46
+witnesses with 0 report-validity mismatches.
 
 ---
 

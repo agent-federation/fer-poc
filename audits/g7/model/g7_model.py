@@ -233,179 +233,196 @@ def cleanup_verdict(outcome):
     return {"PASS": "confirmed", "INCOMPLETE": "unknown", "FAIL": "failed"}.get(outcome)
 
 
-# O-01 facts, from §11.3 definitions (L2425-2434) and O-01 (L2461), reinforced by
-# §11 L2192 ("no paths, no schema and no receipt outputs"):
-#   output obligation iff expectedOutput.paths non-empty OR
-#                        expectedOutput.schema non-null OR receipt.outputs non-empty
-#   O-01 iff no obligation AND artifacts is null or []
+# O-01 facts come from trusted request/receipt/verification-input context, never
+# from the serialized report.  Source: §11.3 definitions (L2425-2434), O-01
+# (L2461), §11 (L2186-2192: applicability and scope are derived from the
+# request/receipt, not supplied by the report producer).
 O01_FACT_KEYS = (
     "expected_output_paths",
     "expected_output_schema",
     "receipt_outputs",
     "artifacts",
 )
+TRUSTED_PROVENANCE = {
+    "expected_output_paths": "request",
+    "expected_output_schema": "request",
+    "receipt_outputs": "receipt",
+    "artifacts": "verification-input",
+}
+SOURCE_STATUSES = ("ESTABLISHED", "MISSING", "UNKNOWN", "CONTRADICTORY")
 UNKNOWN = "UNKNOWN"
 
+EXPECTED_SCOPES = {**{c: "execution" for c in EXEC_CHECKS}, CLEANUP_CHECK: "cleanup"}
+CLEANUP_OUTCOMES_V02 = frozenset({"PASS", "INCOMPLETE", "FAIL"})
 
-def o01_status(facts):
-    """Return (established, reasons). Missing/unknown facts never establish O-01."""
-    if not facts:
-        return False, ["O-01 applicability facts missing"]
+
+def trusted_source_context(paths=None, schema=None, outputs=None, artifacts=None, override=None):
+    """Build a fully established trusted source context.
+
+    Each fact carries its provenance (request / receipt / verification-input)
+    and a status.  `override` replaces individual records with
+    {"status": ..., "value": ...} to model missing/unknown/contradictory context.
+    """
+    ctx = {
+        "expected_output_paths": {"value": [] if paths is None else paths, "source": "request", "status": "ESTABLISHED"},
+        "expected_output_schema": {"value": schema, "source": "request", "status": "ESTABLISHED"},
+        "receipt_outputs": {"value": [] if outputs is None else outputs, "source": "receipt", "status": "ESTABLISHED"},
+        "artifacts": {"value": artifacts, "source": "verification-input", "status": "ESTABLISHED"},
+    }
+    for k, v in (override or {}).items():
+        ctx[k] = {**ctx.get(k, {}), **v}
+    return ctx
+
+
+def o01_from_source_context(ctx):
+    """Return (established, reasons) from trusted source context only."""
+    if not ctx:
+        return False, ["trusted source context missing"]
     reasons = []
-    paths = facts.get("expected_output_paths", UNKNOWN)
-    schema = facts.get("expected_output_schema", UNKNOWN)
-    outputs = facts.get("receipt_outputs", UNKNOWN)
-    artifacts = facts.get("artifacts", UNKNOWN)
-
-    if paths == UNKNOWN:
-        reasons.append("expectedOutput.paths unknown")
-    elif paths:
-        reasons.append("expectedOutput.paths non-empty")
-    if schema == UNKNOWN:
-        reasons.append("expectedOutput.schema unknown")
-    elif schema is not None:
-        reasons.append("expectedOutput.schema present")
-    if outputs == UNKNOWN:
-        reasons.append("receipt.outputs unknown")
-    elif outputs:
-        reasons.append("receipt.outputs non-empty")
-    if artifacts == UNKNOWN:
-        reasons.append("artifacts unknown")
-    elif artifacts not in (None, []):
-        reasons.append("artifacts is neither null nor []")
+    for key in O01_FACT_KEYS:
+        rec = ctx.get(key)
+        if not isinstance(rec, dict):
+            reasons.append(f"{key}: missing from trusted context")
+            continue
+        if rec.get("source") != TRUSTED_PROVENANCE[key]:
+            reasons.append(
+                f"{key}: provenance {rec.get('source')!r} is not trusted source {TRUSTED_PROVENANCE[key]!r}"
+            )
+        status = rec.get("status", "UNKNOWN")
+        if status != "ESTABLISHED":
+            reasons.append(f"{key}: {status}")
+            continue
+        val = rec.get("value")
+        if key == "expected_output_schema":
+            if val is not None:
+                reasons.append("expectedOutput.schema present")
+        elif key == "artifacts":
+            if val not in (None, []):
+                reasons.append("artifacts is neither null nor []")
+        elif val:
+            reasons.append(f"{key} non-empty")
     return not reasons, reasons
 
 
-def o01_predicate(facts):
-    established, reasons = o01_status(facts)
+def o01_predicate(ctx):
+    established, reasons = o01_from_source_context(ctx)
     return {
         "predicate": "O-01",
         "established": established,
         "reasons": reasons,
-        "facts": facts,
-        "source": "§11.3 definitions L2425-2434 + O-01 L2461 + §11 L2192",
+        "trusted_source_context": ctx,
+        "source": "§11.3 definitions L2425-2434 + O-01 L2461 + §11 L2186-2192",
     }
 
 
-def o01_established_facts(artifacts=None):
-    """A fully established O-01 fact set (default artifacts: null)."""
-    return {
-        "expected_output_paths": [],
-        "expected_output_schema": None,
-        "receipt_outputs": [],
-        "artifacts": artifacts,
-    }
+def validate_wire(checks_wire):
+    """Validate the serialized `checks` array (§10 VerificationReport.checks).
 
-
-EXPECTED_SCOPES = {**{c: "execution" for c in EXEC_CHECKS}, CLEANUP_CHECK: "cleanup"}
-
-
-def scope_errors(scopes, check_ids):
-    """Validate serialized scope metadata for every check present.
-
-    §11: every VerificationCheck carries `scope: 'execution' | 'cleanup'`; the
-    inventory table fixes which is which.  Missing metadata is an error (it is
-    never inferred from a known ID), as are unknown and duplicate records.
-    `scopes` is a map in the normal serialization; a list of pairs is accepted
-    only so the duplicate-record case can be represented and rejected.
+    Returns (errors, keyed_outcomes, cleanup_outcome).
+    Duplicate IDs are detected on the ARRAY before any keyed conversion.
     """
-    if scopes is None:
-        return ["scope metadata missing for every check"]
+    if not isinstance(checks_wire, list):
+        return ["checks must be an array of VerificationCheck objects"], {}, None
     errs = []
-    if isinstance(scopes, list):
-        seen = set()
-        for item in scopes:
-            key = item[0] if isinstance(item, (list, tuple)) else item
-            if key in seen:
-                errs.append(f"duplicate scope record for {key}")
-            seen.add(key)
-        scopes = dict(scopes)
-    for c in check_ids:
-        if c not in EXPECTED_SCOPES:
-            continue  # unknown check ID is reported by inventory_errors
-        if c not in scopes:
-            errs.append(f"scope missing for {c}")
-        elif scopes[c] != EXPECTED_SCOPES[c]:
-            errs.append(f"{c} must have scope {EXPECTED_SCOPES[c]!r}, got {scopes[c]!r}")
-    for k in scopes:
-        if k not in check_ids:
-            errs.append(f"unknown scope record for {k}")
-    return errs
-
-
-def inventory_errors(check_ids):
-    errs = []
-    ids = list(check_ids)
-    if len(ids) != len(set(ids)):
-        errs.append("duplicate check ID")
-    unknown = [i for i in ids if i not in FULL_INVENTORY]
-    if unknown:
-        errs.append(f"unknown check ID(s): {sorted(set(unknown))}")
-    missing = [i for i in FULL_INVENTORY if i not in ids]
+    ids = []
+    for idx, entry in enumerate(checks_wire):
+        if not isinstance(entry, dict):
+            errs.append(f"checks[{idx}] is not an object")
+            continue
+        cid = entry.get("id")
+        if not isinstance(cid, str) or not cid:
+            errs.append(f"checks[{idx}] has no valid id")
+            continue
+        ids.append(cid)
+        if cid not in EXPECTED_SCOPES:
+            errs.append(f"checks[{idx}] unknown check ID {cid!r}")
+            continue
+        scope = entry.get("scope")
+        if scope not in ("execution", "cleanup"):
+            errs.append(f"{cid}: invalid scope {scope!r}")
+        elif scope != EXPECTED_SCOPES[cid]:
+            errs.append(f"{cid} must have scope {EXPECTED_SCOPES[cid]!r}, got {scope!r}")
+        outcome = entry.get("outcome")
+        if cid == CLEANUP_CHECK:
+            if outcome not in CLEANUP_OUTCOMES_V02:
+                errs.append(f"cleanup/1 invalid outcome {outcome!r} (v0.2 cleanup domain is PASS/INCOMPLETE/FAIL)")
+        elif outcome not in EXEC_OUTCOMES:
+            errs.append(f"{cid}: unknown outcome {outcome!r}")
+    seen = set()
+    duplicates = set()
+    for i in ids:
+        if i in seen:
+            duplicates.add(i)
+        seen.add(i)
+    for i in sorted(duplicates):
+        errs.append(f"duplicate check ID {i!r}")
+    missing = [c for c in FULL_INVENTORY if c not in seen]
     if missing:
         errs.append(f"missing check ID(s): {missing}")
-    return errs
+    keyed = {}
+    for e in checks_wire:
+        if isinstance(e, dict) and e.get("id") in EXPECTED_SCOPES and e["id"] not in keyed:
+            keyed[e["id"]] = e.get("outcome")
+    cleanup = keyed.pop(CLEANUP_CHECK, None)
+    return errs, keyed, cleanup
 
 
-def validate_report(report, semantics="literal"):
-    """Validate a serialized report against one aggregation semantics.
+def validate_report(report, source_context, semantics="literal", report_controlled_facts=None):
+    """L4 boundary validation against the actual serialized wire shape.
 
-    Returns a dict {valid, errors, expected_verdict, cleanup_expected}.
-    `semantics` is 'literal' (L1) or 'owner_d7a2' (L2).  §11.0 is not a
-    serialization authority for ADMITTED reports.
+    - `report`: {checks: [VerificationCheck...], admission, verdict, cleanupVerdict}
+    - `source_context`: trusted request/receipt/verification-input facts
+    - `report_controlled_facts`: producer-supplied O-01 annotations, recorded but
+      NEVER authoritative (the report producer is the party being validated).
     """
-    checks = report["execution_checks"]
-    admission = report["admission"]
-    cleanup = report.get("cleanup_outcome")
+    wire = report.get("checks")
+    wire_errs, checks, cleanup = validate_wire(wire)
+    admission = report.get("admission")
     verdict = report.get("verdict")
     cleanup_verdict_value = report.get("cleanupVerdict")
 
-    check_ids = list(checks) + ([CLEANUP_CHECK] if cleanup is not None else [])
-    errors = []
-    errors += inventory_errors(check_ids)
-    errors += scope_errors(report.get("scopes"), check_ids)
+    errors = list(wire_errs)
+    if admission not in ADMISSIONS:
+        errors.append(f"unknown admission classification {admission!r}")
+    if verdict not in VERDICTS:
+        errors.append(f"verdict {verdict!r} is not in ExecutionVerdict")
+    if cleanup_verdict_value not in CLEANUP_VERDICTS:
+        errors.append(f"cleanupVerdict {cleanup_verdict_value!r} is not a v0.2 value")
 
-    # NOT_APPLICABLE is permitted only for output-digest/1, and there only when
-    # O-01 is established (§11 L2192, §11.3 L2425-2434/L2461).  These are
-    # structural/applicability errors: they are reported regardless of whether
-    # the aggregate verdict happens to match (FAIL dominance does not bypass
-    # them).
     for c, outcome in checks.items():
         if outcome == "NOT_APPLICABLE" and c != "output-digest/1":
             errors.append(f"NOT_APPLICABLE is not permitted for {c} (§11: only output-digest/1 under O-01)")
-    if cleanup == "NOT_APPLICABLE":
-        errors.append("NOT_APPLICABLE is not permitted for cleanup/1")
+
+    o01 = None
     if checks.get("output-digest/1") == "NOT_APPLICABLE":
-        pred = o01_predicate(report.get("o01_facts"))
-        if not pred["established"]:
+        o01 = o01_predicate(source_context)
+        if not o01["established"]:
             errors.append(
-                "output-digest/1 NOT_APPLICABLE requires O-01 to be established: "
-                + "; ".join(pred["reasons"])
+                "output-digest/1 NOT_APPLICABLE requires O-01 established from trusted source context: "
+                + "; ".join(o01["reasons"])
             )
 
-    expected = step7_literal(checks, admission) if semantics == "literal" else step7_owner_d7a2(checks, admission)
+    expected = None
     cleanup_expected = cleanup_verdict(cleanup) if cleanup is not None else None
-
-    if verdict not in VERDICTS:
-        errors.append(f"verdict {verdict!r} is not in ExecutionVerdict")
-    elif expected == "UNDEFINED":
-        errors.append(
-            "§10.1 step 7 yields no verdict (UNDEFINED); every serialized verdict "
-            "disagrees with the pipeline and the report MUST be rejected (§10.1 step 8)"
-        )
-    elif verdict != expected:
-        errors.append(f"verdict {verdict!r} != pipeline result {expected!r}")
-
-    if cleanup_verdict_value not in CLEANUP_VERDICTS:
-        errors.append(f"cleanupVerdict {cleanup_verdict_value!r} is not a v0.2 value")
-    elif cleanup_expected is not None and cleanup_verdict_value != cleanup_expected:
-        errors.append(f"cleanupVerdict {cleanup_verdict_value!r} != evaluated cleanup {cleanup_expected!r}")
-
-    if admission != "ADMITTED":
-        if verdict == "PASS":
-            errors.append("PASS under non-admitted context is forbidden")
-        if cleanup_verdict_value == "confirmed":
-            errors.append("confirmed cleanup under non-admitted context is forbidden")
+    if wire_errs or admission not in ADMISSIONS:
+        errors.append("structurally invalid report: aggregate verdict is not accepted")
+    else:
+        expected = step7_literal(checks, admission) if semantics == "literal" else step7_owner_d7a2(checks, admission)
+        if verdict in VERDICTS:
+            if expected == "UNDEFINED":
+                errors.append(
+                    "§10.1 step 7 yields no verdict (UNDEFINED); every serialized verdict "
+                    "disagrees with the pipeline and the report MUST be rejected (§10.1 step 8)"
+                )
+            elif verdict != expected:
+                errors.append(f"verdict {verdict!r} != pipeline result {expected!r}")
+        if cleanup_verdict_value in CLEANUP_VERDICTS and cleanup_expected is not None and cleanup_verdict_value != cleanup_expected:
+            errors.append(f"cleanupVerdict {cleanup_verdict_value!r} != evaluated cleanup {cleanup_expected!r}")
+        if admission != "ADMITTED":
+            if verdict == "PASS":
+                errors.append("PASS under non-admitted context is forbidden")
+            if cleanup_verdict_value == "confirmed":
+                errors.append("confirmed cleanup under non-admitted context is forbidden")
 
     return {
         "semantics": semantics,
@@ -413,6 +430,8 @@ def validate_report(report, semantics="literal"):
         "errors": errors,
         "expected_verdict": expected,
         "cleanup_expected": cleanup_expected,
+        "o01": o01,
+        "report_controlled_facts_ignored": report_controlled_facts,
     }
 
 
@@ -610,30 +629,25 @@ def analyse():
 
 
 def inventory_rejection_cases():
-    """Invalid-inventory / invalid-metadata cases: every one must be rejected."""
-    full = list(FULL_INVENTORY)
+    """Invalid serialized-inventory cases: every one must be rejected."""
+    full = [{"id": c, "scope": EXPECTED_SCOPES[c], "outcome": "PASS"} for c in FULL_INVENTORY]
     cases = []
 
-    def add(name, ids, scopes="DEFAULT"):
-        rec = {"case": name, "check_ids": ids, "errors": inventory_errors(ids)}
-        if scopes != "NONE":
-            if scopes == "DEFAULT":
-                scopes = {c: EXPECTED_SCOPES.get(c, "execution") for c in ids}
-            rec["scope_errors"] = scope_errors(scopes, ids)
-        cases.append(rec)
+    def add(name, wire):
+        cases.append({"case": name, "errors": validate_wire(wire)[0]})
 
-    add("empty execution inventory", [CLEANUP_CHECK])
-    add("missing capabilities/1", [c for c in full if c != "capabilities/1"])
-    add("duplicate output-digest/1", full + ["output-digest/1"])
-    add("unknown check ID", full + ["fer.check.unknown/1"])
-    add("scope mismatch: output-digest/1 reported as cleanup", full,
-        {**EXPECTED_SCOPES, "output-digest/1": "cleanup"})
-    add("cleanup/1 omitted", [c for c in full if c != CLEANUP_CHECK])
-    add("scope metadata entirely missing", full, "NONE")
-    add("one scope record missing", full, {c: EXPECTED_SCOPES[c] for c in full if c != "lifecycle/1"})
-    add("cleanup/1 reported as execution", full, {**EXPECTED_SCOPES, CLEANUP_CHECK: "execution"})
-    add("unknown scope record", full, {**EXPECTED_SCOPES, "fer.check.unknown/1": "execution"})
-    add("duplicate scope record", full, [(c, EXPECTED_SCOPES[c]) for c in full] + [(CLEANUP_CHECK, "cleanup")])
+    add("empty execution inventory", [{"id": CLEANUP_CHECK, "scope": "cleanup", "outcome": "PASS"}])
+    add("missing capabilities/1", [e for e in full if e["id"] != "capabilities/1"])
+    add("duplicate output-digest/1", full + [{"id": "output-digest/1", "scope": "execution", "outcome": "PASS"}])
+    add("unknown check ID", full + [{"id": "fer.check.unknown/1", "scope": "execution", "outcome": "PASS"}])
+    add("scope mismatch: output-digest/1 as cleanup",
+        [{**e, "scope": "cleanup"} if e["id"] == "output-digest/1" else e for e in full])
+    add("cleanup/1 omitted", [e for e in full if e["id"] != CLEANUP_CHECK])
+    add("scope metadata entirely missing", [{k: v for k, v in e.items() if k != "scope"} for e in full])
+    add("scope value outside the enum",
+        [{**e, "scope": "verification"} if e["id"] == "capabilities/1" else e for e in full])
+    add("outcome outside the enum",
+        [{**e, "outcome": "BOGUS"} if e["id"] == "lifecycle/1" else e for e in full])
     return cases
 
 
@@ -671,9 +685,13 @@ def _witness(
     reachability_note="",
     validity="VALID",
     notes="",
-    scopes="DEFAULT",
-    o01_facts="DEFAULT",
     disposition="ACCEPT",
+    wire="DEFAULT",
+    source_context="DEFAULT",
+    report_o01_facts=None,
+    cleanup_verdict_override=None,
+    extra_verdicts=(),
+    expect_invalid=(),
 ):
     """Assemble one full-inventory witness record."""
     records = _simple_records(checks)
@@ -757,40 +775,39 @@ def _witness(
         "cleanupVerdict": cleanup_verdict(cleanup),
     }
 
-    check_ids = list(checks) + [CLEANUP_CHECK]
-    if scopes == "DEFAULT":
-        scopes = {c: EXPECTED_SCOPES[c] for c in check_ids}
-    if o01_facts == "DEFAULT":
-        o01_facts = o01_established_facts() if checks.get("output-digest/1") == "NOT_APPLICABLE" else None
+    if wire == "DEFAULT":
+        wire = [{"id": c, "scope": EXPECTED_SCOPES[c], "outcome": checks[c]} for c in checks]
+        wire.append({"id": CLEANUP_CHECK, "scope": "cleanup", "outcome": cleanup})
+    if source_context == "DEFAULT":
+        source_context = (
+            trusted_source_context()
+            if checks.get("output-digest/1") == "NOT_APPLICABLE"
+            else trusted_source_context(paths=["out.json"])
+        )
 
     report = {
-        "execution_checks": checks,
+        "checks": wire,
         "admission": admission,
-        "cleanup_outcome": cleanup,
-        "scopes": scopes,
-        "o01_facts": o01_facts,
         "verdict": None,
-        "cleanupVerdict": cleanup_verdict(cleanup),
+        "cleanupVerdict": cleanup_verdict_override if cleanup_verdict_override is not None else cleanup_verdict(cleanup),
     }
+
     def candidates(semantics):
         out = {}
-        for v in ("PASS", "INCOMPLETE", "FAIL"):
+        for v in ("PASS", "INCOMPLETE", "FAIL") + tuple(extra_verdicts):
             r = dict(report)
             r["verdict"] = v
-            out[v] = validate_report(r, semantics)
+            out[v] = validate_report(r, source_context, semantics, report_o01_facts)
         return out
 
-    serial_literal = validate_report(report, "literal")
-    serial_owner = validate_report(report, "owner_d7a2")
+    serial_literal = validate_report(report, source_context, "literal", report_o01_facts)
+    serial_owner = validate_report(report, source_context, "owner_d7a2", report_o01_facts)
 
     return {
         "id": wid,
         "title": title,
         "admission": admission,
-        "valid_inventory": (
-            set(checks) == set(EXEC_CHECKS)
-            and all(checks[c] != "NOT_APPLICABLE" for c in EXEC_CHECKS if c != "output-digest/1")
-        ),
+        "valid_inventory": not validate_wire(wire)[0],
         "source_reachable": {"flag": reachable, "note": reachability_note},
         "validity": validity,
         "state": {
@@ -798,11 +815,17 @@ def _witness(
             "cleanup/1": cleanup,
         },
         "serialization_inputs": {
-            "scopes": scopes,
-            "o01_facts": o01_facts,
-            "o01_predicate": o01_predicate(o01_facts) if checks.get("output-digest/1") == "NOT_APPLICABLE" else None,
+            "trusted_source_context": source_context,
+            "report_controlled_o01_facts": report_o01_facts,
+            "checks_wire": wire,
+            "o01_predicate_from_source": (
+                o01_predicate(source_context)
+                if checks.get("output-digest/1") == "NOT_APPLICABLE"
+                else None
+            ),
         },
         "expected_disposition": disposition,
+        "expected_invalid_candidates": list(expect_invalid),
         "predicate_records": records,
         "cleanup_record": cleanup_record,
         "mandatory_limitations": limitations or [],
@@ -812,7 +835,7 @@ def _witness(
             "s110_report_aggregate": s110_aggregate(checks, admission),
         },
         "serialization": {
-            "cleanupVerdict": cleanup_verdict(cleanup),
+            "cleanupVerdict": cleanup_verdict_override if cleanup_verdict_override is not None else cleanup_verdict(cleanup),
             "literal": serial_literal,
             "owner_d7a2": serial_owner,
             "literal_candidates": candidates("literal"),
@@ -822,25 +845,26 @@ def _witness(
     }
 
 
-def _vector_record(admission, checks, cleanup, scopes="DEFAULT", o01_facts="DEFAULT"):
+def _vector_record(admission, checks, cleanup, wire="DEFAULT", source_context="DEFAULT", report_o01_facts=None):
     """Full aggregation record for one concrete outcome vector.
 
     Used for both the SYNTHETIC counterfactual and the SOURCE-DERIVED vector of
     the repaired adversarial witnesses.  The two records are kept separate so a
     counterfactual can never be read as a computed result.
     """
-    check_ids = list(checks) + [CLEANUP_CHECK]
-    if scopes == "DEFAULT":
-        scopes = {c: EXPECTED_SCOPES[c] for c in check_ids}
-    if o01_facts == "DEFAULT":
-        o01_facts = o01_established_facts() if checks.get("output-digest/1") == "NOT_APPLICABLE" else None
+    if wire == "DEFAULT":
+        wire = [{"id": c, "scope": EXPECTED_SCOPES[c], "outcome": checks[c]} for c in checks]
+        wire.append({"id": CLEANUP_CHECK, "scope": "cleanup", "outcome": cleanup})
+    if source_context == "DEFAULT":
+        source_context = (
+            trusted_source_context()
+            if checks.get("output-digest/1") == "NOT_APPLICABLE"
+            else trusted_source_context(paths=["out.json"])
+        )
 
     report = {
-        "execution_checks": checks,
+        "checks": wire,
         "admission": admission,
-        "cleanup_outcome": cleanup,
-        "scopes": scopes,
-        "o01_facts": o01_facts,
         "verdict": None,
         "cleanupVerdict": cleanup_verdict(cleanup),
     }
@@ -850,7 +874,7 @@ def _vector_record(admission, checks, cleanup, scopes="DEFAULT", o01_facts="DEFA
         for v in ("PASS", "INCOMPLETE", "FAIL"):
             r = dict(report)
             r["verdict"] = v
-            if validate_report(r, semantics)["valid"]:
+            if validate_report(r, source_context, semantics, report_o01_facts)["valid"]:
                 out.append(v)
         return out
 
@@ -858,8 +882,12 @@ def _vector_record(admission, checks, cleanup, scopes="DEFAULT", o01_facts="DEFA
         "execution_checks": checks,
         "cleanup/1": cleanup,
         "cleanupVerdict": cleanup_verdict(cleanup),
-        "scopes": scopes,
-        "o01_facts": o01_facts,
+        "checks_wire": wire,
+        "trusted_source_context": source_context,
+        "report_controlled_o01_facts": report_o01_facts,
+        "o01_predicate_from_source": (
+            o01_predicate(source_context) if checks.get("output-digest/1") == "NOT_APPLICABLE" else None
+        ),
         "step7_literal": step7_literal(checks, admission),
         "step7_owner_d7a2": step7_owner_d7a2(checks, admission),
         "s110_report_aggregate": s110_aggregate(checks, admission),
@@ -1199,18 +1227,19 @@ def witnesses():
 
     # CP-10 ----------------------------------------------------------------
     empty = {}
+    empty_wire = [{"id": CLEANUP_CHECK, "scope": "cleanup", "outcome": "PASS"}]
 
     def empty_candidates(semantics):
         out = {}
         for v in ("PASS", "INCOMPLETE", "FAIL"):
             out[v] = validate_report(
                 {
-                    "execution_checks": empty,
+                    "checks": empty_wire,
                     "admission": "ADMITTED",
-                    "cleanup_outcome": "PASS",
                     "verdict": v,
                     "cleanupVerdict": "confirmed",
                 },
+                None,
                 semantics,
             )
         return out
@@ -1229,9 +1258,10 @@ def witnesses():
             "expected_disposition": "REJECT",
             "state": {"execution_checks": empty, "cleanup/1": "PASS"},
             "serialization_inputs": {
-                "scopes": {CLEANUP_CHECK: "cleanup"},
-                "o01_facts": None,
-                "o01_predicate": None,
+                "trusted_source_context": None,
+                "report_controlled_o01_facts": None,
+                "checks_wire": empty_wire,
+                "o01_predicate_from_source": None,
             },
             "predicate_records": {},
             "cleanup_record": {
@@ -1250,13 +1280,15 @@ def witnesses():
             "serialization": {
                 "cleanupVerdict": "confirmed",
                 "literal": validate_report(
-                    {"execution_checks": empty, "admission": "ADMITTED", "cleanup_outcome": "PASS",
+                    {"checks": empty_wire, "admission": "ADMITTED",
                      "verdict": None, "cleanupVerdict": "confirmed"},
+                    None,
                     "literal",
                 ),
                 "owner_d7a2": validate_report(
-                    {"execution_checks": empty, "admission": "ADMITTED", "cleanup_outcome": "PASS",
+                    {"checks": empty_wire, "admission": "ADMITTED",
                      "verdict": None, "cleanupVerdict": "confirmed"},
+                    None,
                     "owner_d7a2",
                 ),
                 "literal_candidates": empty_candidates("literal"),
@@ -1484,18 +1516,18 @@ def witnesses():
         )
     )
 
-    # F-02: O-01 applicability is explicit input, never inferred from the outcome.
+    # F-02: O-01 is derived from trusted source context, never from report facts.
     o01_cases = [
-        ("ADV-08", "F-02.1: O-01 fully established (artifacts [])", o01_established_facts(artifacts=[]), "ACCEPT"),
-        ("ADV-09", "F-02.2: output paths present", {**o01_established_facts(), "expected_output_paths": ["out.json"]}, "REJECT"),
-        ("ADV-10", "F-02.3: schema obligation present", {**o01_established_facts(), "expected_output_schema": "sha256:" + "a" * 64}, "REJECT"),
-        ("ADV-11", "F-02.4: receipt outputs present", {**o01_established_facts(), "receipt_outputs": [{"id": "o1", "path": "out.json"}]}, "REJECT"),
-        ("ADV-12", "F-02.5: O-01 facts unknown", {**o01_established_facts(), "expected_output_schema": UNKNOWN}, "REJECT"),
+        ("ADV-08", "F-02.1: O-01 fully established (artifacts [])", trusted_source_context(artifacts=[]), "ACCEPT"),
+        ("ADV-09", "F-02.2: output paths present", trusted_source_context(paths=["out.json"]), "REJECT"),
+        ("ADV-10", "F-02.3: schema obligation present", trusted_source_context(schema="sha256:" + "a" * 64), "REJECT"),
+        ("ADV-11", "F-02.4: receipt outputs present", trusted_source_context(outputs=[{"id": "o1", "path": "out.json"}]), "REJECT"),
+        ("ADV-12", "F-02.5: O-01 source facts unknown", trusted_source_context(override={"expected_output_schema": {"status": "UNKNOWN", "value": UNKNOWN}}), "REJECT"),
     ]
-    for wid, title, facts, disp in o01_cases:
+    for wid, title, ctx, disp in o01_cases:
         checks = {c: "PASS" for c in EXEC_CHECKS}
         checks["output-digest/1"] = "NOT_APPLICABLE"
-        pred = o01_predicate(facts)
+        pred = o01_predicate(ctx)
         W.append(
             _witness(
                 wid,
@@ -1519,49 +1551,220 @@ def witnesses():
                         "check_outcome": "NOT_APPLICABLE",
                     }
                 },
-                o01_facts=facts,
+                source_context=ctx,
                 reachable=disp == "ACCEPT",
                 reachability_note=(
-                    "O-01 fully established: no paths, no schema, no receipt outputs, artifacts null/[]."
+                    "Trusted request/receipt/verification-input context establishes no paths, no schema, no receipt outputs and artifacts null/[]."
                     if disp == "ACCEPT"
-                    else "The claimed N/A is not source-applicable: " + "; ".join(pred["reasons"])
+                    else "Trusted source context does not establish O-01: " + "; ".join(pred["reasons"])
                 ),
                 validity="VALID" if disp == "ACCEPT" else "INVALID",
                 disposition=disp,
                 notes=(
                     "D7-A2 may act only at report level; the check stays NOT_APPLICABLE."
                     if disp == "ACCEPT"
-                    else "The owner overlay would aggregate the claimed N/A to PASS, but the serialization validator rejects it because O-01 is not established. An invalid report never becomes valid through the overlay."
+                    else "The owner overlay would aggregate the claimed N/A to PASS, but the validator rejects it because O-01 is not established from trusted source context."
                 ),
             )
         )
 
     # F-03: scope metadata is required and must match the pinned inventory.
+    def wire_entries(checks, cleanup, scopes, omit=(), extra=()):
+        out = []
+        for c, o in list(checks.items()) + [(CLEANUP_CHECK, cleanup)]:
+            if c in omit:
+                out.append({"id": c, "outcome": o})
+            else:
+                out.append({"id": c, "scope": scopes.get(c), "outcome": o})
+        out.extend(extra)
+        return out
+
+    all_pass = {c: "PASS" for c in EXEC_CHECKS}
     scope_cases = [
-        ("ADV-13", "F-03.1: entire scopes field missing", None),
-        ("ADV-14", "F-03.2: one check's scope missing (lifecycle/1)", {c: EXPECTED_SCOPES[c] for c in FULL_INVENTORY if c != "lifecycle/1"}),
-        ("ADV-15", "F-03.3: cleanup/1 marked execution", {**EXPECTED_SCOPES, CLEANUP_CHECK: "execution"}),
-        ("ADV-16", "F-03.4: capabilities/1 marked cleanup", {**EXPECTED_SCOPES, "capabilities/1": "cleanup"}),
-        ("ADV-17", "F-03.5a: unknown scope record", {**EXPECTED_SCOPES, "fer.check.unknown/1": "execution"}),
-        ("ADV-18", "F-03.5b: duplicate scope record (list serialization)", [(c, EXPECTED_SCOPES[c]) for c in FULL_INVENTORY] + [(CLEANUP_CHECK, "cleanup")]),
+        ("ADV-13", "F-03.1: entire scope metadata missing", wire_entries(all_pass, "PASS", EXPECTED_SCOPES, omit=FULL_INVENTORY)),
+        ("ADV-14", "F-03.2: one check's scope missing (lifecycle/1)", wire_entries(all_pass, "PASS", EXPECTED_SCOPES, omit=("lifecycle/1",))),
+        ("ADV-15", "F-03.3: cleanup/1 marked execution", wire_entries(all_pass, "PASS", {**EXPECTED_SCOPES, CLEANUP_CHECK: "execution"})),
+        ("ADV-16", "F-03.4: capabilities/1 marked cleanup", wire_entries(all_pass, "PASS", {**EXPECTED_SCOPES, "capabilities/1": "cleanup"})),
+        ("ADV-17", "F-03.5a: scope value outside the enum", wire_entries(all_pass, "PASS", {**EXPECTED_SCOPES, "capabilities/1": "verification"})),
+        ("ADV-18", "F-03.5b: duplicate cleanup/1 entry", wire_entries(all_pass, "PASS", EXPECTED_SCOPES, extra=[{"id": CLEANUP_CHECK, "scope": "cleanup", "outcome": "PASS"}])),
     ]
-    for wid, title, scopes in scope_cases:
-        checks = {c: "PASS" for c in EXEC_CHECKS}
+    for wid, title, wire in scope_cases:
         W.append(
             _witness(
                 wid,
                 title,
                 "ADMITTED",
-                checks,
+                all_pass,
                 "PASS",
-                scopes=scopes,
+                wire=wire,
                 reachable=False,
-                reachability_note="Malformed serialization metadata; the underlying execution state is fine but the report is invalid.",
+                reachability_note="Malformed serialization; the underlying execution state is fine but the report is invalid.",
                 validity="INVALID",
                 disposition="REJECT",
-                notes="The aggregate is PASS (all checks PASS, admitted) but the scope metadata error invalidates the report.",
+                notes="The aggregate is PASS (all checks PASS, admitted) but the wire-shape error invalidates the report.",
             )
         )
+
+    # ------------------------------------------------------------------
+    # G7-C3 witnesses: F1 trusted O-01 source context, F2 closed enums,
+    # F3 actual wire shape and duplicate IDs.
+    # ------------------------------------------------------------------
+    def o01_witness(wid, title, ctx, *, disp, forged=None):
+        checks = {c: "PASS" for c in EXEC_CHECKS}
+        checks["output-digest/1"] = "NOT_APPLICABLE"
+        pred = o01_predicate(ctx)
+        return _witness(
+            wid,
+            title,
+            "ADMITTED",
+            checks,
+            "PASS",
+            overrides={
+                "output-digest/1": {
+                    "check": "output-digest/1",
+                    "classification": "mixed",
+                    "independent_predicates": [
+                        {
+                            "predicate": "claimed O-01",
+                            "outcome": "NOT_APPLICABLE" if pred["established"] else "CLAIMED NOT_APPLICABLE (O-01 not established from trusted context)",
+                            "reasons": pred["reasons"],
+                        }
+                    ],
+                    "context_dependent_predicates": [{"predicate": "schema validation", "status": "NOT_APPLICABLE"}],
+                    "recorded_independent_outcome": "NOT_APPLICABLE",
+                    "check_outcome": "NOT_APPLICABLE",
+                }
+            },
+            source_context=ctx,
+            report_o01_facts=forged,
+            reachable=disp == "ACCEPT",
+            reachability_note=(
+                "Trusted source context establishes O-01 (no paths, no schema, no receipt outputs, artifacts null/[])."
+                if disp == "ACCEPT"
+                else "Trusted source context does not establish O-01: " + "; ".join(pred["reasons"])
+            ),
+            validity="VALID" if disp == "ACCEPT" else "INVALID",
+            disposition=disp,
+            notes=(
+                "D7-A2 may act only at report level; output-digest/1 stays NOT_APPLICABLE."
+                if disp == "ACCEPT"
+                else "Report-controlled flags cannot rescue N/A: validity follows the trusted source context."
+            ),
+        )
+
+    W.append(o01_witness("G7-C3-01", "F1: trusted request has an output path; report claims O-01", trusted_source_context(paths=["out.json"]), disp="REJECT"))
+    W.append(o01_witness("G7-C3-02", "F1: trusted request has a schema obligation; report claims O-01", trusted_source_context(schema="sha256:" + "b" * 64), disp="REJECT"))
+    W.append(o01_witness("G7-C3-03", "F1: trusted receipt contains outputs; report claims O-01", trusted_source_context(outputs=[{"id": "o1", "path": "out.json"}]), disp="REJECT"))
+    W.append(o01_witness("G7-C3-04", "F1: trusted request/receipt context missing; report claims O-01", None, disp="REJECT"))
+    W.append(o01_witness("G7-C3-05", "F1: trusted context fully establishes O-01", trusted_source_context(), disp="ACCEPT"))
+    W.append(o01_witness(
+        "G7-C3-06",
+        "F1: forged report-controlled O-01 facts cannot override trusted context",
+        trusted_source_context(paths=["out.json"]),
+        disp="REJECT",
+        forged=trusted_source_context(),  # report claims all facts established
+    ))
+
+    all_pass = {c: "PASS" for c in EXEC_CHECKS}
+
+    checks = {c: "PASS" for c in EXEC_CHECKS}
+    checks["lifecycle/1"] = "FAIL"
+    checks["capabilities/1"] = "BOGUS"
+    W.append(_witness(
+        "G7-C3-07", "F2: unknown execution outcome with an independent FAIL", "ADMITTED", checks, "PASS",
+        reachable=False, reachability_note="Unknown outcome value; not a source-derived outcome.",
+        validity="INVALID", disposition="REJECT",
+        notes=f"Step 7 aggregates the independent FAIL to FAIL, which would conceal the malformed outcome; the validator rejects the enum violation first.",
+    ))
+
+    checks = {c: "PASS" for c in EXEC_CHECKS}
+    checks["lifecycle/1"] = "FAIL"
+    W.append(_witness(
+        "G7-C3-08", "F2: unknown admission classification with an execution FAIL", "ADMISSION_WEIRD", checks, "FAIL",
+        reachable=False, reachability_note="Unknown admission classification; not a source-derived state.",
+        validity="INVALID", disposition="REJECT",
+        notes="The aggregate would be FAIL, but the admission classification is not in the normative set.",
+    ))
+
+    checks = {c: "PASS" for c in EXEC_CHECKS}
+    checks["lifecycle/1"] = "FAIL"
+    W.append(_witness(
+        "G7-C3-09", "F2: unknown cleanup outcome with execution FAIL", "ADMITTED", checks, "BOGUS",
+        reachable=False, reachability_note="Unknown cleanup outcome; not a source-derived outcome.",
+        validity="INVALID", disposition="REJECT",
+        notes="Execution verdict is FAIL regardless; the malformed cleanup field still invalidates the report.",
+    ))
+
+    checks = {c: "PASS" for c in EXEC_CHECKS}
+    checks["lifecycle/1"] = "FAIL"
+    W.append(_witness(
+        "G7-C3-10", "F2: unknown cleanup verdict", "ADMITTED", checks, "PASS",
+        cleanup_verdict_override="BOGUS",
+        reachable=False, reachability_note="Unknown cleanupVerdict; not a v0.2 value.",
+        validity="INVALID", disposition="REJECT",
+        notes="cleanupVerdict must be one of confirmed/unknown/failed.",
+    ))
+
+    checks = {c: "PASS" for c in EXEC_CHECKS}
+    W.append(_witness(
+        "G7-C3-11", "F2: unknown report verdict", "ADMITTED", checks, "PASS",
+        extra_verdicts=("BOGUS",),
+        expect_invalid=("BOGUS",),
+        reachable=False, reachability_note="Unknown verdict value; not in ExecutionVerdict.",
+        validity="VALID",
+        notes="The BOGUS verdict value is rejected by the enum domain; the same report with PASS is valid, so this is not a malformed report overall.",
+    ))
+
+    checks = {c: "PASS" for c in EXEC_CHECKS}
+    checks["lifecycle/1"] = "FAIL"
+    W.append(_witness(
+        "G7-C3-12", "F2: valid FAIL report", "ADMITTED", checks, "PASS",
+        reachable=True, reachability_note="A normal evaluated FAIL in an admitted context.",
+        validity="VALID", disposition="ACCEPT",
+        notes="A legitimate execution failure is not malformed serialization: the report serializes FAIL.",
+    ))
+
+    W.append(_witness(
+        "G7-C3-13", "F3: duplicate execution check ID", "ADMITTED", all_pass, "PASS",
+        wire=wire_entries(all_pass, "PASS", EXPECTED_SCOPES, extra=[{"id": "lifecycle/1", "scope": "execution", "outcome": "PASS"}]),
+        reachable=False, reachability_note="The wire array carries two lifecycle/1 entries.",
+        validity="INVALID", disposition="REJECT",
+        notes="Duplicate detected on the array before keyed conversion.",
+    ))
+    W.append(_witness(
+        "G7-C3-14", "F3: duplicate cleanup check ID", "ADMITTED", all_pass, "PASS",
+        wire=wire_entries(all_pass, "PASS", EXPECTED_SCOPES, extra=[{"id": CLEANUP_CHECK, "scope": "cleanup", "outcome": "PASS"}]),
+        reachable=False, reachability_note="The wire array carries two cleanup/1 entries.",
+        validity="INVALID", disposition="REJECT",
+        notes="The array shape can represent a duplicate cleanup; §11 requires exactly one.",
+    ))
+    W.append(_witness(
+        "G7-C3-15", "F3: missing execution check", "ADMITTED", all_pass, "PASS",
+        wire=wire_entries(all_pass, "PASS", EXPECTED_SCOPES, omit=("capabilities/1",)),
+        reachable=False, reachability_note="capabilities/1 absent from the array.",
+        validity="INVALID", disposition="REJECT",
+        notes="Missing inventory entry.",
+    ))
+    W.append(_witness(
+        "G7-C3-16", "F3: unknown execution check", "ADMITTED", all_pass, "PASS",
+        wire=wire_entries(all_pass, "PASS", EXPECTED_SCOPES, extra=[{"id": "fer.check.unknown/1", "scope": "execution", "outcome": "PASS"}]),
+        reachable=False, reachability_note="Unknown check ID in the array.",
+        validity="INVALID", disposition="REJECT",
+        notes="Unknown inventory entry.",
+    ))
+    W.append(_witness(
+        "G7-C3-17", "F3: scope mismatch", "ADMITTED", all_pass, "PASS",
+        wire=wire_entries(all_pass, "PASS", {**EXPECTED_SCOPES, "capabilities/1": "cleanup"}),
+        reachable=False, reachability_note="capabilities/1 is execution-scope but serialized as cleanup.",
+        validity="INVALID", disposition="REJECT",
+        notes="Scope is validated per entry against the inventory.",
+    ))
+    W.append(_witness(
+        "G7-C3-18", "F3: complete valid inventory", "ADMITTED", all_pass, "PASS",
+        reachable=True, reachability_note="Full 12-entry array with correct scopes and outcomes.",
+        validity="VALID", disposition="ACCEPT",
+        notes="Every check exactly once, correct scope, valid outcomes.",
+    ))
 
     return W
 
@@ -1765,12 +1968,13 @@ def witness_consistency_checks(W):
 
         # C6/C7: cleanup separation and independent derivation.
         expected_cleanup_verdict = cleanup_verdict(cleanup)
+        recorded_cv = w["serialization"]["cleanupVerdict"]
         add(w, "C7", "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
-            w["serialization"]["cleanupVerdict"] == expected_cleanup_verdict,
-            f"cleanup/1={cleanup} -> {expected_cleanup_verdict}")
-        invariant = all(
-            step7_literal(checks, adm) == lit for _ in domains(adm)[CLEANUP_CHECK]
-        )
+            recorded_cv == expected_cleanup_verdict
+            or (recorded_cv not in CLEANUP_VERDICTS and w.get("expected_disposition") == "REJECT"),
+            f"cleanup/1={cleanup} -> {expected_cleanup_verdict}; recorded={recorded_cv}")
+        cleanup_domain = domains(adm)[CLEANUP_CHECK] if adm in ADMISSIONS else (cleanup,)
+        invariant = all(step7_literal(checks, adm) == lit for _ in cleanup_domain)
         add(w, "C6", "cleanup/1 never enters execution-verdict aggregation", invariant,
             "execution step 7 is a function of execution checks only")
 
@@ -1795,7 +1999,7 @@ def witness_consistency_checks(W):
                 r["valid"] for r in list(w["serialization"]["literal_candidates"].values())
                 + list(w["serialization"]["owner_d7a2_candidates"].values())
             )
-            add(w, "C10", "Invalid or empty inventory is rejected and cannot produce a vacuous PASS", no_valid,
+            add(w, "C10", "Every REJECT witness has no valid serialization (invalid inventory, N/A applicability, enum or scope defect)", no_valid,
                 f"literal step7={lit}; no candidate serializes")
 
         # C11/C12: admission-level aggregates.
@@ -1826,18 +2030,45 @@ def witness_consistency_checks(W):
             add(w, "C14", "Counterfactual vector is labeled synthetic/unreachable and is not the aggregated vector", ok,
                 f"counterfactual step7={cf['step7_literal']}; source-derived step7={sd['step7_literal']}")
 
-        # C15: O-01 is validated from facts, not inferred from the N/A outcome.
+        # C15: O-01 is validated from trusted source context, not from the N/A outcome.
         if checks.get("output-digest/1") == "NOT_APPLICABLE":
-            established, reasons = o01_status(w["serialization_inputs"]["o01_facts"])
-            add(w, "C15", "output-digest/1 NOT_APPLICABLE is accepted only if O-01 facts are fully established",
+            established, reasons = o01_from_source_context(w["serialization_inputs"]["trusted_source_context"])
+            add(w, "C15", "output-digest/1 NOT_APPLICABLE is accepted only if O-01 is established from trusted source context",
                 established or w.get("expected_disposition") != "ACCEPT",
                 f"established={established}; disposition={w.get('expected_disposition')}; reasons={reasons}")
 
-        # C16: scope metadata is validated for every check present.
-        scope_errs = scope_errors(w["serialization_inputs"]["scopes"], list(checks) + [CLEANUP_CHECK])
-        add(w, "C16", "Scope metadata is present and matches the pinned inventory",
-            not scope_errs or w.get("expected_disposition") == "REJECT",
-            f"scope errors={scope_errs}")
+        # C16: the serialized wire shape is validated entry by entry.
+        wire_errs, _, _ = validate_wire(w["serialization_inputs"]["checks_wire"])
+        add(w, "C16", "Serialized checks array is structurally valid or the witness is expected to be rejected",
+            not wire_errs or w.get("expected_disposition") == "REJECT",
+            f"wire errors={wire_errs}")
+
+        # C19: specifically listed invalid enum candidates are rejected.
+        for cand in w.get("expected_invalid_candidates", []):
+            bad = all(
+                key in w["serialization"] and cand in w["serialization"][key] and not w["serialization"][key][cand]["valid"]
+                for key in ("literal_candidates", "owner_d7a2_candidates")
+            )
+            add(w, "C19", f"Candidate {cand!r} is rejected by the enum domain", bad,
+                f"candidate {cand!r} recorded invalid")
+
+        # C18: report-controlled O-01 facts never change validity.
+        def candidate_validity(facts):
+            out = []
+            for v in ("PASS", "INCOMPLETE", "FAIL"):
+                rep = {
+                    "checks": w["serialization_inputs"]["checks_wire"],
+                    "admission": w["admission"],
+                    "verdict": v,
+                    "cleanupVerdict": w["serialization"]["cleanupVerdict"],
+                }
+                out.append(validate_report(rep, w["serialization_inputs"]["trusted_source_context"], "owner_d7a2", facts)["valid"])
+            return out
+
+        with_facts = candidate_validity(w["serialization_inputs"]["report_controlled_o01_facts"])
+        without_facts = candidate_validity(None)
+        add(w, "C18", "Report-controlled O-01 facts cannot change the validation result", with_facts == without_facts,
+            f"with={with_facts}; without={without_facts}")
 
         # C17: disposition agrees with the recorded serialization results.
         any_valid = any(
@@ -1856,8 +2087,29 @@ def witness_consistency_checks(W):
 # ---------------------------------------------------------------------------
 
 
+PACKAGE_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def resolve_contract_path(contract_path):
+    """Constrain a CLI-supplied contract path to the package root.
+
+    The argument is caller/LLM supplied: resolve symlinks first, then require the
+    real path to stay under the package root and to be a Markdown file.
+    """
+    root = os.path.realpath(PACKAGE_ROOT)
+    candidate = os.path.realpath(
+        contract_path if os.path.isabs(contract_path) else os.path.join(root, contract_path)
+    )
+    if not candidate.startswith(root + os.sep):
+        raise ValueError(f"contract path escapes the package root: {contract_path!r}")
+    if not candidate.endswith(".md") or not os.path.isfile(candidate):
+        raise ValueError(f"contract path is not a readable .md file: {contract_path!r}")
+    return candidate
+
+
 def baseline_record(contract_path):
     expected = "97c5bca75f5f18cef00961c5111c2922bb47ec24d2a2ddcc2c4dd87b890ef0f6"
+    contract_path = resolve_contract_path(contract_path)
     with open(contract_path, "rb") as fh:
         data = fh.read()
     observed = hashlib.sha256(data).hexdigest()
@@ -1891,7 +2143,10 @@ def main():
     ap.add_argument("--contract", default="baseline/fer-execution-contract-v0.2.3.3.11.md")
     args = ap.parse_args()
 
-    base = baseline_record(args.contract)
+    try:
+        base = baseline_record(args.contract)
+    except ValueError as exc:
+        raise SystemExit(f"BASELINE PATH ERROR: {exc}")
     if not base["match"]:
         raise SystemExit(f"BASELINE MISMATCH: {base}")
 
