@@ -1,0 +1,206 @@
+# M2a implementation report — fake-provider vertical slice
+
+**Status:** experimental M2a implementation. It is not a normative contract, not a DSH
+integration, not M2b and not a conformance claim to the FER v0.2.3.3.11 draft.
+
+**Scope:** one bounded execution path for `fer.mvp/0` using a deterministic fake
+`ExecutionProvider`:
+
+`NDJSON input → strict ingress → trusted adapter selection → bounded execution → artifact
+collection → typed termination → lifecycle persistence → NDJSON terminal response`
+
+## 1. Baseline and commits
+
+| Item | Value |
+| --- | --- |
+| Repository | `agent-federation/fer-poc` |
+| Baseline `main` | `47164fe8308ac5e41ef5e0f9a6b5dc9d1d60658e` (`feat(mvp): M0–M1 experimental protocol foundation (#25)`) |
+| Implementation commit | `bd835aa043f2230a0badf8f565954abad09423db` (`feat(mvp): add M2a fake-provider vertical slice`) |
+| Branch | `feat/m2a-fake-provider-slice` |
+| Report commit | The docs-only commit following `bd835aa` on the same branch (this file) |
+
+`47164fe..bd835aa` adds 13 files and 1 831 lines; no existing file is modified.
+
+## 2. Architecture and execution flow
+
+```text
+CLI (src/mvp/m2a/cli.ts)
+  ├─ readExecuteFrame          bounded stdin, ≤ 256 KiB line + LF, reject before parsing
+  ├─ install SIGINT/SIGTERM    abort the execution signal only
+  └─ runM2a (src/mvp/m2a/runner.ts)
+       ├─ prepareMvpRequest    parse → experiment.provider assertion → inputData validation
+       │                       (nothing is persisted and no provider is called before this)
+       ├─ registry.select      adapterId from trusted config only (FER_MVP_PROVIDER)
+       ├─ lifecycle.begin      v0.1 JsonLifecycleStore, after ingress
+       ├─ provider.create      bounded execution signal
+       ├─ egress check         execution.egress must equal request.egress
+       ├─ provider.exec        bounded execution signal; workload result produced here
+       ├─ provider.collect     output cap, recomputed bytes/digest, declared paths only
+       ├─ provider.terminate   typed TerminationResult under an independent deadline
+       ├─ lifecycle.update     confirmed / unknown / failed, phase kept distinct
+       └─ response             MvpReceipt + nested v0.1 receipt + FER report
+                               → MvpResult, or MvpError with partial evidence
+  └─ one terminal frame to stdout, exit code per §4.6
+```
+
+**Authority separation.** `workload` is produced only by execution (`produceWorkloadResult`).
+`termination` is produced only by the provider's typed `terminate()`. The nested v0.1
+`receipt.execution.status` is a compatibility view of the workload, never of teardown. The runner
+never calls the lossy `terminationToAdapterStatus` view.
+
+**Teardown.** `terminateBounded` converts a throw, an abort, a deadline expiry or an invalid
+result into `unknown`/`no-response`; only an explicit typed result can be `confirmed` or `failed`.
+A 404 returned by the provider is `unknown`/`ambiguous-404`. `terminationToLifecycle` maps
+`unknown → cleanup_unknown` and `failed → cleanup_failed`, both in the `cleanup_unknown` phase.
+An unconfirmed teardown returns `MvpError` with `partial.receipt`, `partial.report`,
+`partial.artifacts` and `lifecycle` wherever the evidence exists.
+
+**Fake provider.** `FakeExecutionProvider` implements the M1 `ExecutionProvider` interface,
+declares `termination: 'provider-status'`, `cost` consistent with its scenario and
+`recoverBy: 'unsupported'` (it implements no recovery member). It makes no network calls. Its
+scenarios cover successful execution, non-zero exit, timeout (block until abort), teardown success,
+ambiguous 404, no usable response, explicit teardown failure, tampered artifact metadata/bytes and
+output-cap overflow.
+
+**Bounds.**
+
+| Bound | Value |
+| --- | --- |
+| Request line | 256 KiB frozen M0 cap, checked before parsing |
+| Input data | 16 KiB per input, 64 KiB total, 16 inputs (M1) |
+| Command execution | `request.limits.commandTimeoutSeconds`, optionally lowered (never raised) by `maxExecutionMs` |
+| Teardown | Independent 30 s default (`teardownTimeoutMs`), enforced by both an abort signal and a hard deadline |
+| Output | `request.limits.maxOutputBytes`, enforced after collection |
+| Response frame | `ceil(maxOutputBytes × 4/3) + 128 KiB`; oversize responses become an error frame, never a sliced frame |
+| Diagnostic stderr | 64 KiB with one explicit truncation marker |
+| Protocol stdout | One frame only; no diagnostics |
+
+## 3. Files changed
+
+| File | Purpose |
+| --- | --- |
+| `src/mvp/m2a/limits.ts` | Process-level bounds and the derived response-frame cap |
+| `src/mvp/m2a/errors.ts` | `M2aError` codes and the bounded wire-error builder |
+| `src/mvp/m2a/clock.ts` | Wall and monotonic clock interface (injectable for determinism) |
+| `src/mvp/m2a/transport.ts` | Bounded stdin reader, frame encoder, `BoundedStderr`, exit codes |
+| `src/mvp/m2a/artifacts.ts` | Base64 transport with recomputed byte count/SHA-256, decode check, receipt ref |
+| `src/mvp/m2a/fake-provider.ts` | Deterministic fake `ExecutionProvider` and scenarios |
+| `src/mvp/m2a/runner.ts` | Bounded runner, lifecycle integration, typed termination, response assembly |
+| `src/mvp/m2a/cli.ts` | Process entry point: bounded stdin, signal handling, one frame, exit code |
+| `src/mvp/m2a/index.ts` | M2a surface (not re-exported from `src/mvp/index.ts` or `src/index.ts`) |
+| `tests/mvp/m2a-fixtures.ts` | Deterministic request/clock/temp-lifecycle fixtures |
+| `tests/mvp/m2a-runner.spec.ts` | Runner and fake-provider boundary tests (23) |
+| `tests/mvp/m2a-transport.spec.ts` | NDJSON, stderr, frame-encoding tests (9) |
+| `tests/mvp/m2a-cli.spec.ts` | Real process tests for one frame, exit 2 and no persistence (3) |
+
+## 4. Test commands and actual results
+
+Run on Bun 1.4.2 from `47164fe` + `bd835aa`:
+
+```text
+$ bun run typecheck
+$ tsc --noEmit
+(exit 0)
+
+$ bun test tests/mvp
+142 pass, 0 fail, 418 expect() calls
+Ran 142 tests across 10 files.
+
+$ bun run check
+191 pass, 2 skip, 0 fail, 548 expect() calls
+Ran 193 tests across 18 files.
+```
+
+The two skips are the opt-in Sandcovery E2E tests (`tests/sandcovery.e2e.test.ts`,
+`tests/sandcovery.idempotency.e2e.test.ts`): `SANDCOVERY_API_KEY` is not set, so no live provider
+call was made. They are unrelated to M2a and were already skips at the baseline.
+
+## 5. Acceptance criteria mapping
+
+| §6 criterion | Evidence |
+| --- | --- |
+| One bounded fake-provider execution succeeds end-to-end | `M2a runner: bounded execution > one bounded fake-provider execution succeeds end to end`; `M2a CLI process > writes one result frame to stdout and persists confirmed lifecycle` |
+| Runner uses the frozen `fer.mvp/0` M1 schemas and interfaces | Runner consumes `prepareMvpRequest`, `MvpReceiptSchema`, `MvpResponseSchema`, `TerminationResultSchema`, `verifyExecution` and `JsonLifecycleStore` unchanged; happy-path test decodes the result through `MvpResult`; all M1 tests remain green |
+| Ingress rejection before lifecycle persistence and provider invocation | `M2a runner: ingress before persistence and provider calls >` all three tests (tampered input data, inconsistent ids, provider mismatch) assert `lifecycle.list() === []` and `provider.calls.create === 0` |
+| Workload and teardown outcomes remain independent | `M2a runner: workload authority is independent of teardown > a non-zero exit with a completed workload is not a teardown failure`; `> a timed-out command keeps its timed_out workload with confirmed teardown`; `M2a runner: teardown outcomes > a 404 teardown is cleanup_unknown with the cleanup_unknown phase` |
+| 404 maps to unknown cleanup, never confirmed | `a 404 teardown is cleanup_unknown with the cleanup_unknown phase` (response `cleanup_unknown`, persisted phase/cleanup, pending record, live resource) |
+| Failed teardown preserves available partial evidence | `a failed teardown is cleanup_failed / cleanup_unknown and keeps partial evidence` (`partial.receipt`, `partial.report`, `partial.artifacts`, `checkPartialEvidence` PASS) |
+| Artifact transport and digest/byte checks work end-to-end | Happy path (`decodeArtifact`, receipt outputs = response artifact refs, `usage.outputBytes`); `a tampered artifact (tamper-digest/tamper-bytes/tamper-data) is detected and never transported`; `the output cap is enforced without emitting oversized artifacts` |
+| Required adversarial tests pass | Matrix in §6 below |
+| NDJSON framing and exit semantics follow §4.6 | `bounded NDJSON input` and `one terminal frame per process` tests; `an oversize response becomes an error frame, never a truncated protocol frame`; `a lifecycle persistence failure is a fatal internal failure` |
+| `bun run typecheck` passes | §4, exit 0 |
+| `bun test tests/mvp` passes | §4, 142 pass / 0 fail |
+| `bun run check` passes, skips explained | §4, 191 pass / 2 skip / 0 fail; skips are the opt-in Sandcovery E2E tests without a key |
+| No live provider calls, credentials, DSH dependencies or normative changes | §8 |
+
+## 6. Required adversarial case matrix
+
+| §3 case | Tests |
+| --- | --- |
+| 1. Tampered request | `tampered input data is rejected before lifecycle persistence and provider invocation`; `inconsistent inputData ids are rejected before persistence`; `a truncated JSON frame is a protocol error, never partial JSON` |
+| 2. Tampered artifact | `a tampered artifact (tamper-digest) is detected and never transported`; `(tamper-bytes)`; `(tamper-data)` |
+| 3. Tampered egress | `a provider that widens the egress policy is rejected before exec` (asserts `exec`/`collect` were not called) |
+| 4. Tampered digest | `the digest covers the raw line bytes, not a re-serialization` (independent reference SHA-256, two byte-distinct lines); input digest mismatch in `tampered input data ...` |
+| 5. Tampered usage | `inconsistent recomputable usage values in a real response are detected` (`commandDurationMs > wallMs`, `outputBytes` mismatch) |
+| 6. 404 teardown | `a 404 teardown is cleanup_unknown with the cleanup_unknown phase` |
+| 7. Failed teardown | `a failed teardown is cleanup_failed / cleanup_unknown and keeps partial evidence` |
+| 8. Workload/teardown independence | `a non-zero exit with a completed workload is not a teardown failure`; `a 404 ...` (`isCleanSuccess === false`); `a timed-out command ...` |
+| 9. Provider assertion | `a mismatched experiment.provider fails closed before persistence and invocation` |
+| 10. NDJSON framing | `accepts exactly the frozen request-line cap plus its LF`; `rejects an oversize input before parsing, across chunk boundaries`; `a valid request with a terminating LF emits exactly one frame`; `two execute lines in one process are rejected`; `an oversize input frame is rejected without hanging or parsing` |
+| 11. Exit codes | Protocol (2): `an empty input is a protocol error`, `a truncated JSON frame ...`, CLI `a protocol error frame exits 2 and persists nothing`. Execution-level error (0 with terminal frame): teardown 404/failed tests. Fatal (3): `a lifecycle persistence failure is a fatal internal failure`, `an oversize response ...` |
+| 12. Resource bounds | `the output cap is enforced without emitting oversized artifacts`; `caps diagnostics and writes the truncation marker exactly once`; `an oversize response becomes an error frame, never a truncated protocol frame` |
+
+## 7. Known limitations and unverified assumptions
+
+- **Fake provider only.** No live Sandcovery behavior was observed. M2b is not started; no
+  credential was provisioned or used.
+- **Hard execution bound depends on the provider honoring `AbortSignal`** for `create`, `exec`
+  and `collect` (the M1 interface contract). Teardown additionally has a hard `Promise.race`
+  deadline, so a non-cooperative `terminate()` cannot hang the runner. The fake provider honors
+  both.
+- **CLI signal path not integration-tested.** SIGINT/SIGTERM handling is thin (abort the execution
+  signal) and the bounded-teardown behavior is tested at the runner level with an external
+  `AbortSignal` (`an external signal cancels the workload but teardown gets its own signal`).
+- **Lifecycle persistence is the v0.1 `JsonLifecycleStore`.** Evidence file permissions
+  (`0700`/`0600`) and cross-process locking are not implemented here; they remain M2b/M4
+  preconditions per the readiness assessment. In-process state is shared per normalized path.
+- **No reconciliation run.** An unresolved 404 or failed teardown is persisted as pending
+  (`cleanup_unknown` / `cleanup_failed`) and left for a bounded reconciliation pass; M2a claims no
+  crash recovery and executes no scheduler.
+- **Ambiguous create has no execution handle.** It is recorded as `cleanup_unknown` and left
+  pending; M2a does not claim it can recover that resource.
+- **Provider metadata is evidence, not attestation.** `backendProvider`, cost and teardown
+  provider state are provider-reported. The FER report is an internal-consistency result, not DSH
+  acceptance, isolation proof or egress-enforcement proof.
+- **Measured fields.** `commandDurationMs` is the runner's monotonic measurement around `exec`
+  (the provider's `durationMs` is not trusted); `wallMs` surrounds the run and is never smaller
+  than `commandDurationMs`. `outputBytes` is the sum of validated transported artifact bytes.
+- **Bounded, not lossless, error text.** Wire error messages are capped at 4 000 characters and
+  stderr at 64 KiB, each with an explicit marker. Protocol frames themselves are never truncated.
+- **CLI registers only the fake provider.** With the frozen default `FER_MVP_PROVIDER=sandcovery`
+  the CLI fails closed with `provider_selection_failed` (exit 3). M2a invocation requires
+  `FER_MVP_PROVIDER=fake` and `experiment.provider: "fake"`.
+
+## 8. Invocation
+
+```bash
+# request.ndjson: one fer.mvp/0 execute line with experiment.provider = "fake"
+FER_MVP_PROVIDER=fake FER_MVP_LIFECYCLE=tmp/fer-mvp/lifecycle.json \
+  bun run src/mvp/m2a/cli.ts < request.ndjson
+```
+
+`FER_MVP_LIFECYCLE` defaults to `tmp/fer-mvp/lifecycle.json` (already git-ignored via `tmp/`).
+Exit codes: `0` terminal frame written (including execution-level errors), `2` protocol/input
+error frame, `3` fatal internal failure.
+
+## 9. Scope confirmation
+
+- No Sandcovery API was called and `SANDCOVERY_API_KEY` was neither read nor required. The only
+  registered M2a provider is `FakeExecutionProvider`, which makes no network calls.
+- No DSH repository or DSH code was modified or imported.
+- `src/contract.ts`, `src/index.ts`, the v0.1 runtime (`src/run.ts`, `src/verifier.ts`,
+  `src/lifecycle.ts`, `src/ledger.ts`, `src/adapter.ts`, `src/store.ts`), `src/mvp/*` M1 modules,
+  the G7 branch and the normative FER contract are unchanged. `47164fe..bd835aa` contains only
+  new files under `src/mvp/m2a/` and `tests/mvp/`.
+- No M2b/M3/M4 work, no scheduler, worker pool, marketplace, retry framework or multi-provider
+  routing was introduced.
