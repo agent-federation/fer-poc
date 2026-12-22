@@ -16,8 +16,9 @@ collection → typed termination → lifecycle persistence → NDJSON terminal r
 | Repository | `agent-federation/fer-poc` |
 | Baseline `main` | `47164fe8308ac5e41ef5e0f9a6b5dc9d1d60658e` (`feat(mvp): M0–M1 experimental protocol foundation (#25)`) |
 | Implementation commit | `bd835aa043f2230a0badf8f565954abad09423db` (`feat(mvp): add M2a fake-provider vertical slice`) |
+| Review follow-up commit | `0ff0003c9ca8e856db902705aea5f8fb2ab11ac6` (`fix(mvp): enforce M2a stage deadlines and lifecycle persistence failures`) |
 | Branch | `feat/m2a-fake-provider-slice` |
-| Report commit | The docs-only commit following `bd835aa` on the same branch (this file) |
+| Report commits | Initial report `fecbe0d`; revised by the docs-only commit following `0ff0003` |
 
 `47164fe..bd835aa` adds 13 files and 1 831 lines; no existing file is modified.
 
@@ -95,7 +96,7 @@ output-cap overflow.
 
 ## 4. Test commands and actual results
 
-Run on Bun 1.4.2 from `47164fe` + `bd835aa`:
+Run on Bun 1.4.2 from `0ff0003` (initial M2a at `bd835aa`):
 
 ```text
 $ bun run typecheck
@@ -103,12 +104,12 @@ $ tsc --noEmit
 (exit 0)
 
 $ bun test tests/mvp
-142 pass, 0 fail, 418 expect() calls
-Ran 142 tests across 10 files.
+147 pass, 0 fail, 454 expect() calls
+Ran 147 tests across 10 files.
 
 $ bun run check
-191 pass, 2 skip, 0 fail, 548 expect() calls
-Ran 193 tests across 18 files.
+196 pass, 2 skip, 0 fail, 584 expect() calls
+Ran 198 tests across 18 files.
 ```
 
 The two skips are the opt-in Sandcovery E2E tests (`tests/sandcovery.e2e.test.ts`,
@@ -129,8 +130,8 @@ call was made. They are unrelated to M2a and were already skips at the baseline.
 | Required adversarial tests pass | Matrix in §6 below |
 | NDJSON framing and exit semantics follow §4.6 | `bounded NDJSON input` and `one terminal frame per process` tests; `an oversize response becomes an error frame, never a truncated protocol frame`; `a lifecycle persistence failure is a fatal internal failure` |
 | `bun run typecheck` passes | §4, exit 0 |
-| `bun test tests/mvp` passes | §4, 142 pass / 0 fail |
-| `bun run check` passes, skips explained | §4, 191 pass / 2 skip / 0 fail; skips are the opt-in Sandcovery E2E tests without a key |
+| `bun test tests/mvp` passes | §4, 147 pass / 0 fail |
+| `bun run check` passes, skips explained | §4, 196 pass / 2 skip / 0 fail; skips are the opt-in Sandcovery E2E tests without a key |
 | No live provider calls, credentials, DSH dependencies or normative changes | §8 |
 
 ## 6. Required adversarial case matrix
@@ -150,20 +151,94 @@ call was made. They are unrelated to M2a and were already skips at the baseline.
 | 11. Exit codes | Protocol (2): `an empty input is a protocol error`, `a truncated JSON frame ...`, CLI `a protocol error frame exits 2 and persists nothing`. Execution-level error (0 with terminal frame): teardown 404/failed tests. Fatal (3): `a lifecycle persistence failure is a fatal internal failure`, `an oversize response ...` |
 | 12. Resource bounds | `the output cap is enforced without emitting oversized artifacts`; `caps diagnostics and writes the truncation marker exactly once`; `an oversize response becomes an error frame, never a truncated protocol frame` |
 
-## 7. Known limitations and unverified assumptions
+## 7. Review follow-up (PR #27, review `6460058608`)
+
+### 7.1 Runner-side stage deadlines
+
+**Root cause.** The execution timer only aborted an `AbortSignal`, while `provider.create`, `provider.exec`
+and `provider.collect` were awaited directly. A provider that ignores cancellation could block the
+runner indefinitely.
+
+**Fix** (`src/mvp/m2a/runner.ts`: `remainingExecutionMs`, `stageDeadline`). Each stage is raced
+against the runner's remaining execution budget with a timer-backed `Promise.race`. The abort
+signal is still passed to the provider, but it is no longer the enforcement mechanism: on expiry
+the signal is also aborted and a stage-specific error is produced.
+
+| Stage | On deadline expiry |
+| --- | --- |
+| `create` | `create_ambiguous`; a resource may exist even though no handle returned |
+| `exec` | `execution_timed_out`; workload becomes `timed_out` |
+| `collect` | `output_collection_timed_out`; workload stays `completed` |
+
+`exec` and `collect` still fall through to the independent `terminateBounded`, whose hard
+deadline is unchanged. Workload and teardown results remain separate. The fake provider gained
+non-cooperative scenarios (`create: 'ignore-signal'`, `exec: { kind: 'ignore-signal' }`,
+`collect: 'ignore-signal'`) that return never-settling promises and ignore the signal.
+
+**Tests added.**
+
+- `a create that ignores its abort signal cannot block the runner` — returns in under 1 s,
+  `create_ambiguous`, lifecycle `cleanup_unknown`/`cleanup_unknown`, no `terminate` (no handle),
+  resource left pending.
+- `an exec that ignores its abort signal still reaches bounded teardown` — returns in under 1 s,
+  `timed_out` workload, `terminate` called once, confirmed teardown.
+- `a collect that ignores its abort signal still reaches bounded teardown` — returns in under 1 s,
+  `completed` workload, `terminate` called once, confirmed teardown.
+
+**Why a non-cooperative provider cannot block the runner.** `withDeadline` rejects the race from its
+own timer whether or not the provider promise ever settles. The provider promise is left pending
+but remains observed by the race, so it cannot wedge the runner or surface as an unhandled
+rejection.
+
+**Remaining limitation.** A `create` that times out returns no execution handle, so a resource the
+provider may have allocated cannot be terminated by the runner. It is recorded `cleanup_unknown`
+and left pending; provider TTL remains the backstop.
+
+### 7.2 Lifecycle persistence failures
+
+**Root cause.** `safeLifecycleUpdate` caught and swallowed write errors. `JsonLifecycleStore.update()`
+advances its in-memory record before persisting, so a failed final write could leave the durable
+file at `cleanup_pending` while the response claimed `cleanup_confirmed`.
+
+**Fix** (`src/mvp/m2a/runner.ts`: `LifecyclePersistenceState`, `persistLifecycle`). Every update is
+tracked: the last-durable snapshot advances only after a successful write, and a failure is recorded
+and logged to bounded stderr. At the end, any failure produces an `MvpError` with code
+`lifecycle_persistence_failed`, the last durable `lifecycle` snapshot, the available partial
+evidence, and exit 3. The unpersisted in-memory state is never presented as durable.
+
+**Tests added.**
+
+- `a failed update after begin is reported, not swallowed` — every post-begin write is sabotaged;
+  the response reports `creating`/`cleanup_pending`, the in-memory record shows
+  `completed`/`cleanup_confirmed`, and the preserved durable file shows
+  `creating`/`cleanup_pending`.
+- `a failed final cleanup transition never claims cleanup_confirmed` — the final write is sabotaged
+  after termination; the response lifecycle is `completed`/`cleanup_pending` (not confirmed), the
+  partial receipt and artifacts are retained, the durable backup is `completed`/`cleanup_pending`,
+  and the in-memory record is `completed`/`cleanup_confirmed`.
+
+**Remaining limitation.** The v0.1 store has no rollback, so its in-memory record can remain ahead
+after a failed write. The runner makes that inconsistency explicit and refuses to claim durability;
+it does not repair the store.
+
+## 8. Known limitations and unverified assumptions
 
 - **Fake provider only.** No live Sandcovery behavior was observed. M2b is not started; no
   credential was provisioned or used.
-- **Hard execution bound depends on the provider honoring `AbortSignal`** for `create`, `exec`
-  and `collect` (the M1 interface contract). Teardown additionally has a hard `Promise.race`
-  deadline, so a non-cooperative `terminate()` cannot hang the runner. The fake provider honors
-  both.
+- **Execution stages are hard-bounded by a runner-side race.** The abort signal is still sent to
+  `create`, `exec` and `collect`, but a provider that ignores it cannot block the runner. A create
+  that times out is ambiguous: there is no handle to terminate a resource the provider may have
+  allocated, so it is recorded `cleanup_unknown` and left pending (provider TTL is the backstop).
+  Exec/collect timeouts still proceed to independent, hard-deadline teardown.
 - **CLI signal path not integration-tested.** SIGINT/SIGTERM handling is thin (abort the execution
   signal) and the bounded-teardown behavior is tested at the runner level with an external
   `AbortSignal` (`an external signal cancels the workload but teardown gets its own signal`).
 - **Lifecycle persistence is the v0.1 `JsonLifecycleStore`.** Evidence file permissions
   (`0700`/`0600`) and cross-process locking are not implemented here; they remain M2b/M4
   preconditions per the readiness assessment. In-process state is shared per normalized path.
+  `update()` has no rollback, so after a failed write the in-memory record can be ahead of the
+  durable file; the runner reports `lifecycle_persistence_failed` with the last durable snapshot
+  instead of claiming the unpersisted state.
 - **No reconciliation run.** An unresolved 404 or failed teardown is persisted as pending
   (`cleanup_unknown` / `cleanup_failed`) and left for a bounded reconciliation pass; M2a claims no
   crash recovery and executes no scheduler.
@@ -181,7 +256,7 @@ call was made. They are unrelated to M2a and were already skips at the baseline.
   the CLI fails closed with `provider_selection_failed` (exit 3). M2a invocation requires
   `FER_MVP_PROVIDER=fake` and `experiment.provider: "fake"`.
 
-## 8. Invocation
+## 9. Invocation
 
 ```bash
 # request.ndjson: one fer.mvp/0 execute line with experiment.provider = "fake"
@@ -193,7 +268,7 @@ FER_MVP_PROVIDER=fake FER_MVP_LIFECYCLE=tmp/fer-mvp/lifecycle.json \
 Exit codes: `0` terminal frame written (including execution-level errors), `2` protocol/input
 error frame, `3` fatal internal failure.
 
-## 9. Scope confirmation
+## 10. Scope confirmation
 
 - No Sandcovery API was called and `SANDCOVERY_API_KEY` was neither read nor required. The only
   registered M2a provider is `FakeExecutionProvider`, which makes no network calls.
