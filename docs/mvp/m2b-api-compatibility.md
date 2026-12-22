@@ -62,10 +62,11 @@ the documented response:
   `ambiguous-404` classification;
 - 502/503 and transport loss are documented as inconclusive ("check whether it took effect").
 
-Two live-run items are **not fully settled by documentation alone** and need owner decisions
-(§6): pre-run verification of the key's spend limit, and provider-specific artifact/output caps
-and `deny_all` support for whichever provider the run is routed to. Neither blocks writing the
-wrapper; both block live-run authorization under M2B-05 and M2B-04/M2B-07 evidence expectations.
+Three live-run items are **not fully settled by documentation alone** and need owner decisions
+(§6): pre-run verification of the key's spend limit, provider-specific artifact/output caps and
+`deny_all` support for whichever provider the run is routed to, and the image/toolchain that
+provides `sh`, `sha256sum` and `curl` (O-6). None blocks writing the wrapper; all three block
+live-run authorization under M2B-05, M2B-04/M2B-07 and O-6.
 
 Nothing in the documented contract requires weakening `deny_all`, a frozen cap, or a frozen schema.
 
