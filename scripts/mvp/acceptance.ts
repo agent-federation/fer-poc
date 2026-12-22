@@ -10,7 +10,6 @@
  * Exit codes: 0 all selected rows PASS, 1 any FAIL, 2 BLOCKED and no FAIL,
  * 3 harness error.
  */
-import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { release } from 'node:os'
@@ -253,8 +252,8 @@ const parseOutput = (stdout: string): unknown => {
 }
 
 const gitHead = (): string => {
-  const result = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: repoRoot, encoding: 'utf8' })
-  return result.status === 0 ? result.stdout.trim() : 'unknown'
+  const result = Bun.spawnSync({ cmd: ['git', 'rev-parse', 'HEAD'], cwd: repoRoot, stdout: 'pipe', stderr: 'pipe' })
+  return result.success ? result.stdout.toString().trim() : 'unknown'
 }
 
 async function main(): Promise<number> {

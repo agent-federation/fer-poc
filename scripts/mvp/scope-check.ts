@@ -6,7 +6,6 @@
  * changed path outside the M2a surface, a src/contract.ts change, a G7 change,
  * or a forbidden import/secret reference in the M2a code. Read-only.
  */
-import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
@@ -14,8 +13,17 @@ const repoRoot = resolve(import.meta.dir, '../..')
 const ALLOWED_PREFIXES = ['src/mvp/', 'tests/mvp/', 'scripts/mvp/', 'docs/mvp/']
 
 const run = (command: string, args: string[]): { status: number | null; stdout: string; stderr: string } => {
-  const result = spawnSync(command, args, { cwd: repoRoot, encoding: 'utf8' })
-  return { status: result.status, stdout: result.stdout ?? '', stderr: result.stderr ?? '' }
+  const result = Bun.spawnSync({
+    cmd: [command, ...args],
+    cwd: repoRoot,
+    stdout: 'pipe',
+    stderr: 'pipe',
+  })
+  return {
+    status: result.success ? 0 : (result.exitCode ?? 1),
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+  }
 }
 
 const fail = (message: string): never => {
