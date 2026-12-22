@@ -52,8 +52,12 @@ const DEFAULT_CLEANUP_TIMEOUT_MS = 30_000
 export interface SandcoveryProviderOptions {
   /** Placement slug from trusted configuration. Required: there is no default. */
   slug: string
-  /** OCI image from trusted configuration. Required: there is no default. */
-  image: string
+  /**
+   * OCI image from trusted configuration. Optional: when omitted, the provider
+   * default image is used. E2B rejects custom images, so its default is the only
+   * supported choice there.
+   */
+  image?: string
   secret: SecretSource
   /** Test seam; live configuration uses the pinned base URL. */
   fetch?: typeof fetch
@@ -143,7 +147,7 @@ export class SandcoveryProvider implements ExecutionProvider {
 
   private readonly client: SandcoveryClient
   private readonly slug: string
-  private readonly image: string
+  private readonly image?: string
   private readonly pollIntervalMs: number
   private readonly waitTimeoutMs: number
   private readonly cleanupTimeoutMs: number
@@ -154,9 +158,8 @@ export class SandcoveryProvider implements ExecutionProvider {
     const slug = options.slug?.trim()
     const image = options.image?.trim()
     if (!slug) throw new M2bConfigError('slug_missing', 'SandcoveryProvider requires a placement slug from trusted configuration')
-    if (!image) throw new M2bConfigError('image_missing', 'SandcoveryProvider requires an image from trusted configuration')
     this.slug = slug
-    this.image = image
+    this.image = image || undefined
     this.pollIntervalMs = Math.max(1, options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS)
     this.waitTimeoutMs = Math.max(1, options.waitTimeoutMs ?? DEFAULT_WAIT_TIMEOUT_MS)
     this.cleanupTimeoutMs = Math.max(1, options.cleanupTimeoutMs ?? DEFAULT_CLEANUP_TIMEOUT_MS)
@@ -220,9 +223,15 @@ export class SandcoveryProvider implements ExecutionProvider {
     if (request.env && Object.keys(request.env).length > 0) {
       throw new M2bCreateError('M2b does not forward request environment variables to the sandbox')
     }
-    if (request.image !== undefined && request.image !== this.image) {
-      throw new M2bCreateError(
-        `The request image ${request.image} does not match the trusted configured image`)
+    if (request.image !== undefined) {
+      if (this.image === undefined) {
+        throw new M2bCreateError(
+          `The request declares image ${request.image}, but the trusted configuration uses the provider default image`)
+      }
+      if (request.image !== this.image) {
+        throw new M2bCreateError(
+          `The request image ${request.image} does not match the trusted configured image`)
+      }
     }
     if (request.placement?.slug !== undefined && request.placement.slug !== this.slug) {
       throw new M2bCreateError(
@@ -265,7 +274,7 @@ export class SandcoveryProvider implements ExecutionProvider {
       ttl_seconds: request.limits.ttlSeconds,
       // Always explicit: never rely on a provider default.
       egress: { mode: 'deny_all' as const },
-      image: this.image,
+      ...(this.image === undefined ? {} : { image: this.image }),
     }
     try {
       const raw = await this.client.json({

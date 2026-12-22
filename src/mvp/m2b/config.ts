@@ -6,12 +6,13 @@
  *   FER_MVP_PROVIDER=sandcovery
  *   FER_MVP_LIVE=1
  *   FER_MVP_SANDCOVERY_SLUG=<placement slug>
- *   FER_MVP_SANDCOVERY_IMAGE=<OCI image>
+ *   FER_MVP_SANDCOVERY_IMAGE=<OCI image>   (optional; provider default when omitted)
  *   FER_MVP_SANDCOVERY_KEY_FILE=<0400 file path>   (exactly one of)
  *   FER_MVP_SANDCOVERY_KEY_FD=<inherited fd number>
  *   FER_MVP_SANDCOVERY_SPEND_CAP_MICRO_USD=<operator limit>
  *
- * There is no default provider, image, slug or spend cap. The key value is
+ * There is no default provider, slug or spend cap. The image is optional and
+ * falls back to the provider default; the key value is
  * never read from the environment: only a path or an FD number may appear
  * there. The fake provider is never registered in live mode.
  */
@@ -31,7 +32,8 @@ export const M2B_SPEND_CAP_ENV = 'FER_MVP_SANDCOVERY_SPEND_CAP_MICRO_USD'
 export interface SandcoveryLiveConfig {
   provider: 'sandcovery'
   slug: string
-  image: string
+  /** Optional: omit to use the provider default image (E2B rejects custom images). */
+  image?: string
   secret: SecretSource
   /** Operator limit, recorded only. FER does not claim to enforce spend. */
   spendCapMicroUsd: number
@@ -67,7 +69,7 @@ export function loadSandcoveryLiveConfig(
   }
 
   const slug = required(env, M2B_SLUG_ENV, 'slug_missing', 'a placement slug')
-  const image = required(env, M2B_IMAGE_ENV, 'image_missing', 'an OCI image')
+  const image = env[M2B_IMAGE_ENV]?.trim() || undefined
 
   const filePath = env[M2B_KEY_FILE_ENV]?.trim()
   const fdText = env[M2B_KEY_FD_ENV]?.trim()
@@ -110,8 +112,8 @@ export function createLiveSandcoveryProvider(
 ): SandcoveryProvider {
   return new SandcoveryProvider({
     slug: config.slug,
-    image: config.image,
     secret: config.secret,
+    ...(config.image === undefined ? {} : { image: config.image }),
     ...options,
   })
 }
@@ -129,7 +131,7 @@ export function describeLiveConfig(config: SandcoveryLiveConfig): Record<string,
   return {
     provider: config.provider,
     slug: config.slug,
-    image: config.image,
+    image: config.image ?? 'provider-default',
     keySource: config.secret.describe(),
     spendCapMicroUsd: config.spendCapMicroUsd,
   }

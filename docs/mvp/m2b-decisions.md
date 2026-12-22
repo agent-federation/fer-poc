@@ -14,12 +14,12 @@ value is changed after seeing a live failure.
 
 | ID | Decision | Value | Rationale |
 | --- | --- | --- | --- |
-| **O-1** | Spend-limit verification | At run start call `GET /usable-keys` with the M2b key (read-only), record `limit_micro_usd`, window and current spend. If it does not return the key's own record, use a dashboard attestation with timestamp. No management key in the first run. If neither yields a limit, **no live run**. | Minimal credential scope; management key would expand M2b. |
-| **O-2** | Provider/slug | **PRE-FLIGHT**: pin one slug whose published page lists `deny_all`, file download and an exec-output cap. Candidate must accept the O-6 image or provide the tools. Do **not** use a provider with a documented residual egress endpoint (for example AWS AgentCore/S3). Record slug and provider page. | Avoid a 422 or a capped artifact on the only run. |
+| **O-1** | Spend-limit verification | Dashboard attestation for the dedicated M2b key: **$1.00/week**, **$0.00 spent**, providers E2B/Modal, max lifetime 1 h, concurrency unlimited, no expiry. `GET /usable-keys` with the API key returns **403 forbidden** ("An API key always creates under itself"), so it cannot supply the key's own limits; a management key is not used. | Minimal credential scope; the dedicated key's $1/week cap is the provider-enforced limit. |
+| **O-2** | Provider/slug | **`e2b/2x4`**, `capacity: own`, `deny_all`, max TTL 3600 s, file download. E2B rejects custom images, so the run uses the provider default image; no other provider is used. | The key has only E2B and Modal; Modal is under review and has no provider credential. E2B is available, supports `deny_all`, and the 300 s estimate is 13,800 µUSD. |
 | **O-3** | Termination classification | `destroyed` **and** `expired` → `confirmed`; `gone` → `unknown`/`no-response`; 404 → `unknown`/`ambiguous-404`; 5xx/transport/timeout → `unknown`/`no-response`. | `destroyed`/`expired` are documented terminal states; `gone` means the provider lost the resource, not that it was destroyed. |
 | **O-4** | Recovery capability | `recoverBy: "unsupported"`; still send `Idempotency-Key = executionId` on create. | M2b has no M4 recovery path; declaring a capability without implementing it is false. |
 | **O-5** | `destroying` DELETE response | Stop immediately; classify `unknown`/`no-response`; preserve resource id and `expires_at`; no GET poll. | Matches the boundaries §10 “stop all further provider operations”. |
-| **O-6** | Sandbox image | Build/pin `m2b-toolbox`: `debian:bookworm-slim` + `coreutils`, `curl`, `ca-certificates`, `sh`; push to a registry the pinned provider can pull; record image name + digest. If the provider cannot use a custom image, pin a provider whose documented base image provides the tools; otherwise **no live run**. | The run-sheet command requires `sh`, `sha256sum`, `curl`; a trivial image failure must not be mistaken for an API failure. |
+| **O-6** | Sandbox image | Use the E2B default base **`e2bdev/base`** (Debian-based; documented Python 3, Node.js, Yarn, git, curl, build-essential). No `image` field is sent, because E2B rejects custom images with 422. `sh` and `sha256sum` come from the Debian base (`coreutils`); the run sheet keeps the fixed command. No digest is available for a provider default. | The run-sheet command requires `sh`, `sha256sum`, `curl`; E2B's documented base supplies them. A custom image is not possible on the only available provider. |
 
 ## 2. Fixed experiment values
 
@@ -35,9 +35,20 @@ value is changed after seeing a live failure.
 | Output cap | `maxOutputBytes: 65536` |
 | Egress | `deny_all` sent explicitly |
 | Expected result | 85-byte `sha256sum` line in `/tmp/fer/out.txt`; egress marker in `/tmp/fer/egress.txt` |
-| Spend cap | **PRE-FLIGHT**: `cap = max(2 × POST /estimates(slug, ttl=300), provider/key minimum)`. Record exact micro-USD before create. If `/estimates` or a verifiable limit is unavailable, no live run. |
+| Spend cap | **27,600 µUSD** = 2 × the 13,800 µUSD E2B estimate for 300 s; the key's own cap is 1,000,000 µUSD per week. FER records, but does not enforce, this value; the provider enforces the key cap. |
 | Evidence dirs | `0700`; evidence files `0600`; secret scan over the whole pack |
 | Cleanup residual | resource id (if non-secret) + `expires_at` from the last successful response |
+
+## 2a. Pre-flight record (2026-12-22, Europe/Moscow)
+
+| Check | Observed |
+| --- | --- |
+| Dedicated key | API Key, live, **$1.00/week**, **$0.00 spent**, providers E2B/Modal, max lifetime 1 h, concurrency unlimited, no expiry |
+| `GET /usable-keys` | **403 forbidden** — an API key creates under itself and cannot list keys; dashboard attestation used instead |
+| `POST /estimates` (`e2b/2x4`, 300 s, `deny_all`, no image) | **13,800 µUSD**, `hourly_micro_usd` 165,600, rate card `2026-11-08`, `capacity: ["own"]` |
+| E2B custom image | **422 unsupported** — "E2B cannot run a custom image" |
+| E2B default base | `e2bdev/base`, Debian-based; documented Python 3, Node.js, Yarn, git, curl, build-essential ([E2B base image](https://docs.e2b.dev/template/base-image)); coreutils supplies `sh`/`sha256sum` |
+| Spend cap | **27,600 µUSD**; key cap 1,000,000 µUSD/week |
 
 ## 3. Roles
 
@@ -67,14 +78,15 @@ If the key is pasted into a chat or a log, stop, rotate it and record the incide
 
 ## 5. Pre-flight (on the VM, before live-run GO)
 
-1. `GET /usable-keys` with the M2b key → record limit/window/spend, or obtain dashboard attestation.
-2. `POST /estimates` for the chosen slug and `ttl_seconds: 300` → record planned micro-USD; set the
-   spend cap per §2.
-3. Confirm provider page: `deny_all`, file download, exec-output cap; record slug/page.
-4. Build/push `m2b-toolbox`, pull it on the provider, record image digest.
-5. Confirm `sh`, `sha256sum`, `curl` in the image (local container check and provider smoke, no
-   Sandcovery sandbox needed if the image is public).
-6. Write the pre-flight record into `summary.json`; only then request the separate live-run GO.
+1. Dashboard attestation for the dedicated key: $1.00/week, $0.00 spent, providers E2B/Modal,
+   max lifetime 1 h. `GET /usable-keys` is recorded as **403 forbidden**; no management key.
+   If neither the API nor a dashboard attestation yields a limit, **no live run**.
+2. `POST /estimates` for `e2b/2x4`, `ttl_seconds: 300`, `deny_all`, no image → 13,800 µUSD;
+   spend cap 27,600 µUSD.
+3. Confirm the E2B provider page: `deny_all`, file download, max TTL 3600 s, no custom image.
+4. Confirm the documented E2B default base provides `sh`, coreutils (`sha256sum`) and `curl`.
+   No custom image is built or pushed; no image digest exists.
+5. Write the pre-flight record into `summary.json`; only then request the separate live-run GO.
 
 ## 6. Authorization sequence
 

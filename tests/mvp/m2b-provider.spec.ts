@@ -124,6 +124,56 @@ describe('M2b Sandcovery provider: create', () => {
     expect(create.headers.get('authorization')).toBe(`Bearer ${secret.value}`)
   })
 
+  test('omits image when the trusted configuration selects the provider default', async () => {
+    const http = fakeFetch(createSuccessRoutes())
+    const secret = new TestSecretSource()
+    const provider = new SandcoveryProvider({
+      slug: SLUG,
+      secret,
+      fetch: http.fetch,
+      pollIntervalMs: 1,
+      waitTimeoutMs: 50,
+      cleanupTimeoutMs: 50,
+      clientTimeoutMs: 200,
+    })
+    const request = executionRequest()
+    await provider.create(request, memoryStore())
+    const create = http.calls.find(call => call.method === 'POST' && new URL(call.url).pathname.endsWith('/sandboxes'))!
+    expect(JSON.parse(create.body!)).toEqual({
+      slug: SLUG,
+      ttl_seconds: 300,
+      egress: { mode: 'deny_all' },
+    })
+    expect(create.body).not.toContain('"image"')
+  })
+
+  test('refuses a request image when the trusted configuration uses the provider default', async () => {
+    const http = fakeFetch(createSuccessRoutes())
+    const provider = new SandcoveryProvider({
+      slug: SLUG,
+      secret: new TestSecretSource(),
+      fetch: http.fetch,
+      pollIntervalMs: 1,
+      waitTimeoutMs: 50,
+      cleanupTimeoutMs: 50,
+      clientTimeoutMs: 200,
+    })
+    const request = executionRequest({ image: 'other:latest' })
+    const error = await provider.create(request, memoryStore()).catch(value => value)
+    expect(error).toBeInstanceOf(M2bCreateError)
+    expect(error.message).toContain('provider default image')
+    expect(http.calls).toHaveLength(0)
+  })
+
+  test('refuses a request image that differs from the configured image', async () => {
+    const { provider, http, store } = setup(createSuccessRoutes())
+    const request = executionRequest({ image: 'other:latest' })
+    const error = await provider.create(request, store).catch(value => value)
+    expect(error).toBeInstanceOf(M2bCreateError)
+    expect(error.message).toContain('does not match the trusted configured image')
+    expect(http.calls).toHaveLength(0)
+  })
+
   test('a 503 unavailable is an ambiguous create, classified by code', async () => {
     const { provider, request, store } = setup(router({
       [CREATE]: () => errorResponse(503, 'unavailable', 'the call was cut off'),
@@ -227,13 +277,13 @@ describe('M2b Sandcovery provider: create', () => {
     expect(error).not.toBeInstanceOf(AmbiguousCreateError)
   })
 
-  test('requires slug and image: there is no default', () => {
+  test('requires a slug; the image is optional and falls back to the provider default', () => {
     const secret = new TestSecretSource()
     const fetchImpl = fakeFetch(() => jsonResponse({})).fetch
-    expect(() => new SandcoveryProvider({ slug: '', image: IMAGE, secret, fetch: fetchImpl }))
+    expect(() => new SandcoveryProvider({ slug: '', secret, fetch: fetchImpl }))
       .toThrow(M2bConfigError)
     expect(() => new SandcoveryProvider({ slug: SLUG, image: ' ', secret, fetch: fetchImpl }))
-      .toThrow(M2bConfigError)
+      .not.toThrow()
   })
 })
 
