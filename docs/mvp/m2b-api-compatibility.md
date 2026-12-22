@@ -4,10 +4,13 @@
 requests no credential, creates no sandbox and changes no code. It does not reinterpret or weaken
 [`docs/mvp/m2b-boundaries.md`](m2b-boundaries.md); where it recommends a reading, it says so.
 
-**Baseline:** `agent-federation/fer-poc` `main` @ `186fd73` (M2b boundaries merged).
+**Baseline:** `agent-federation/fer-poc` `main` @ `f4c4681` (M2b run sheet merged; the boundaries are `docs/mvp/m2b-boundaries.md` at `186fd73`).
 
-**Sources checked:** 2026-12-22. Sandcovery's documentation is unversioned and changes in place, so
-the fingerprints below identify exactly what was read.
+**Sources checked:** 2026-12-22, retrieved 13:38–13:43 UTC. Sandcovery's documentation is
+unversioned and changes in place, so the fingerprints below identify exactly what was read: the
+SHA-256 of the UTF-8 response body as served, with no normalization. They are fetch-time only and
+must be re-checked before the live run. A different hash means the living document changed
+upstream, not that this snapshot was wrong.
 
 | Snapshot | Fingerprint |
 | --- | --- |
@@ -83,6 +86,7 @@ Nothing in the documented contract requires weakening `deny_all`, a frozen cap, 
 | L-7 | Termination is `DELETE /api/v1/sandboxes/{id}`, answering 200 with a `Sandbox`; "Destroys the sandbox and returns it. Repeating it changes nothing." Other documented answers are 400, 401, 403, 404, 413, 502 and 503. | `[OAS]` `paths./api/v1/sandboxes/{sandbox_id}.delete` | DOCUMENTED | Classify the returned record, not the HTTP status alone (§3.2). | Yes |
 | L-8 | File calls need a running sandbox; a non-running one answers 409 `conflict`. | `[OAS]` files operations 409 description; `[ERR]` error table | DOCUMENTED | Collect artifacts before terminating; partial evidence otherwise. | Yes |
 | L-9 | Exec output can be capped by the provider with no truncation flag in `ExecResult`; published caps differ by provider (e.g. 1 MiB per stream on some). | `[OAS]` `ExecResult` has only four fields; `[SBX]` provider pages | UNKNOWN for the routed provider | Keep live output small; the wrapper cannot detect truncation. Record as a limitation. | Yes, with limitation |
+| L-10 | Create accepts an OCI `image`, but the docs do not guarantee `sh`, coreutils `sha256sum` or `curl` in a provider's default image. The run sheet's command assumes all three. | `[OAS]` `CreateSandboxRequest.image`; `docs/mvp/m2b-experiment-run-sheet.md` §2 | UNKNOWN | Pin an image/provider whose base provides the tools, or revise the probe; record the image name/digest in the evidence pack (§6 O-6). | Yes, subject to O-6 |
 
 ### 3.2 DELETE response semantics (404, asynchronous deletion, ambiguous outcomes)
 
@@ -93,7 +97,7 @@ Nothing in the documented contract requires weakening `deny_all`, a frozen cap, 
 | D-3 | DELETE 404 means "The resource doesn't exist or isn't yours" — it does not say "already destroyed". | `[OAS]` DELETE 404; `components.schemas.NotFoundError`; `[ERR]` `404 not_found` | DOCUMENTED | Must be `unknown`/`ambiguous-404`, exactly as M2B-06 requires. | Yes |
 | D-4 | DELETE 502 is "The sandbox's provider failed the call"; 503 is "The call was cut off. Check whether it took effect"; a transport error or client timeout has the same ambiguity. | `[OAS]` DELETE 502/503; `[ERR]` `502 provider_error`, `503 unavailable` | DOCUMENTED | All are `unknown`/`no-response`, not `failed` and never `confirmed`. | Yes |
 | D-5 | A 200 with `failed` (`end_reason: create_failed`), or with `running`/`paused`/`destroying`, is not a destruction confirmation. | `[OAS]` `Sandbox` (`status: failed`, `destroying`, `running`, `paused`) | DOCUMENTED | `unknown` until a `destroyed` record or TTL expiry is evidenced. | Yes |
-| D-6 | Whether a destroyed record can still be read by `GET /sandboxes/{id}` afterwards, and for how long, is not documented. Only the create idempotency retry is documented to answer a sandbox "even failed or destroyed". One framework guide says "the record stays", but that is not the API reference. | `[OAS]` create `idempotency-key` parameter; `[SBX]` §Idempotent Creates | UNKNOWN | Do not rely on a post-404 GET. Preserve `expires_at` and the id from the last successful response for the §10 protocol. | Yes |
+| D-6 | Whether a destroyed record can still be read by `GET /sandboxes/{id}` afterwards, and for how long, is not documented. Only the create idempotency retry is documented to answer a sandbox "even failed or destroyed". One framework guide says "the record stays", but that is not the API reference. | `[OAS]` create `idempotency-key` parameter; `[SBX]` §Idempotent Creates | UNKNOWN | Do not rely on a post-404 GET. Preserve `expires_at` and the id from the last successful response for the M2b boundaries §10 protocol. | Yes |
 | D-7 | 400, 401, 403, 409, 413, 422 and 429 are documented refusals or conflicts (not all of them on the DELETE operation itself); none confirms destruction. | `[OAS]` DELETE responses; `[ERR]` error table | DOCUMENTED | Explicit refusal → `failed`/`provider-refused` (M2b §4.4); 409 stays inconclusive. | Yes |
 | D-8 | The existing adapter maps any DELETE 404 to `{state: "completed", endReason: "already_destroyed"}`. | `[REPO]` `src/providers/sandcovery.ts:386`; also `docs/audit-01.md` A-04 | OBSERVED | Contradicts M2b §4.4 and M2B-06. The M2b wrapper must not reuse this mapping. | Must not reuse |
 | D-9 | The existing adapter maps a 200 with any non-`destroyed` status to `failed`. | `[REPO]` `src/providers/sandcovery.ts:378` | OBSERVED | `destroying` is inconclusive, not failed; classify it `unknown`. | Must not reuse |
@@ -114,7 +118,7 @@ Nothing in the documented contract requires weakening `deny_all`, a frozen cap, 
 | ID | Finding | Source | Class | Wrapper impact | M2b? |
 | --- | --- | --- | --- | --- | --- |
 | T-1 | `ttl_seconds` is 60 to 86400, default 3600, possibly lowered by the API key or the named provider. This exactly matches FER's frozen range. | `[SBX]` §One Spec for Every Provider; `[OAS]` `CreateSandboxRequest.ttl_seconds`; `[REPO]` `src/contract.ts:35` | DOCUMENTED | Pass the request TTL; a lower key/provider cap is an operator configuration check. | Yes |
-| T-2 | Every `Sandbox` branch carries `expires_at`; pausing does not move it. | `[OAS]` `components.schemas.Sandbox`; DELETE 200 description; `[SBX]` §Guaranteed Teardown | DOCUMENTED | The TTL residual for the §10 cleanup-unknown protocol is available from the last successful response. | Yes |
+| T-2 | Every `Sandbox` branch carries `expires_at`; pausing does not move it. | `[OAS]` `components.schemas.Sandbox`; DELETE 200 description; `[SBX]` §Guaranteed Teardown | DOCUMENTED | The TTL residual for the M2b boundaries §10 cleanup-unknown protocol is available from the last successful response. | Yes |
 | T-3 | "Sandcovery destroys each sandbox when its TTL ends, even if your client crashed." | `[SBX]` §Guaranteed Teardown; `[OAS]` `POST /sandboxes` 201 and `GET /sandboxes/{id}` 200 descriptions | GUARANTEE | TTL is the backstop for `cleanup_unknown`; it is a provider report, not attestation of the underlying resource. | Yes |
 | T-4 | A sandbox that reaches its TTL records `end_reason: expired`. | `[OAS]` `Sandbox` (`status: destroyed`) | DOCUMENTED | Treat `expired` as a documented end, alongside `destroyed`. | Yes |
 | T-5 | The exact lag between `expires_at` and actual provider destruction is not documented. | `[OAS]` `Sandbox`; `[SBX]` §Guaranteed Teardown | UNKNOWN | Record `expires_at` as the declared bound, not as an observed destruction time. | Yes |
@@ -194,6 +198,7 @@ Everything below is undecided by documentation. M2b must not fill these gaps wit
 | U-8 | Rounding and freshness of `estimated_micro_usd` versus the provider invoice | Evidence is an estimate, never a reconciliation |
 | U-9 | Whether the routed provider supports `deny_all` at run time | Create can fail 422; pin a provider that lists it |
 | U-10 | Whether `end_reason: gone` means the resource is destroyed | Conservative default: unknown |
+| U-11 | Whether the routed/pinned image provides `sh`, coreutils `sha256sum` and `curl` | The run-sheet command cannot be assumed to run; O-6 resolves it before the live run |
 
 ---
 
@@ -205,6 +210,7 @@ Everything below is undecided by documentation. M2b must not fill these gaps wit
 | --- | --- | --- | --- | --- |
 | O-1 | How the spend limit is verified before the run, and what post-run spend evidence is accepted | M2B-05 requires verification before the run. `GET /keys` needs a management key or session; `GET /usable-keys` accepts an API key and returns limits, but it is not documented what an API key sees. Post-run `/usage` also needs a management key. | (a) At run start, call `GET /usable-keys` with the M2b key (read-only, creates nothing) and record the returned limits; if absent, operator attestation from the dashboard; (b) authorize a management key for pre/post reads (expands M2b credential scope); (c) accept a 402 at run time as the only proof (does not satisfy "verified before the run"). | (a), with the exact `limit_micro_usd`, period and current spend recorded; (b) only if repeatability matters. Post-run spend is `Sandbox.cost.estimated_micro_usd`, labelled an estimate. |
 | O-2 | Which provider/slug the live run is pinned to | `deny_all` support, download caps and exec output caps are provider-specific; an unpinned `sandcovery/2x4` route can land on a provider that cannot serve `deny_all` or caps files at 1 MiB. | (a) Pin `placement.slug` to a provider whose page lists `deny_all`, file download and a documented output cap; (b) leave routing open and accept that a 422 or a capped artifact is a possible live outcome. | (a). Record the provider page and its caps in the evidence pack. This is a request-level choice within the existing M2b scope, not a boundary change. |
+| O-6 | Which image/provider the run uses, and whether it provides `sh`, coreutils `sha256sum` and `curl` | The run-sheet command depends on them; the API accepts an `image` but the docs do not guarantee the tools in a default image. A trivial image failure could be mistaken for an API failure. | (a) Pin an OCI image (or provider) whose base provides the tools and record its name/digest; (b) revise the run-sheet probe to use only tools the image documents. | (a): pin the image and record name/digest in the evidence pack. Do not change the command after seeing a failure (run sheet §2). |
 
 ### 6.2 Ratification before implementation
 
@@ -218,8 +224,8 @@ Everything below is undecided by documentation. M2b must not fill these gaps wit
 
 ## 7. Proposed implementation sequence (M2b scope only)
 
-1. **Configuration and pre-run record.** Decide O-1 and O-2. Record the key's limit/period, the
-   pinned slug, the TTL, and the evidence directory permissions (`0700`/`0600`).
+1. **Configuration and pre-run record.** Decide O-1, O-2 and O-6. Record the key's limit/period,
+   the pinned slug and image digest, the TTL, and the evidence directory permissions (`0700`/`0600`).
 2. **Thin Sandcovery client** in `src/mvp/m2b/`: base URL, bearer header built from an injected
    secret source (`0400` file or FD), no SDK environment lookup, one `AbortSignal` per call, typed
    errors that carry the HTTP status and provider error code.
@@ -232,7 +238,7 @@ Everything below is undecided by documentation. M2b must not fill these gaps wit
 5. **Collect path.** Optionally `GET /files` for `size_bytes`, then `GET /files/content` with a
    streaming `maxBytes` guard; recompute size and SHA-256; record any truncation evidence. Collect
    before termination (409 once the sandbox is not running).
-6. **Terminate path.** `DELETE /sandboxes/{id}`; classify exactly as §3.2: `destroyed` →
+6. **Terminate path.** `DELETE /sandboxes/{id}`; classify exactly as §3.2 (subject to O-3): `destroyed` →
    `confirmed`, `expired` → `confirmed`, `gone`/`destroying`/other → `unknown`, 404 →
    `ambiguous-404`, 5xx/transport/timeout → `no-response`, explicit 4xx refusal → `failed`.
    Preserve the resource id and `expires_at` residual.
@@ -241,7 +247,7 @@ Everything below is undecided by documentation. M2b must not fill these gaps wit
 8. **Live-mode wiring.** `FER_MVP_PROVIDER=sandcovery` plus an explicit live flag; the fake provider
    is not registered in live mode; an unknown provider fails closed; the key never enters argv or
    the environment.
-9. **Unit tests with fake HTTP responses** covering the M2b §9 matrix (DELETE 404, timeout,
+9. **Unit tests with fake HTTP responses** covering the M2b boundaries §9 matrix (DELETE 404, timeout,
    inconclusive 5xx, refusal, ambiguous create, timeout after a successful create, tampered or
    oversized artifact) plus: `destroying` → unknown, `gone` → unknown, truncated download,
    and `deny_all` echo mismatch.
@@ -271,7 +277,28 @@ No step requires modifying `src/contract.ts`, the v0.1 adapter semantics, G7, or
 
 ---
 
-## 9. What a live run would add
+## 9. Run-sheet cross-reference
+
+`docs/mvp/m2b-experiment-run-sheet.md` (`f4c4681`) fixes the workload and command. Its API
+assumptions map onto this reconnaissance as follows; the run sheet's pre-run item "Sandcovery API
+semantics confirmed (create/idempotency, DELETE, 404, TTL, cost, image tools)" is answered except
+for the image tools.
+
+| Run-sheet assumption | Status here |
+| --- | --- |
+| Create, idempotency, DELETE, 404, TTL, cost | Covered in §3.1–§3.5: 404 stays ambiguous, only `destroyed` confirms. |
+| `deny_all` sent explicitly | Covered (X-5); provider support is O-2. |
+| Placement slug | Not fixed: O-2. |
+| `ttlSeconds: 300` | Within the documented 60–86400 range (T-1); a lower key/provider cap is possible (A-3). |
+| `commandTimeoutSeconds: 60` | Within `timeout_seconds`; a shorter provider limit answers 422 (X-3). |
+| `maxOutputBytes: 65536` | FER-side cap; a provider download cap can be lower (L-6, X-7). |
+| `sh`, `sha256sum`, `curl` in the sandbox | UNKNOWN: O-6, U-11. |
+| Spend limit verified before the run | O-1. |
+| Cleanup residual (resource id, TTL) | Covered: T-2, D-6. |
+
+---
+
+## 10. What a live run would add
 
 Documentation can settle the wrapper's classification logic and the negative matrix. It cannot
 settle: the routed provider's actual caps, whether `DELETE` returns `destroyed` or `destroying` in
