@@ -1,6 +1,6 @@
 # FER execution-provider MVP — readiness assessment
 
-**Status:** revision 1, consolidated audit disposition. Documentation only. This is not
+**Status:** revision 2, consolidated audit disposition and #35 status correction. Documentation only. This is not
 implementation authorization, not a normative contract and not a DSH integration approval. It
 makes no conformance claim to the FER v0.2.3.3.11 draft.
 
@@ -18,8 +18,8 @@ makes no conformance claim to the FER v0.2.3.3.11 draft.
 | `fer-poc` `main` | `a859e72` (clean working tree) |
 | G7 PR #23 head (`docs/g7-audit-report`) | `9676032` — frozen for this workstream |
 | FER v0.2.3.3.11 draft branch | `origin/docs/fer-v0.2.3.3.11` at `c10f0fe` (docs-only) |
-| DSH checkout | `dsh-superagent-prototype` `main` at `0e5838b` |
-| DSH #35 | open; design document is DRAFT revision 2 with no implementation authorization |
+| DSH checkout | `dsh-superagent-prototype` `main` at `0e5838b` (snapshot; current `main` `ff05790`) |
+| DSH #35 | open; U16-C revision 13 accepted with implementation GO granted 2026-12-22; runtime evidence AC-36/AC-43…AC-54 outstanding |
 | Bun | 1.4.2 |
 
 **Test evidence:** `bun run check` in `fer-poc` → **49 pass, 2 skip, 0 fail**. The two skipped
@@ -450,6 +450,16 @@ is known about the resource, not by whether the HTTP call returned an error:
 when they do not establish the resource outcome. An HTTP error status is not by itself a
 confirmed failure: 404 is ambiguous, and an inconclusive 5xx is unknown, not `failed`.
 
+**Lifecycle translation [Proposed].** The experimental runner calls the typed `terminate()` and
+writes the lifecycle record from it: `confirmed` → `cleanup_confirmed`; `unknown` →
+`cleanup_unknown` with the `cleanup_unknown` phase, the reservation still charged and no temp
+deletion; `failed` → `cleanup_failed`. The existing `runExecution`/`reconcilePending` still consume
+`AdapterStatus` and branch on `state === 'completed'` (`src/run.ts:134-141`,
+`src/lifecycle.ts:267-280`), so the experimental path uses a compatibility wrapper rather than
+mutating the v0.1 adapter; that wrapper must preserve the typed result and must never turn a 404 into
+`completed`. M2a asserts both the typed termination result and the persisted lifecycle
+`phase`/`cleanup` values, plus the partial-evidence envelope.
+
 The current `SandcoveryAdapter.terminate()` maps 404 to `{state: 'completed'}` (`sandcovery.ts:385-387`), so the distinction is already lost inside the v0.1 adapter. Until the experimental
 wrapper exists, the M1 404 criterion **cannot pass**; it must not be simulated by string-matching
 `endReason`.
@@ -523,7 +533,7 @@ The sequence is the minimum. M2b is not a prerequisite for M2a. M2a is not DSH i
 | --- | --- | --- | --- |
 | **M0** | Freeze the experimental envelope and its boundaries | `fer.mvp/0` schema names and ownership recorded; no `src/contract.ts` change; no G7 change; identity taxonomy and non-goals fixed | Nothing further |
 | **M1** | Resolve protocol/interface semantics and schemas | Runtime schemas parse every complete example; D1–D8 vectors match in two independent implementations; `inputData` 1:1 validation; `TerminationResult` producer and capability/member validation defined; workload/teardown predicates defined; `provider_mismatch` and 404→unknown tests specified | M2a |
-| **M2a** | Implement and test the fake-provider vertical slice | No Sandcovery key and no DSH import; `bun run check` green; tests cover tampered request, artifact, egress, digest, usage; teardown 404→unknown; teardown failure yields partial evidence; one bounded execution | M2b, M3 |
+| **M2a** | Implement and test the fake-provider vertical slice | No Sandcovery key and no DSH import; `bun run check` green; tests cover tampered request, artifact, egress, digest, usage; teardown 404→unknown with the lifecycle translation above; teardown failure yields partial evidence; one bounded execution | M2b, M3 |
 | **M2b** | Live disposable Sandcovery experiment | Only after §6 preconditions: dedicated disposable host/VM with no DSH; low-value key with spend cap; `0700`/`0600` evidence; ingress before lifecycle; overall deadline; explicit acceptance of provider egress claims; sandbox destroyed or `cleanup_unknown` recorded; no key in receipt/ledger/artifacts | Level 3 readiness |
 | **M3** | Independent DSH-side validation design and acceptance predicates | DSH-owned document/PR defines its predicate set and verdicts; no FER runtime import; validator rejects five tampered responses; FER report recorded but not trusted; no DSH credentials or state access | DSH integration spike (still blocked by #35) |
 | **M4** | Lifecycle reconciliation and cleanup guarantees | Explicit boundedness; one attempt per record per pass; deadline and lease tests; known-ID recovery or documented residual; startup/exit reconciliation pass specified; no automatic crash recovery claimed; no scheduler | Live confidence |
@@ -666,11 +676,15 @@ gate closure.
 - GitHub issue **#35 is open** (“Security hardening: enforce host/Worker isolation and
   task-scoped capabilities”). Comment counts are point-in-time and are deliberately not used as
   evidence.
-- The DSH design document is **DRAFT, revision 2, “No implementation authorization, no code, no
-  PR”** (`docs/design/issue-35-security-hardening-design.en.md:1-8`).
+- The repository design document remains **DRAFT, revision 2, “No implementation authorization,
+  no code, no PR”** (`docs/design/issue-35-security-hardening-design.en.md:1-8`). The
+  authoritative U16-C implementation specification is **revision 13 in issue #35**: accepted with
+  B4/B5 resolved, and an **implementation GO was granted on 2026-12-22**. Implementation is in
+  progress; **AC-36 and AC-43…AC-54 runtime evidence is still unexecuted**, and Worker run,
+  rollout and deployment remain unauthorized. #35 stays open.
 - DSH `main` contains security work referencing #35 (for example
-  `0e5838b feat(security): confine the Main Session tool surface (#35) (#75)`), but the issue is
-  not closed.
+  `ff05790 fix(github): read notified threads past delayed notification timestamps (#76)`), but
+  the issue is not closed.
 - DSH source has **no FER dependency**. The only FER references are design text (for example
   `docs/design/issue-35-security-hardening-design.en.md:702`), and DSH's current sandbox is its
   own rootless-Docker implementation (`src/app/sandbox-docker.ts:1-33`,
