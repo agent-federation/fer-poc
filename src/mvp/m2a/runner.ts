@@ -55,6 +55,7 @@ import { artifactRef, encodeArtifact } from './artifacts.ts'
 import { systemClock, type RunnerClock } from './clock.ts'
 import { buildMvpError, errorText, M2aError } from './errors.ts'
 import { M2A_LIMITS, responseFrameCap } from './limits.ts'
+import { assertSandboxPath } from './paths.ts'
 import { encodeResponseFrame, M2A_EXIT_CODES, type M2aExitCode } from './transport.ts'
 
 export interface M2aDiagnostics {
@@ -247,6 +248,19 @@ export async function runM2a(options: M2aRunnerOptions): Promise<M2aRunOutcome> 
 
   let provider: ExecutionProvider
   try {
+    for (const path of prepared.request.request.expectedOutput?.paths ?? []) {
+      assertSandboxPath(path, 'request.expectedOutput.paths')
+    }
+  } catch (error) {
+    return emitIngress(buildMvpError({
+      code: error instanceof M2aError ? error.code : 'internal_error',
+      message: errorText(error),
+      executionId: prepared.request.request.executionId,
+      requestDigest: prepared.requestDigest,
+    }), M2A_EXIT_CODES.PROTOCOL)
+  }
+
+  try {
     provider = options.registry.select(prepared.adapterId)
   } catch (error) {
     const response = buildMvpError({
@@ -408,6 +422,7 @@ export async function runM2a(options: M2aRunnerOptions): Promise<M2aRunOutcome> 
         const allowedPaths = new Set(request.expectedOutput?.paths ?? [])
         const seenArtifactIds = new Set<string>()
         for (const item of items) {
+          assertSandboxPath(item.path, 'collected artifact path')
           if (!allowedPaths.has(item.path)) {
             throw new M2aError('artifact_integrity_mismatch',
               `Provider returned an undeclared output path: ${item.path}`)

@@ -10,6 +10,7 @@ import { MVP_VERSION } from '../version.ts'
 
 export type M2aErrorCode =
   | 'artifact_integrity_mismatch'
+  | 'path_invalid'
   | 'output_limit_exceeded'
   | 'egress_mismatch'
   | 'execution_failed'

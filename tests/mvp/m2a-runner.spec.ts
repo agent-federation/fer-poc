@@ -141,6 +141,22 @@ describe('M2a runner: ingress before persistence and provider calls', () => {
   })
 })
 
+describe('M2a runner: sandbox path validation', () => {
+  test.each([
+    '/../../etc/passwd',
+    '/sandbox/./out.txt',
+    '/sandbox//out.txt',
+    '/sandbox/out/',
+    '/sandbox/out\u0000.txt',
+  ])('a non-normalized expectedOutput path (%s) is rejected before persistence', async (path) => {
+    const { outcome, provider, lifecycle } = await run({ request: { expectedOutputPaths: [path] } })
+    expect(outcome.exitCode).toBe(M2A_EXIT_CODES.PROTOCOL)
+    expect(errorOf(outcome).code).toBe('path_invalid')
+    expect(provider.calls.create).toBe(0)
+    expect(await lifecycle.list()).toEqual([])
+  })
+})
+
 describe('M2a runner: exact-byte request digest', () => {
   test('the digest covers the raw line bytes, not a re-serialization', async () => {
     const base = executeLine({ executionId: 'exec-digest-a' })
