@@ -424,7 +424,7 @@ export interface ExecutionProvider extends Omit<ExecutionAdapter, 'terminate'> {
 export type TerminationResult =
   | { cleanup: 'confirmed'; basis: 'provider-destroyed'; providerState: AdapterStatus }
   | { cleanup: 'unknown'; basis: 'ambiguous-404' | 'no-response'; detail: string }
-  | { cleanup: 'failed'; basis: 'provider-refused' | 'error'; detail: string }
+  | { cleanup: 'failed'; basis: 'provider-refused' | 'operation-failed'; detail: string }
 
 export interface ProviderRegistry {
   select(id: string): ExecutionProvider
@@ -435,11 +435,20 @@ Registry construction validates capabilities against members: `recoverBy: 'idemp
 requires `recoverByKey`; `known-id` requires `recoverById`; `unsupported` requires neither. A
 declared capability without its member is a construction error, not a runtime surprise.
 
-For Sandcovery, the MVP provider wrapper performs the DELETE and classifies the outcome:
+For Sandcovery, the MVP provider wrapper performs the DELETE and classifies the outcome by what
+is known about the resource, not by whether the HTTP call returned an error:
 
-- response status `destroyed` → `cleanup: 'confirmed'`, basis `provider-destroyed`;
-- HTTP 404 → `cleanup: 'unknown'`, basis `ambiguous-404`;
-- any other non-confirming response or transport error → `cleanup: 'failed'`.
+| Observed outcome | Classification | Meaning |
+| --- | --- | --- |
+| Provider reports `destroyed` | `confirmed` / `provider-destroyed` | Destruction is confirmed. |
+| HTTP 404 | `unknown` / `ambiguous-404` | Absence is ambiguous: eventual consistency, a wrong id, a proxy or a resource that never existed. |
+| Timeout, connection loss, or no usable response | `unknown` / `no-response` | The outcome is unknown and must be reconciled; the resource may still exist. |
+| Explicit provider refusal | `failed` / `provider-refused` | The provider definitively refused the operation. |
+| Confirmed operation failure | `failed` / `operation-failed` | The provider definitively reports that deletion did not succeed. |
+
+`no-response` covers transport errors and inconclusive provider responses (for example a 5xx)
+when they do not establish the resource outcome. An HTTP error status is not by itself a
+confirmed failure: 404 is ambiguous, and an inconclusive 5xx is unknown, not `failed`.
 
 The current `SandcoveryAdapter.terminate()` maps 404 to `{state: 'completed'}` (`sandcovery.ts:385-387`), so the distinction is already lost inside the v0.1 adapter. Until the experimental
 wrapper exists, the M1 404 criterion **cannot pass**; it must not be simulated by string-matching
