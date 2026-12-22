@@ -210,6 +210,23 @@ describe('M2b Sandcovery provider: create', () => {
     expect(http.calls).toHaveLength(0)
   })
 
+  test('rejects an executionId that is not a legal Idempotency-Key before the call', async () => {
+    const { provider, http, store } = setup(() => jsonResponse({}))
+    const error = await provider.create(
+      executionRequest({ executionId: 'bad/id with spaces' }), store).catch(value => value)
+    expect(error).toBeInstanceOf(M2bCreateError)
+    expect(http.calls).toHaveLength(0)
+  })
+
+  test('a bare 400 with no provider code is a definite refusal', async () => {
+    const { provider, request, store } = setup(router({
+      [CREATE]: () => new Response('bad request', { status: 400 }),
+    }))
+    const error = await provider.create(request, store).catch(value => value)
+    expect(error).toBeInstanceOf(M2bCreateError)
+    expect(error).not.toBeInstanceOf(AmbiguousCreateError)
+  })
+
   test('requires slug and image: there is no default', () => {
     const secret = new TestSecretSource()
     const fetchImpl = fakeFetch(() => jsonResponse({})).fetch
@@ -238,6 +255,16 @@ describe('M2b Sandcovery provider: exec', () => {
     expect(error).toBeInstanceOf(M2bExecError)
     expect(error.code).toBe('refused')
   })
+
+  test('refuses an exec result larger than the request output bound', async () => {
+    const { provider } = setup(router({
+      [EXEC]: () => jsonResponse({ exit_code: 0, stdout: '123456789', stderr: '', duration_ms: 1 }),
+    }))
+    const error = await provider.exec(
+      executionOf(executionRequest({ maxOutputBytes: 8 })), 'true', 60).catch(value => value)
+    expect(error).toBeInstanceOf(M2bExecError)
+    expect(error.code).toBe('output_too_large')
+  })
 })
 
 describe('M2b Sandcovery provider: collect', () => {
@@ -259,7 +286,7 @@ describe('M2b Sandcovery provider: collect', () => {
 
   test('rejects a traversal path before any provider call', async () => {
     const { provider, http } = setup(() => jsonResponse({}))
-    const error = await provider.collect(executionOf(), ['/tmp/../etc/passwd'], 1024).catch(value => value)
+    const error = await provider.collect(executionOf(), ['/sandbox/../etc/passwd'], 1024).catch(value => value)
     expect(error).toBeInstanceOf(M2bArtifactError)
     expect(error.code).toBe('path_invalid')
     expect(http.calls).toHaveLength(0)
@@ -293,6 +320,30 @@ describe('M2b Sandcovery provider: collect', () => {
     const error = await provider.collect(executionOf(), [OUTPUT_PATH], 1024).catch(value => value)
     expect(error).toBeInstanceOf(M2bArtifactError)
     expect(error.code).toBe('artifact_truncated')
+  })
+
+  test('a same-basename file in another directory is not used as the size check', async () => {
+    const { provider } = setup(router({
+      [FILES]: () => jsonResponse([{ path: '/other/place/out.txt', size_bytes: 10 }]),
+      [FILE_CONTENT]: () => textResponse('short'),
+    }))
+    const artifacts = await provider.collect(executionOf(), [OUTPUT_PATH], 1024)
+    expect(artifacts[0]?.bytes).toBe(5)
+  })
+
+  test('a second artifact is refused when the output budget is exhausted', async () => {
+    const second = '/sandbox/fer/out2.txt'
+    const { provider } = setup(router({
+      [FILES]: () => jsonResponse([
+        { path: OUTPUT_PATH, size_bytes: 5 },
+        { path: second, size_bytes: 5 },
+      ]),
+      [FILE_CONTENT]: () => textResponse('hello'),
+    }))
+    const error = await provider.collect(
+      executionOf(), [OUTPUT_PATH, second], 5).catch(value => value)
+    expect(error).toBeInstanceOf(M2bArtifactError)
+    expect(error.code).toBe('artifact_too_large')
   })
 })
 

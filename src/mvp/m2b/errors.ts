@@ -74,7 +74,7 @@ export class M2bArtifactError extends Error {
   }
 }
 
-export type M2bExecErrorCode = 'invalid_response' | 'refused'
+export type M2bExecErrorCode = 'invalid_response' | 'refused' | 'output_too_large'
 
 /** Exec failure. A non-zero exit code is a result and never reaches this error. */
 export class M2bExecError extends Error {

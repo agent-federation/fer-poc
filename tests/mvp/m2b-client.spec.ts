@@ -34,6 +34,7 @@ describe('M2b Sandcovery client', () => {
     expect(call.url).toBe(`${SANDCOVERY_API_BASE_URL}/sandboxes`)
     expect(call.headers.get('authorization')).toBe(`Bearer ${secret}`)
     expect(call.headers.get('idempotency-key')).toBe('exec-1')
+    expect(call.redirect).toBe('error')
   })
 
   test('a typed error carries the HTTP status and provider error code', async () => {
@@ -86,5 +87,17 @@ describe('M2b Sandcovery client', () => {
     const error = await failure(client.json({ method: 'GET', path: '/sandboxes/x' }))
     expect(error).toBeInstanceOf(SandcoveryApiError)
     expect(error.providerCode).toBe('invalid_response')
+  })
+
+  test('an oversized body is cut off at the client cap instead of buffered whole', async () => {
+    const http = fakeFetch(() => new Response('123456789', { status: 200 }))
+    const client = new SandcoveryClient({
+      secret: new TestSecretSource(),
+      fetch: http.fetch,
+      maxJsonBytes: 4,
+    })
+    const error = await failure(client.json({ method: 'GET', path: '/sandboxes/x' }))
+    expect(error).toBeInstanceOf(SandcoveryApiError)
+    expect(error.providerCode).toBe('response_too_large')
   })
 })

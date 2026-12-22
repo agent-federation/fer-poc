@@ -86,10 +86,10 @@ export class KeyFileSecretSource implements SecretSource {
 /**
  * An inherited file descriptor.
  *
- * A regular file must be `0400`; a FIFO/socket is accepted because its mode is
- * not meaningful for the custody guarantee. Directories and character devices
- * (a TTY) are refused. The descriptor is owned by the parent and is never
- * closed here.
+ * A regular file must be `0400`. Directories, character devices (a TTY),
+ * FIFOs and sockets are refused: reading a pipe with no writer could block
+ * forever, and the custody contract is a `0400` file or an FD to one. The
+ * descriptor is owned by the parent and is never closed here.
  */
 export class InheritedFdSecretSource implements SecretSource {
   readonly kind = 'fd' as const
@@ -113,10 +113,11 @@ export class InheritedFdSecretSource implements SecretSource {
     } catch (error) {
       throw new M2bSecretError('fd_invalid', `The inherited key FD ${this.fd} is not open`, { cause: error })
     }
-    if (stat.isDirectory() || stat.isCharacterDevice()) {
-      throw new M2bSecretError('fd_invalid', `The inherited key FD ${this.fd} is not a readable secret source`)
+    if (!stat.isFile()) {
+      throw new M2bSecretError('fd_invalid',
+        `The inherited key FD ${this.fd} must refer to a regular file`)
     }
-    if (stat.isFile() && (stat.mode & 0o777) !== 0o400) {
+    if ((stat.mode & 0o777) !== 0o400) {
       throw new M2bSecretError('file_mode',
         `The file behind inherited FD ${this.fd} must be mode 0400, found 0${(stat.mode & 0o777).toString(8).padStart(3, '0')}`)
     }

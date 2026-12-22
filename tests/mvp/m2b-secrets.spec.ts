@@ -72,7 +72,7 @@ describe('M2b key custody', () => {
 
   test('exactly one custody source is required', () => {
     expect(() => secretSourceFromPaths({})).toThrow(M2bConfigError)
-    expect(() => secretSourceFromPaths({ filePath: '/tmp/key', fd: 3 })).toThrow(M2bConfigError)
+    expect(() => secretSourceFromPaths({ filePath: '/run/secrets/key', fd: 3 })).toThrow(M2bConfigError)
   })
 
   test('an embedded newline is rejected instead of becoming header injection', () => {

@@ -3,13 +3,13 @@
 **Status:** implementation GO for the wrapper only. No live Sandcovery call, no key, no VM, no
 spend, no deployment and no Worker run was performed or authorized by this change.
 
-**Baseline:** `agent-federation/fer-poc` `main` @ `cfc8796` (M2b API reconnaissance merged).
+**Baseline:** `agent-federation/fer-poc` `main` @ `ac28e6f` (M2b decision record merged).
 
 **Documents used:** `docs/mvp/m2b-boundaries.md`, `docs/mvp/m2b-experiment-run-sheet.md`,
-`docs/mvp/m2b-api-compatibility.md`. The GO also names `docs/mvp/m2b-decisions.md`, but that file
-does not exist in this checkout or on any local/remote branch; the owner-decision recommendations
-recorded in `m2b-api-compatibility.md` §6 (O-3: `destroyed`/`expired` confirm, `gone` unknown;
-O-4: `recoverBy: unsupported`) were applied instead.
+`docs/mvp/m2b-api-compatibility.md` and `docs/mvp/m2b-decisions.md`. The implementation follows the
+recorded decisions: O-3 (`destroyed`/`expired` confirm, `gone` unknown), O-4
+(`recoverBy: unsupported`, idempotency header still sent) and O-5 (`destroying` stops immediately as
+unknown, preserving the resource id and `expires_at`).
 
 ## 1. What was added
 
@@ -36,19 +36,24 @@ behavior are untouched.
 
 **Key custody.** The key value enters only through `SecretSource.read()`. A file is opened first and
 validated through the opened descriptor (regular file, mode exactly `0400`); an inherited FD is
-validated with `fstat` (regular file must be `0400`; directory/TTY refused). The value is never read
+validated with `fstat` (regular file must be `0400`; directory, TTY, FIFO and socket refused, so a
+read cannot block forever). The value is never read
 from an environment variable, never placed in argv, and never appears in `describe()`, an error, a
 receipt or a request body. It is used only in the `Authorization` header.
 
 **Client.** `SandcoveryClient` owns the pinned
 `https://www.sandcovery.com/api/v1` base, builds a fresh `AbortController` per call (caller signal +
 client deadline), and throws `SandcoveryApiError` with `status` and `providerCode`. Provider error
-text is bounded and the key is replaced with `[redacted]` before it is stored.
+text is bounded and the key is replaced with `[redacted]` before it is stored. Redirects are
+refused (`redirect: "error"`), keeping the pinned origin explicit, and JSON bodies are read with a
+running cap instead of being buffered whole.
 
 **Provider.** `SandcoveryProvider` declares
 `{id: "sandcovery", termination: "provider-status", cost: "provider-reported", recoverBy: "unsupported"}`.
 It sends `egress: {mode: "deny_all"}` explicitly, `ttl_seconds` from the request, and slug/image
-from trusted configuration. It verifies and uploads inputs, waits boundedly for `running`, checks
+from trusted configuration. It refuses an `executionId` that is not a legal `Idempotency-Key`
+(`[A-Za-z0-9_.:-]{1,255}`) before the call, and refuses an exec result whose stdout+stderr exceeds
+the request's `maxOutputBytes` (there is no truncation flag in the frozen `ExecResult`). It verifies and uploads inputs, waits boundedly for `running`, checks
 the egress echo, and always attempts an independent-deadline `DELETE` when a create fails after a
 sandbox id is known. A failed create with unconfirmed cleanup is an `M2bAmbiguousCreateError`
 (subclass of the frozen `AmbiguousCreateError`), so the runner records `cleanup_unknown` rather
@@ -80,10 +85,10 @@ failed details carry the resource id and `expires_at` residual.
 | **M2B-04** | `deny_all` is always sent explicitly and the echoed policy is checked before exec. Test: egress echo mismatch. | In-sandbox probe, `EGRESS_BLOCKED` classification, DNS/metadata/layer-3 limitations. **Live only.** |
 | **M2B-05** | The operator spend cap is required trusted config (no default) and is recorded, never enforced by FER; FER makes no overspend claim. Tests: cap required, invalid cap refused. | Verify the key's pre-run limit and source (provider-enforced vs operator-only), record post-run provider estimate. **PRE-FLIGHT.** |
 | **M2B-06** | Full termination matrix implemented and unit-tested: 404/timeout/5xx/refusal/`destroying`/`gone`/other; 404 never becomes confirmed; id and `expires_at` preserved. | A live destruction observation. **PRE-FLIGHT / live.** |
-| **M2B-07** | Streaming `maxBytes` guard, `GET /files` size cross-check, recomputed bytes/SHA-256, traversal rejection, tamper/truncation rejection. Tests: `m2b-provider.spec.ts` collect cases. | Live artifact plus a full evidence-pack secret scan. **PRE-FLIGHT.** |
+| **M2B-07** | Streaming `maxBytes` guard, `GET /files` size cross-check (exact or same-directory only), recomputed bytes/SHA-256, traversal rejection, tamper/truncation rejection, and an exec result bound before return. Tests: `m2b-provider.spec.ts` collect/exec cases. | Live artifact plus a full evidence-pack secret scan. **PRE-FLIGHT.** |
 | **M2B-08** | Negative matrix unit-tested with fake HTTP responses; no network, no key, no second sandbox. | Nothing live is required or authorized. |
 | **M2B-09** | Provider metadata (id, expiry, cost, attempts, termination) is preserved for the evidence assembler. | Evidence-pack assembly, fingerprint, exact reproduction command and live-observed classification. **PRE-FLIGHT / live.** |
-| **M2B-10** | Wrapper validates egress mode, placement, image and input bytes before any provider call. Tests: non-`deny_all` and placement mismatch leave zero calls. | Ingress ordering itself remains the unchanged M2a runner; live rejection evidence. **PRE-FLIGHT.** |
+| **M2B-10** | Wrapper validates egress mode, placement, image, `Idempotency-Key` charset and input bytes before any provider call. Tests: non-`deny_all`, placement mismatch and illegal execution id leave zero calls. | Ingress ordering itself remains the unchanged M2a runner; live rejection evidence. **PRE-FLIGHT.** |
 | **M2B-11** | One `AbortSignal` per HTTP call with a client deadline; bounded create wait; independent cleanup deadline. Tests: client timeout, terminate timeout, create timeout. | The runner's overall execution deadline is unchanged M2a behavior; a non-cooperative live provider call. **PRE-FLIGHT / live.** |
 
 ## 4. Required negative matrix
@@ -107,10 +112,10 @@ failed details carry the resource id and `expires_at` residual.
 
 ```text
 $ bun run check
-268 pass, 2 skip, 0 fail  (838 expect() calls, 23 files)
+274 pass, 2 skip, 0 fail  (850 expect() calls, 23 files)
 
 $ bun test tests/mvp/m2b*
-58 pass, 0 fail          (130 expect() calls, 4 files)
+64 pass, 0 fail          (142 expect() calls, 4 files)
 ```
 
 The two skips are the pre-existing opt-in live Sandcovery E2E tests, which require a key and were
@@ -121,15 +126,17 @@ not run. No M2b test opens a socket: every HTTP interaction goes through an inje
 - **Download truncation** is detectable only from `Content-Length` or the optional `GET /files`
   `size_bytes`. A provider that silently caps a chunked body without either is undetectable here
   (documented U-5).
-- **Exec output truncation** is not detectable from `ExecResult`, which has no truncation flag
-  (documented L-9/U-6).
+- **Exec output truncation upstream** is not detectable from `ExecResult`, which has no truncation
+  flag (documented L-9/U-6). Locally, an over-bound stdout+stderr is refused rather than truncating.
 - **`GET /files`** is a best-effort cross-check; an unavailable or unparsable listing means "size
   unknown", not "zero".
 - **Spend** is recorded, never enforced by FER; `estimated_micro_usd` is a provider estimate, not an
   invoice.
 - **`inspect`** is a read view, not a teardown classification; `paused`/`destroying` are not mapped
   to `failed`.
-- **The key is not confidential from same-UID processes on the VM** (M2b boundary §6).
+- **The key is not confidential from same-UID processes on the VM** (M2b boundary §6). The
+  open-then-fstat check on a key file narrows but does not eliminate a same-UID symlink/chmod race;
+  that residual is inside the same-UID limitation, not a guarantee.
 
 ## 7. Non-goals
 

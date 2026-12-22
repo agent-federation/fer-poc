@@ -98,7 +98,11 @@ export function loadSandcoveryLiveConfig(
   return { provider: 'sandcovery', slug, image, secret, spendCapMicroUsd }
 }
 
-export type LiveProviderOptions = Omit<SandcoveryProviderOptions, 'slug' | 'image' | 'secret'>
+/**
+ * Live options deliberately exclude `baseUrl`: the live base is pinned and
+ * cannot be overridden by configuration. `fetch` stays an explicit test seam.
+ */
+export type LiveProviderOptions = Omit<SandcoveryProviderOptions, 'slug' | 'image' | 'secret' | 'baseUrl'>
 
 export function createLiveSandcoveryProvider(
   config: SandcoveryLiveConfig,

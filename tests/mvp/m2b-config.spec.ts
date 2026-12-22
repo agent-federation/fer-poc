@@ -18,7 +18,7 @@ const validEnv = (): Record<string, string | undefined> => ({
   [M2B_LIVE_FLAG_ENV]: '1',
   [M2B_SLUG_ENV]: SLUG,
   [M2B_IMAGE_ENV]: IMAGE,
-  [M2B_KEY_FILE_ENV]: '/tmp/fer-test-key',
+  [M2B_KEY_FILE_ENV]: '/run/secrets/sandcovery.key',
   [M2B_SPEND_CAP_ENV]: '500000',
 })
 
@@ -41,7 +41,7 @@ describe('M2b live configuration', () => {
       provider: 'sandcovery',
       slug: SLUG,
       image: IMAGE,
-      keySource: 'file:/tmp/fer-test-key',
+      keySource: 'file:/run/secrets/sandcovery.key',
       spendCapMicroUsd: 500000,
     })
     expect(JSON.stringify(described)).not.toContain('Bearer')

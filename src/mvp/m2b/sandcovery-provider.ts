@@ -112,6 +112,8 @@ function isAmbiguousCreate(error: SandcoveryApiError): boolean {
   return false
 }
 
+const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_.:-]{1,255}$/
+
 function parseContentLength(value: string | null): number | undefined {
   if (value === null) return undefined
   const parsed = Number(value)
@@ -207,6 +209,10 @@ export class SandcoveryProvider implements ExecutionProvider {
   }
 
   private assertRequestSupported(request: ExecutionRequest): void {
+    if (!IDEMPOTENCY_KEY_PATTERN.test(request.executionId)) {
+      throw new M2bCreateError(
+        `executionId ${JSON.stringify(request.executionId)} cannot be used as an Idempotency-Key; expected 1-255 characters from [A-Za-z0-9_.:-]`)
+    }
     if (request.egress.mode !== 'deny_all') {
       throw new M2bCreateError(
         `M2b sends an explicit deny_all egress policy; the request asked for ${request.egress.mode}`)
@@ -442,10 +448,20 @@ export class SandcoveryProvider implements ExecutionProvider {
           `Sandcovery exec returned an invalid result: ${parsed.error.issues.map(issue => issue.message).join('; ')}`)
       }
       // A non-zero exit code is a result. `timed_out` is never inferred from 137.
+      const stdout = parsed.data.stdout
+      const stderr = parsed.data.stderr
+      const outputBytes = Buffer.byteLength(stdout, 'utf8') + Buffer.byteLength(stderr, 'utf8')
+      const outputBound = execution.request.limits.maxOutputBytes
+      if (outputBytes > outputBound) {
+        // ExecResult has no truncation flag, so an over-bound result is refused
+        // rather than silently truncated or buffered as evidence.
+        throw new M2bExecError('output_too_large',
+          `Sandcovery exec output is ${outputBytes} bytes, exceeding the ${outputBound}-byte request bound`)
+      }
       return {
         exitCode: parsed.data.exit_code,
-        stdout: parsed.data.stdout,
-        stderr: parsed.data.stderr,
+        stdout,
+        stderr,
         durationMs: parsed.data.duration_ms,
       }
     } catch (error) {
@@ -477,10 +493,11 @@ export class SandcoveryProvider implements ExecutionProvider {
     else if ('files' in parsed.data) entries = parsed.data.files
     else entries = parsed.data.entries
     const name = basename(path)
+    const directory = dirname(path)
     const match = entries.find(entry =>
       entry.path === path
       || (entry.path === undefined && entry.name === name)
-      || entry.path?.endsWith(`/${name}`))
+      || (entry.path !== undefined && dirname(entry.path) === directory && basename(entry.path) === name))
     return match?.size_bytes ?? undefined
   }
 

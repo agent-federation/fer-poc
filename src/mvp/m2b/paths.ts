@@ -2,7 +2,7 @@
  * Sandbox-path validation for M2b.
  *
  * The frozen contract path schema only requires a leading `/`, so a traversal
- * path such as `/tmp/../../etc/passwd` is schema-valid. Every path the wrapper
+ * path such as `/sandbox/../../etc/passwd` is schema-valid. Every path the wrapper
  * sends to the provider (input, output, declared output) is validated here:
  * absolute, normalized, no `.`/`..` segments, no NUL and no trailing slash.
  * No host path is read or written from these values.

@@ -14,8 +14,8 @@ export const EXPIRES_AT = '2026-01-01T00:05:00.000Z'
 export const SANDBOX_ID = 'sbx-m2b-1'
 export const SLUG = 'test/2x4'
 export const IMAGE = 'registry.example/fer-test:1'
-export const INPUT_PATH = '/tmp/fer/input.txt'
-export const OUTPUT_PATH = '/tmp/fer/out.txt'
+export const INPUT_PATH = '/sandbox/fer/input.txt'
+export const OUTPUT_PATH = '/sandbox/fer/out.txt'
 export const INPUT_TEXT = 'm2b-synthetic-001\n'
 
 /**
@@ -42,6 +42,7 @@ export interface RequestOverrides {
   placement?: ExecutionRequest['placement']
   image?: string
   env?: ExecutionRequest['env']
+  maxOutputBytes?: number
 }
 
 export function executionRequest(overrides: RequestOverrides = {}): ExecutionRequest {
@@ -58,11 +59,11 @@ export function executionRequest(overrides: RequestOverrides = {}): ExecutionReq
       bytes: inputBytes.length,
       mediaType: 'text/plain',
     }],
-    command: 'sha256sum /tmp/fer/input.txt > /tmp/fer/out.txt',
-    cwd: '/tmp/fer',
+    command: 'sha256sum /sandbox/fer/input.txt > /sandbox/fer/out.txt',
+    cwd: '/sandbox/fer',
     ...(overrides.env ? { env: overrides.env } : {}),
     ...(overrides.image ? { image: overrides.image } : {}),
-    limits: { ttlSeconds: 300, commandTimeoutSeconds: 60, maxOutputBytes: 65536 },
+    limits: { ttlSeconds: 300, commandTimeoutSeconds: 60, maxOutputBytes: overrides.maxOutputBytes ?? 65536 },
     egress: overrides.egress ?? { mode: 'deny_all' },
     ...(overrides.placement === undefined ? { placement: { slug: SLUG } } : { placement: overrides.placement }),
     expectedOutput: { paths: [OUTPUT_PATH] },
@@ -103,6 +104,7 @@ export interface RecordedCall {
   headers: Headers
   body?: string
   signal?: AbortSignal
+  redirect?: RequestInit['redirect']
 }
 
 export type FakeHandler = (call: RecordedCall) => Response | Promise<Response>
@@ -132,6 +134,7 @@ export function fakeFetch(handler: FakeHandler): FakeFetch {
       headers,
       ...(body === undefined ? {} : { body }),
       ...(init?.signal ? { signal: init.signal } : {}),
+      ...(init?.redirect ? { redirect: init.redirect } : {}),
     }
     calls.push(call)
     return handler(call)

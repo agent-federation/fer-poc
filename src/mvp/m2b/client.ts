@@ -147,25 +147,67 @@ export class SandcoveryClient {
         response = await this.fetchImpl(this.url(request.path), {
           method: request.method,
           headers: this.headers(key, request),
+          redirect: 'error',
           ...(request.body === undefined ? {} : { body: request.body }),
           signal,
         })
       } catch (error) {
         throw this.transportError(error, timedOut(), signal.aborted)
       }
-      let text: string
+      let body: { text: string; truncated: boolean }
       try {
-        text = await response.text()
+        body = await this.readBounded(response, response.ok ? this.maxJsonBytes : 64 * 1024)
       } catch (error) {
         throw this.transportError(error, timedOut(), signal.aborted)
       }
-      if (!response.ok) throw this.apiError(response.status, text, key)
-      if (Buffer.byteLength(text, 'utf8') > this.maxJsonBytes) {
+      if (!response.ok) throw this.apiError(response.status, body.text, key)
+      if (body.truncated) {
         throw new SandcoveryApiError(
           `Sandcovery response exceeds the ${this.maxJsonBytes}-byte client cap`, response.status, 'response_too_large')
       }
-      return text
+      return body.text
     })
+  }
+
+  /**
+   * Read a body with a running cap instead of buffering it first.
+   *
+   * A successful response that exceeds the cap is reported as truncated (the
+   * caller turns that into a typed error); an error response keeps the bounded
+   * prefix for redacted diagnostics.
+   */
+  private async readBounded(response: Response, maxBytes: number): Promise<{ text: string; truncated: boolean }> {
+    if (!response.body) return { text: '', truncated: false }
+    const reader = response.body.getReader()
+    const chunks: Uint8Array[] = []
+    let total = 0
+    let truncated = false
+    try {
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        if (!value) continue
+        if (total + value.byteLength > maxBytes) {
+          const remaining = maxBytes - total
+          if (remaining > 0) chunks.push(value.subarray(0, remaining))
+          total = maxBytes
+          truncated = true
+          await reader.cancel().catch(() => { /* already closed */ })
+          break
+        }
+        chunks.push(value)
+        total += value.byteLength
+      }
+    } finally {
+      reader.releaseLock()
+    }
+    const bytes = new Uint8Array(total)
+    let offset = 0
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset)
+      offset += chunk.byteLength
+    }
+    return { text: new TextDecoder().decode(bytes), truncated }
   }
 
   /** Parse a JSON body. An empty body is `undefined`; malformed JSON is a typed error. */
@@ -194,6 +236,7 @@ export class SandcoveryClient {
         response = await this.fetchImpl(this.url(request.path), {
           method: request.method,
           headers: this.headers(key, request),
+          redirect: 'error',
           signal,
         })
       } catch (error) {
