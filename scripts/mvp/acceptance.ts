@@ -14,7 +14,7 @@ import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { release } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 
 const repoRoot = resolve(import.meta.dir, '../..')
@@ -153,10 +153,11 @@ const validateManifest = (value: unknown): Manifest => {
   return manifest
 }
 
-const scrubbedEnvironment = (): Record<string, string> => ({
-  PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
-  HOME: process.env.HOME ?? '/tmp',
-  TMPDIR: process.env.TMPDIR ?? '/tmp',
+const scrubbedEnvironment = (privateRoot: string): Record<string, string> => ({
+  // Fixed, trusted directories only; Bun's own directory is resolved from the running binary.
+  PATH: [...new Set([dirname(process.execPath), '/usr/local/bin', '/usr/bin', '/bin'])].join(':'),
+  HOME: privateRoot,
+  TMPDIR: privateRoot,
   LANG: 'C.UTF-8',
   LC_ALL: 'C.UTF-8',
   TERM: 'dumb',
@@ -275,7 +276,10 @@ async function main(): Promise<number> {
   await mkdir(evidenceDir, { recursive: true })
   await writeFile(join(evidenceDir, 'manifest.json'), manifestBytes)
 
-  const env = scrubbedEnvironment()
+  // Commands get a private home/temp root, never the shared public /tmp.
+  const privateRoot = join(evidenceDir, 'tmp')
+  await mkdir(privateRoot, { recursive: true, mode: 0o700 })
+  const env = scrubbedEnvironment(privateRoot)
   const environment = {
     uname: release(),
     bun: Bun.version,
@@ -285,7 +289,7 @@ async function main(): Promise<number> {
     cwd: repoRoot,
     sandcoveryApiKeyAbsent: !('SANDCOVERY_API_KEY' in env),
     parentSandcoveryApiKeyPresent: process.env.SANDCOVERY_API_KEY !== undefined,
-    scrubbedEnvironmentKeys: Object.keys(env).sort(),
+    scrubbedEnvironmentKeys: Object.keys(env).sort((left, right) => left.localeCompare(right)),
   }
   await writeFile(join(evidenceDir, 'environment.json'), `${JSON.stringify(environment, null, 2)}\n`)
 
