@@ -1,0 +1,4650 @@
+{
+  "schema": "G7-WITNESS-MATRIX/v1",
+  "provenance": "G7 audit of FER v0.2.3.3.11; independent verification model, not normative",
+  "governance": "FER: DRAFT / NOT NORMATIVE / IMPLEMENTATION NOT AUTHORIZED; implementation authorization NONE",
+  "baseline": {
+    "repository": "agent-federation/fer-poc",
+    "commit": "c10f0fecdd56429ae84ae3a724f8871326f4a00f",
+    "contract": "fer-execution-contract-v0.2.3.3.11.md",
+    "version": "v0.2.3.3.11",
+    "lines_expected": 2876,
+    "lines_observed_wc_l": 2876,
+    "logical_lines_observed": 2877,
+    "final_newline": false,
+    "note": "The frozen baseline's 2,876 is the wc -l newline count; the final contract line is unterminated, so there are 2,877 logical lines. The SHA-256 is authoritative.",
+    "sha256_expected": "97c5bca75f5f18cef00961c5111c2922bb47ec24d2a2ddcc2c4dd87b890ef0f6",
+    "sha256_observed": "97c5bca75f5f18cef00961c5111c2922bb47ec24d2a2ddcc2c4dd87b890ef0f6",
+    "match": true
+  },
+  "semantics_layers": {
+    "L1_step7_literal": "\u00a710.1 step 7 as pinned (L2164-2171)",
+    "L2_owner_overlay": "D7-A2 (and D8-B2) from the G6 #21 owner decision record; NOT normative text",
+    "L3_s110": "\u00a711.0 admission-level aggregation (L2305-2316); NOT_DEFINED for ADMITTED",
+    "L4_serialization": "\u00a710.1 step 8 validation (L2172-2178); ExecutionVerdict has no undefined member"
+  },
+  "inventory": [
+    "contract/1",
+    "request-binding/1",
+    "task-binding/1",
+    "placement/1",
+    "input-digest/1",
+    "egress-policy/1",
+    "lifecycle/1",
+    "producer-claims/1",
+    "output-digest/1",
+    "output-limit/1",
+    "capabilities/1",
+    "cleanup/1"
+  ],
+  "witnesses": [
+    {
+      "id": "CP-01",
+      "title": "ADMITTED, O-01 matches, all other applicable checks PASS",
+      "admission": "ADMITTED",
+      "valid_inventory": true,
+      "source_reachable": {
+        "flag": true,
+        "note": "O-01 is realizable with no output obligation and artifacts null/[]; all other checks can pass in an admitted context."
+      },
+      "validity": "VALID",
+      "state": {
+        "execution_checks": {
+          "contract/1": "PASS",
+          "request-binding/1": "PASS",
+          "task-binding/1": "PASS",
+          "placement/1": "PASS",
+          "input-digest/1": "PASS",
+          "egress-policy/1": "PASS",
+          "lifecycle/1": "PASS",
+          "producer-claims/1": "PASS",
+          "output-digest/1": "NOT_APPLICABLE",
+          "output-limit/1": "PASS",
+          "capabilities/1": "PASS"
+        },
+        "cleanup/1": "PASS"
+      },
+      "predicate_records": {
+        "contract/1": {
+          "check": "contract/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "request-binding/1": {
+          "check": "request-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "task-binding/1": {
+          "check": "task-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "placement/1": {
+          "check": "placement/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "input-digest/1": {
+          "check": "input-digest/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "egress-policy/1": {
+          "check": "egress-policy/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "lifecycle/1": {
+          "check": "lifecycle/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "producer-claims/1": {
+          "check": "producer-claims/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "output-digest/1": {
+          "check": "output-digest/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "O-01: no obligation, artifacts null/[]",
+              "outcome": "NOT_APPLICABLE",
+              "limitations": []
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "schema validation",
+              "status": "NOT_APPLICABLE",
+              "reason": "no schema obligation (D6-PER-PRED)"
+            }
+          ],
+          "recorded_independent_outcome": "NOT_APPLICABLE",
+          "check_outcome": "NOT_APPLICABLE",
+          "note": "D7-A2 makes N/A neutral only in the all-checks-PASS condition; the outcome stays NOT_APPLICABLE."
+        },
+        "output-limit/1": {
+          "check": "output-limit/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "local maxima/artifactBytes/enforcement/range",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "provider stream completeness (trusted registry)",
+              "status": "EVALUATED"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "capabilities/1": {
+          "check": "capabilities/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "descriptor schema/placement/egress/TTL",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "attestation normalization/assurance/termination",
+              "status": "EVALUATED"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        }
+      },
+      "cleanup_record": {
+        "check": "cleanup/1",
+        "scope": "cleanup",
+        "classification": "mixed",
+        "recorded_independent_outcome": "PASS",
+        "context_dependent_predicates": "EVALUATED",
+        "check_outcome": "PASS",
+        "cleanupVerdict": "confirmed"
+      },
+      "mandatory_limitations": [],
+      "aggregation": {
+        "step7_literal": "UNDEFINED",
+        "step7_owner_d7a2": "PASS",
+        "s110_report_aggregate": "NOT_DEFINED"
+      },
+      "serialization": {
+        "cleanupVerdict": "confirmed",
+        "literal": {
+          "semantics": "literal",
+          "valid": false,
+          "errors": [
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "UNDEFINED",
+          "cleanup_expected": "confirmed"
+        },
+        "owner_d7a2": {
+          "semantics": "owner_d7a2",
+          "valid": false,
+          "errors": [
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "PASS",
+          "cleanup_expected": "confirmed"
+        },
+        "literal_candidates": {
+          "PASS": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "confirmed"
+          },
+          "INCOMPLETE": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "confirmed"
+          },
+          "FAIL": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "confirmed"
+          }
+        },
+        "owner_d7a2_candidates": {
+          "PASS": {
+            "semantics": "owner_d7a2",
+            "valid": true,
+            "errors": [],
+            "expected_verdict": "PASS",
+            "cleanup_expected": "confirmed"
+          },
+          "INCOMPLETE": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "verdict 'INCOMPLETE' != pipeline result 'PASS'"
+            ],
+            "expected_verdict": "PASS",
+            "cleanup_expected": "confirmed"
+          },
+          "FAIL": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "verdict 'FAIL' != pipeline result 'PASS'"
+            ],
+            "expected_verdict": "PASS",
+            "cleanup_expected": "confirmed"
+          }
+        }
+      },
+      "notes": "The unique admitted literal no-branch class (W1-O01)."
+    },
+    {
+      "id": "CP-02",
+      "title": "CP-01 plus an execution check FAIL",
+      "admission": "ADMITTED",
+      "valid_inventory": true,
+      "source_reachable": {
+        "flag": true,
+        "note": ""
+      },
+      "validity": "VALID",
+      "state": {
+        "execution_checks": {
+          "contract/1": "PASS",
+          "request-binding/1": "PASS",
+          "task-binding/1": "PASS",
+          "placement/1": "PASS",
+          "input-digest/1": "PASS",
+          "egress-policy/1": "PASS",
+          "lifecycle/1": "PASS",
+          "producer-claims/1": "FAIL",
+          "output-digest/1": "NOT_APPLICABLE",
+          "output-limit/1": "PASS",
+          "capabilities/1": "PASS"
+        },
+        "cleanup/1": "PASS"
+      },
+      "predicate_records": {
+        "contract/1": {
+          "check": "contract/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "request-binding/1": {
+          "check": "request-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "task-binding/1": {
+          "check": "task-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "placement/1": {
+          "check": "placement/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "input-digest/1": {
+          "check": "input-digest/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "egress-policy/1": {
+          "check": "egress-policy/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "lifecycle/1": {
+          "check": "lifecycle/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "producer-claims/1": {
+          "check": "producer-claims/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "exit claim consistency (exitCode defined, claim wrong)",
+              "outcome": "FAIL"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "FAIL",
+          "check_outcome": "FAIL"
+        },
+        "output-digest/1": {
+          "check": "output-digest/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.3 independent rows",
+              "outcome": "NOT_APPLICABLE"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "\u00a711.3 O-05a-f/O-13 schema refs/O-14/O-15/O-16 schema validation",
+              "status": "EVALUATED"
+            }
+          ],
+          "recorded_independent_outcome": "NOT_APPLICABLE",
+          "check_outcome": "NOT_APPLICABLE"
+        },
+        "output-limit/1": {
+          "check": "output-limit/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "local maxima/artifactBytes/enforcement/range",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "provider stream completeness (trusted registry)",
+              "status": "EVALUATED"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "capabilities/1": {
+          "check": "capabilities/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "descriptor schema/placement/egress/TTL",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "attestation normalization/assurance/termination",
+              "status": "EVALUATED"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        }
+      },
+      "cleanup_record": {
+        "check": "cleanup/1",
+        "scope": "cleanup",
+        "classification": "mixed",
+        "recorded_independent_outcome": "PASS",
+        "context_dependent_predicates": "EVALUATED",
+        "check_outcome": "PASS",
+        "cleanupVerdict": "confirmed"
+      },
+      "mandatory_limitations": [
+        {
+          "code": "fer.trust.producer-claims-consistency-only"
+        }
+      ],
+      "aggregation": {
+        "step7_literal": "FAIL",
+        "step7_owner_d7a2": "FAIL",
+        "s110_report_aggregate": "NOT_DEFINED"
+      },
+      "serialization": {
+        "cleanupVerdict": "confirmed",
+        "literal": {
+          "semantics": "literal",
+          "valid": false,
+          "errors": [
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "FAIL",
+          "cleanup_expected": "confirmed"
+        },
+        "owner_d7a2": {
+          "semantics": "owner_d7a2",
+          "valid": false,
+          "errors": [
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "FAIL",
+          "cleanup_expected": "confirmed"
+        },
+        "literal_candidates": {
+          "PASS": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "verdict 'PASS' != pipeline result 'FAIL'"
+            ],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "confirmed"
+          },
+          "INCOMPLETE": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "verdict 'INCOMPLETE' != pipeline result 'FAIL'"
+            ],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "confirmed"
+          },
+          "FAIL": {
+            "semantics": "literal",
+            "valid": true,
+            "errors": [],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "confirmed"
+          }
+        },
+        "owner_d7a2_candidates": {
+          "PASS": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "verdict 'PASS' != pipeline result 'FAIL'"
+            ],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "confirmed"
+          },
+          "INCOMPLETE": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "verdict 'INCOMPLETE' != pipeline result 'FAIL'"
+            ],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "confirmed"
+          },
+          "FAIL": {
+            "semantics": "owner_d7a2",
+            "valid": true,
+            "errors": [],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "confirmed"
+          }
+        }
+      },
+      "notes": "FAIL dominance: D7-A2 neutrality cannot apply because a FAIL exists."
+    },
+    {
+      "id": "CP-03",
+      "title": "ADMISSION_INCOMPLETE, O-01 matches",
+      "admission": "ADMISSION_INCOMPLETE",
+      "valid_inventory": true,
+      "source_reachable": {
+        "flag": true,
+        "note": ""
+      },
+      "validity": "VALID",
+      "state": {
+        "execution_checks": {
+          "contract/1": "PASS",
+          "request-binding/1": "PASS",
+          "task-binding/1": "PASS",
+          "placement/1": "PASS",
+          "input-digest/1": "PASS",
+          "egress-policy/1": "PASS",
+          "lifecycle/1": "PASS",
+          "producer-claims/1": "PASS",
+          "output-digest/1": "NOT_APPLICABLE",
+          "output-limit/1": "INCOMPLETE",
+          "capabilities/1": "INCOMPLETE"
+        },
+        "cleanup/1": "INCOMPLETE"
+      },
+      "predicate_records": {
+        "contract/1": {
+          "check": "contract/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "request-binding/1": {
+          "check": "request-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "task-binding/1": {
+          "check": "task-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "placement/1": {
+          "check": "placement/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "input-digest/1": {
+          "check": "input-digest/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "egress-policy/1": {
+          "check": "egress-policy/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "lifecycle/1": {
+          "check": "lifecycle/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "producer-claims/1": {
+          "check": "producer-claims/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "output-digest/1": {
+          "check": "output-digest/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "O-01: no obligation, artifacts null/[]",
+              "outcome": "NOT_APPLICABLE"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "schema validation",
+              "status": "NOT_APPLICABLE",
+              "reason": "no schema obligation (D6-PER-PRED)"
+            }
+          ],
+          "recorded_independent_outcome": "NOT_APPLICABLE",
+          "check_outcome": "NOT_APPLICABLE"
+        },
+        "output-limit/1": {
+          "check": "output-limit/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "local maxima/artifactBytes/enforcement/range",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "provider stream completeness (trusted registry)",
+              "status": "CANNOT ESTABLISH SUCCESS (INCOMPLETE)"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "INCOMPLETE"
+        },
+        "capabilities/1": {
+          "check": "capabilities/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "descriptor schema/placement/egress/TTL",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "attestation normalization/assurance/termination",
+              "status": "CANNOT ESTABLISH SUCCESS (INCOMPLETE)"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "INCOMPLETE"
+        }
+      },
+      "cleanup_record": {
+        "check": "cleanup/1",
+        "scope": "cleanup",
+        "classification": "mixed",
+        "recorded_independent_outcome": "PASS",
+        "context_dependent_predicates": "CANNOT ESTABLISH SUCCESS",
+        "check_outcome": "INCOMPLETE",
+        "cleanupVerdict": "unknown"
+      },
+      "mandatory_limitations": [
+        {
+          "code": "fer.trust.verifier-context-missing"
+        },
+        {
+          "code": "fer.integrity.stream-completeness-unknown"
+        },
+        {
+          "code": "fer.integrity.cleanup-unconfirmed"
+        }
+      ],
+      "aggregation": {
+        "step7_literal": "INCOMPLETE",
+        "step7_owner_d7a2": "INCOMPLETE",
+        "s110_report_aggregate": "INCOMPLETE"
+      },
+      "serialization": {
+        "cleanupVerdict": "unknown",
+        "literal": {
+          "semantics": "literal",
+          "valid": false,
+          "errors": [
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "INCOMPLETE",
+          "cleanup_expected": "unknown"
+        },
+        "owner_d7a2": {
+          "semantics": "owner_d7a2",
+          "valid": false,
+          "errors": [
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "INCOMPLETE",
+          "cleanup_expected": "unknown"
+        },
+        "literal_candidates": {
+          "PASS": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "verdict 'PASS' != pipeline result 'INCOMPLETE'",
+              "PASS under non-admitted context is forbidden"
+            ],
+            "expected_verdict": "INCOMPLETE",
+            "cleanup_expected": "unknown"
+          },
+          "INCOMPLETE": {
+            "semantics": "literal",
+            "valid": true,
+            "errors": [],
+            "expected_verdict": "INCOMPLETE",
+            "cleanup_expected": "unknown"
+          },
+          "FAIL": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "verdict 'FAIL' != pipeline result 'INCOMPLETE'"
+            ],
+            "expected_verdict": "INCOMPLETE",
+            "cleanup_expected": "unknown"
+          }
+        },
+        "owner_d7a2_candidates": {
+          "PASS": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "verdict 'PASS' != pipeline result 'INCOMPLETE'",
+              "PASS under non-admitted context is forbidden"
+            ],
+            "expected_verdict": "INCOMPLETE",
+            "cleanup_expected": "unknown"
+          },
+          "INCOMPLETE": {
+            "semantics": "owner_d7a2",
+            "valid": true,
+            "errors": [],
+            "expected_verdict": "INCOMPLETE",
+            "cleanup_expected": "unknown"
+          },
+          "FAIL": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "verdict 'FAIL' != pipeline result 'INCOMPLETE'"
+            ],
+            "expected_verdict": "INCOMPLETE",
+            "cleanup_expected": "unknown"
+          }
+        }
+      },
+      "notes": "Full inventory: output-limit/1 and capabilities/1 are INCOMPLETE, so step 7 branch 2 applies. This is the old single-check W5 abstraction, now fully determined."
+    },
+    {
+      "id": "CP-04",
+      "title": "ADMISSION_FAIL, full-inventory FAIL branch, forced FAIL in output-limit/1 and capabilities/1",
+      "admission": "ADMISSION_FAIL",
+      "valid_inventory": true,
+      "source_reachable": {
+        "flag": true,
+        "note": ""
+      },
+      "validity": "VALID",
+      "state": {
+        "execution_checks": {
+          "contract/1": "PASS",
+          "request-binding/1": "PASS",
+          "task-binding/1": "PASS",
+          "placement/1": "PASS",
+          "input-digest/1": "PASS",
+          "egress-policy/1": "PASS",
+          "lifecycle/1": "PASS",
+          "producer-claims/1": "PASS",
+          "output-digest/1": "NOT_APPLICABLE",
+          "output-limit/1": "FAIL",
+          "capabilities/1": "FAIL"
+        },
+        "cleanup/1": "FAIL"
+      },
+      "predicate_records": {
+        "contract/1": {
+          "check": "contract/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "request-binding/1": {
+          "check": "request-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "task-binding/1": {
+          "check": "task-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "placement/1": {
+          "check": "placement/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "input-digest/1": {
+          "check": "input-digest/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "egress-policy/1": {
+          "check": "egress-policy/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "lifecycle/1": {
+          "check": "lifecycle/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "producer-claims/1": {
+          "check": "producer-claims/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "output-digest/1": {
+          "check": "output-digest/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "O-01: no obligation, artifacts null/[]",
+              "outcome": "NOT_APPLICABLE"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "schema validation",
+              "status": "NOT_APPLICABLE",
+              "reason": "no schema obligation; D8-B2 exception applies only to output-digest/1"
+            }
+          ],
+          "recorded_independent_outcome": "NOT_APPLICABLE",
+          "check_outcome": "NOT_APPLICABLE"
+        },
+        "output-limit/1": {
+          "check": "output-limit/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "local maxima/artifactBytes/enforcement/range",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "provider stream completeness",
+              "status": "FORCED FAIL"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "FAIL"
+        },
+        "capabilities/1": {
+          "check": "capabilities/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "descriptor schema/placement/egress/TTL",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "attestation normalization/assurance/termination",
+              "status": "FORCED FAIL"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "FAIL"
+        }
+      },
+      "cleanup_record": {
+        "check": "cleanup/1",
+        "scope": "cleanup",
+        "classification": "mixed",
+        "recorded_independent_outcome": "FAIL",
+        "context_dependent_predicates": "FORCED FAIL",
+        "check_outcome": "FAIL",
+        "cleanupVerdict": "failed"
+      },
+      "mandatory_limitations": [
+        {
+          "code": "fer.trust.verifier-context-invalid"
+        },
+        {
+          "code": "fer.integrity.cleanup-failed"
+        }
+      ],
+      "aggregation": {
+        "step7_literal": "FAIL",
+        "step7_owner_d7a2": "FAIL",
+        "s110_report_aggregate": "FAIL"
+      },
+      "serialization": {
+        "cleanupVerdict": "failed",
+        "literal": {
+          "semantics": "literal",
+          "valid": false,
+          "errors": [
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "FAIL",
+          "cleanup_expected": "failed"
+        },
+        "owner_d7a2": {
+          "semantics": "owner_d7a2",
+          "valid": false,
+          "errors": [
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "FAIL",
+          "cleanup_expected": "failed"
+        },
+        "literal_candidates": {
+          "PASS": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "verdict 'PASS' != pipeline result 'FAIL'",
+              "PASS under non-admitted context is forbidden"
+            ],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "failed"
+          },
+          "INCOMPLETE": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "verdict 'INCOMPLETE' != pipeline result 'FAIL'"
+            ],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "failed"
+          },
+          "FAIL": {
+            "semantics": "literal",
+            "valid": true,
+            "errors": [],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "failed"
+          }
+        },
+        "owner_d7a2_candidates": {
+          "PASS": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "verdict 'PASS' != pipeline result 'FAIL'",
+              "PASS under non-admitted context is forbidden"
+            ],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "failed"
+          },
+          "INCOMPLETE": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "verdict 'INCOMPLETE' != pipeline result 'FAIL'"
+            ],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "failed"
+          },
+          "FAIL": {
+            "semantics": "owner_d7a2",
+            "valid": true,
+            "errors": [],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "failed"
+          }
+        }
+      },
+      "notes": "D8-B2 does not generalize: output-limit/1, capabilities/1 and cleanup/1 are FAIL."
+    },
+    {
+      "id": "CP-05",
+      "title": "O-16 with no schema obligation under ADMISSION_INCOMPLETE",
+      "admission": "ADMISSION_INCOMPLETE",
+      "valid_inventory": true,
+      "source_reachable": {
+        "flag": true,
+        "note": ""
+      },
+      "validity": "VALID",
+      "state": {
+        "execution_checks": {
+          "contract/1": "PASS",
+          "request-binding/1": "PASS",
+          "task-binding/1": "PASS",
+          "placement/1": "PASS",
+          "input-digest/1": "PASS",
+          "egress-policy/1": "PASS",
+          "lifecycle/1": "PASS",
+          "producer-claims/1": "PASS",
+          "output-digest/1": "INCOMPLETE",
+          "output-limit/1": "INCOMPLETE",
+          "capabilities/1": "INCOMPLETE"
+        },
+        "cleanup/1": "INCOMPLETE"
+      },
+      "predicate_records": {
+        "contract/1": {
+          "check": "contract/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "request-binding/1": {
+          "check": "request-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "task-binding/1": {
+          "check": "task-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "placement/1": {
+          "check": "placement/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "input-digest/1": {
+          "check": "input-digest/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "egress-policy/1": {
+          "check": "egress-policy/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "lifecycle/1": {
+          "check": "lifecycle/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "producer-claims/1": {
+          "check": "producer-claims/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "output-digest/1": {
+          "check": "output-digest/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "artifact completeness",
+              "outcome": "PASS"
+            },
+            {
+              "predicate": "metadata/digest reconciliation",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "schema validation",
+              "status": "NOT_APPLICABLE",
+              "reason": "no schema obligation (D6-PER-PRED)"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "INCOMPLETE",
+          "note": "No artificial INCOMPLETE predicate is created by the absent schema; the check is INCOMPLETE because non-admitted context cannot establish success (\u00a711.0)."
+        },
+        "output-limit/1": {
+          "check": "output-limit/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "local maxima/artifactBytes/enforcement/range",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "provider stream completeness (trusted registry)",
+              "status": "CANNOT ESTABLISH SUCCESS (INCOMPLETE)"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "INCOMPLETE"
+        },
+        "capabilities/1": {
+          "check": "capabilities/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "descriptor schema/placement/egress/TTL",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "attestation normalization/assurance/termination",
+              "status": "CANNOT ESTABLISH SUCCESS (INCOMPLETE)"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "INCOMPLETE"
+        }
+      },
+      "cleanup_record": {
+        "check": "cleanup/1",
+        "scope": "cleanup",
+        "classification": "mixed",
+        "recorded_independent_outcome": "PASS",
+        "context_dependent_predicates": "CANNOT ESTABLISH SUCCESS",
+        "check_outcome": "INCOMPLETE",
+        "cleanupVerdict": "unknown"
+      },
+      "mandatory_limitations": [
+        {
+          "code": "fer.trust.verifier-context-missing"
+        },
+        {
+          "code": "fer.integrity.stream-completeness-unknown"
+        },
+        {
+          "code": "fer.integrity.cleanup-unconfirmed"
+        }
+      ],
+      "aggregation": {
+        "step7_literal": "INCOMPLETE",
+        "step7_owner_d7a2": "INCOMPLETE",
+        "s110_report_aggregate": "INCOMPLETE"
+      },
+      "serialization": {
+        "cleanupVerdict": "unknown",
+        "literal": {
+          "semantics": "literal",
+          "valid": false,
+          "errors": [
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "INCOMPLETE",
+          "cleanup_expected": "unknown"
+        },
+        "owner_d7a2": {
+          "semantics": "owner_d7a2",
+          "valid": false,
+          "errors": [
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "INCOMPLETE",
+          "cleanup_expected": "unknown"
+        },
+        "literal_candidates": {
+          "PASS": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "verdict 'PASS' != pipeline result 'INCOMPLETE'",
+              "PASS under non-admitted context is forbidden"
+            ],
+            "expected_verdict": "INCOMPLETE",
+            "cleanup_expected": "unknown"
+          },
+          "INCOMPLETE": {
+            "semantics": "literal",
+            "valid": true,
+            "errors": [],
+            "expected_verdict": "INCOMPLETE",
+            "cleanup_expected": "unknown"
+          },
+          "FAIL": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "verdict 'FAIL' != pipeline result 'INCOMPLETE'"
+            ],
+            "expected_verdict": "INCOMPLETE",
+            "cleanup_expected": "unknown"
+          }
+        },
+        "owner_d7a2_candidates": {
+          "PASS": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "verdict 'PASS' != pipeline result 'INCOMPLETE'",
+              "PASS under non-admitted context is forbidden"
+            ],
+            "expected_verdict": "INCOMPLETE",
+            "cleanup_expected": "unknown"
+          },
+          "INCOMPLETE": {
+            "semantics": "owner_d7a2",
+            "valid": true,
+            "errors": [],
+            "expected_verdict": "INCOMPLETE",
+            "cleanup_expected": "unknown"
+          },
+          "FAIL": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "verdict 'FAIL' != pipeline result 'INCOMPLETE'"
+            ],
+            "expected_verdict": "INCOMPLETE",
+            "cleanup_expected": "unknown"
+          }
+        }
+      },
+      "notes": "D6-PER-PRED: schema validation is N/A; independent artifact predicates stay independent."
+    },
+    {
+      "id": "CP-06",
+      "title": "O-16 with a schema obligation under ADMISSION_INCOMPLETE",
+      "admission": "ADMISSION_INCOMPLETE",
+      "valid_inventory": true,
+      "source_reachable": {
+        "flag": true,
+        "note": ""
+      },
+      "validity": "VALID",
+      "state": {
+        "execution_checks": {
+          "contract/1": "PASS",
+          "request-binding/1": "PASS",
+          "task-binding/1": "PASS",
+          "placement/1": "PASS",
+          "input-digest/1": "PASS",
+          "egress-policy/1": "PASS",
+          "lifecycle/1": "PASS",
+          "producer-claims/1": "PASS",
+          "output-digest/1": "INCOMPLETE",
+          "output-limit/1": "INCOMPLETE",
+          "capabilities/1": "INCOMPLETE"
+        },
+        "cleanup/1": "INCOMPLETE"
+      },
+      "predicate_records": {
+        "contract/1": {
+          "check": "contract/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "request-binding/1": {
+          "check": "request-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "task-binding/1": {
+          "check": "task-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "placement/1": {
+          "check": "placement/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "input-digest/1": {
+          "check": "input-digest/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "egress-policy/1": {
+          "check": "egress-policy/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "lifecycle/1": {
+          "check": "lifecycle/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "producer-claims/1": {
+          "check": "producer-claims/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "output-digest/1": {
+          "check": "output-digest/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "artifact completeness",
+              "outcome": "PASS"
+            },
+            {
+              "predicate": "metadata/digest reconciliation",
+              "outcome": "PASS"
+            },
+            {
+              "predicate": "UTF-8/JSON/duplicate-key parser checks",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "schema validation (schema present)",
+              "status": "NOT_EVALUATED (context prohibited)"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "INCOMPLETE"
+        },
+        "output-limit/1": {
+          "check": "output-limit/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "local maxima/artifactBytes/enforcement/range",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "provider stream completeness (trusted registry)",
+              "status": "CANNOT ESTABLISH SUCCESS (INCOMPLETE)"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "INCOMPLETE"
+        },
+        "capabilities/1": {
+          "check": "capabilities/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "descriptor schema/placement/egress/TTL",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "attestation normalization/assurance/termination",
+              "status": "CANNOT ESTABLISH SUCCESS (INCOMPLETE)"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "INCOMPLETE"
+        }
+      },
+      "cleanup_record": {
+        "check": "cleanup/1",
+        "scope": "cleanup",
+        "classification": "mixed",
+        "recorded_independent_outcome": "PASS",
+        "context_dependent_predicates": "CANNOT ESTABLISH SUCCESS",
+        "check_outcome": "INCOMPLETE",
+        "cleanupVerdict": "unknown"
+      },
+      "mandatory_limitations": [
+        {
+          "code": "fer.trust.verifier-context-missing"
+        },
+        {
+          "code": "fer.integrity.stream-completeness-unknown"
+        },
+        {
+          "code": "fer.integrity.cleanup-unconfirmed"
+        }
+      ],
+      "aggregation": {
+        "step7_literal": "INCOMPLETE",
+        "step7_owner_d7a2": "INCOMPLETE",
+        "s110_report_aggregate": "INCOMPLETE"
+      },
+      "serialization": {
+        "cleanupVerdict": "unknown",
+        "literal": {
+          "semantics": "literal",
+          "valid": false,
+          "errors": [
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "INCOMPLETE",
+          "cleanup_expected": "unknown"
+        },
+        "owner_d7a2": {
+          "semantics": "owner_d7a2",
+          "valid": false,
+          "errors": [
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "INCOMPLETE",
+          "cleanup_expected": "unknown"
+        },
+        "literal_candidates": {
+          "PASS": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "verdict 'PASS' != pipeline result 'INCOMPLETE'",
+              "PASS under non-admitted context is forbidden"
+            ],
+            "expected_verdict": "INCOMPLETE",
+            "cleanup_expected": "unknown"
+          },
+          "INCOMPLETE": {
+            "semantics": "literal",
+            "valid": true,
+            "errors": [],
+            "expected_verdict": "INCOMPLETE",
+            "cleanup_expected": "unknown"
+          },
+          "FAIL": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "verdict 'FAIL' != pipeline result 'INCOMPLETE'"
+            ],
+            "expected_verdict": "INCOMPLETE",
+            "cleanup_expected": "unknown"
+          }
+        },
+        "owner_d7a2_candidates": {
+          "PASS": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "verdict 'PASS' != pipeline result 'INCOMPLETE'",
+              "PASS under non-admitted context is forbidden"
+            ],
+            "expected_verdict": "INCOMPLETE",
+            "cleanup_expected": "unknown"
+          },
+          "INCOMPLETE": {
+            "semantics": "owner_d7a2",
+            "valid": true,
+            "errors": [],
+            "expected_verdict": "INCOMPLETE",
+            "cleanup_expected": "unknown"
+          },
+          "FAIL": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "verdict 'FAIL' != pipeline result 'INCOMPLETE'"
+            ],
+            "expected_verdict": "INCOMPLETE",
+            "cleanup_expected": "unknown"
+          }
+        }
+      },
+      "notes": "The schema-validation predicate remains context-dependent; the check outcome is the same as CP-05 but for a different predicate reason."
+    },
+    {
+      "id": "CP-07",
+      "title": "O-16 without schema under ADMISSION_FAIL, with D8-B2",
+      "admission": "ADMISSION_FAIL",
+      "valid_inventory": true,
+      "source_reachable": {
+        "flag": true,
+        "note": ""
+      },
+      "validity": "VALID",
+      "state": {
+        "execution_checks": {
+          "contract/1": "PASS",
+          "request-binding/1": "PASS",
+          "task-binding/1": "PASS",
+          "placement/1": "PASS",
+          "input-digest/1": "PASS",
+          "egress-policy/1": "PASS",
+          "lifecycle/1": "PASS",
+          "producer-claims/1": "PASS",
+          "output-digest/1": "PASS",
+          "output-limit/1": "FAIL",
+          "capabilities/1": "FAIL"
+        },
+        "cleanup/1": "FAIL"
+      },
+      "predicate_records": {
+        "contract/1": {
+          "check": "contract/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "request-binding/1": {
+          "check": "request-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "task-binding/1": {
+          "check": "task-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "placement/1": {
+          "check": "placement/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "input-digest/1": {
+          "check": "input-digest/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "egress-policy/1": {
+          "check": "egress-policy/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "lifecycle/1": {
+          "check": "lifecycle/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "producer-claims/1": {
+          "check": "producer-claims/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "output-digest/1": {
+          "check": "output-digest/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "O-16 independent part: exact artifact set, metadata/digests match",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "schema validation",
+              "status": "NOT_APPLICABLE",
+              "reason": "no schema obligation; no context-dependent predicate applies, so the D8-B2 exception retains O-16"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS",
+          "note": "Retained independent PASS is promoted to the check outcome only by the explicit \u00a711.0 output-digest exception (D8-B2)."
+        },
+        "output-limit/1": {
+          "check": "output-limit/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "local maxima/artifactBytes/enforcement/range",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "provider stream completeness (trusted registry)",
+              "status": "FORCED FAIL"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "FAIL"
+        },
+        "capabilities/1": {
+          "check": "capabilities/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "descriptor schema/placement/egress/TTL",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "attestation normalization/assurance/termination",
+              "status": "FORCED FAIL"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "FAIL"
+        }
+      },
+      "cleanup_record": {
+        "check": "cleanup/1",
+        "scope": "cleanup",
+        "classification": "mixed",
+        "recorded_independent_outcome": "FAIL",
+        "context_dependent_predicates": "FORCED FAIL",
+        "check_outcome": "FAIL",
+        "cleanupVerdict": "failed"
+      },
+      "mandatory_limitations": [
+        {
+          "code": "fer.trust.verifier-context-invalid"
+        },
+        {
+          "code": "fer.integrity.cleanup-failed"
+        }
+      ],
+      "aggregation": {
+        "step7_literal": "FAIL",
+        "step7_owner_d7a2": "FAIL",
+        "s110_report_aggregate": "FAIL"
+      },
+      "serialization": {
+        "cleanupVerdict": "failed",
+        "literal": {
+          "semantics": "literal",
+          "valid": false,
+          "errors": [
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "FAIL",
+          "cleanup_expected": "failed"
+        },
+        "owner_d7a2": {
+          "semantics": "owner_d7a2",
+          "valid": false,
+          "errors": [
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "FAIL",
+          "cleanup_expected": "failed"
+        },
+        "literal_candidates": {
+          "PASS": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "verdict 'PASS' != pipeline result 'FAIL'",
+              "PASS under non-admitted context is forbidden"
+            ],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "failed"
+          },
+          "INCOMPLETE": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "verdict 'INCOMPLETE' != pipeline result 'FAIL'"
+            ],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "failed"
+          },
+          "FAIL": {
+            "semantics": "literal",
+            "valid": true,
+            "errors": [],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "failed"
+          }
+        },
+        "owner_d7a2_candidates": {
+          "PASS": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "verdict 'PASS' != pipeline result 'FAIL'",
+              "PASS under non-admitted context is forbidden"
+            ],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "failed"
+          },
+          "INCOMPLETE": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "verdict 'INCOMPLETE' != pipeline result 'FAIL'"
+            ],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "failed"
+          },
+          "FAIL": {
+            "semantics": "owner_d7a2",
+            "valid": true,
+            "errors": [],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "failed"
+          }
+        }
+      },
+      "notes": "D5-YES witness: check-level output-digest/1 PASS coexists with report-level FAIL."
+    },
+    {
+      "id": "CP-08",
+      "title": "Any independent mandatory FAIL under ADMISSION_INCOMPLETE",
+      "admission": "ADMISSION_INCOMPLETE",
+      "valid_inventory": true,
+      "source_reachable": {
+        "flag": true,
+        "note": ""
+      },
+      "validity": "VALID",
+      "state": {
+        "execution_checks": {
+          "contract/1": "PASS",
+          "request-binding/1": "PASS",
+          "task-binding/1": "PASS",
+          "placement/1": "PASS",
+          "input-digest/1": "PASS",
+          "egress-policy/1": "PASS",
+          "lifecycle/1": "PASS",
+          "producer-claims/1": "FAIL",
+          "output-digest/1": "NOT_APPLICABLE",
+          "output-limit/1": "INCOMPLETE",
+          "capabilities/1": "INCOMPLETE"
+        },
+        "cleanup/1": "INCOMPLETE"
+      },
+      "predicate_records": {
+        "contract/1": {
+          "check": "contract/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "request-binding/1": {
+          "check": "request-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "task-binding/1": {
+          "check": "task-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "placement/1": {
+          "check": "placement/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "input-digest/1": {
+          "check": "input-digest/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "egress-policy/1": {
+          "check": "egress-policy/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "lifecycle/1": {
+          "check": "lifecycle/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "producer-claims/1": {
+          "check": "producer-claims/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "exit claim consistency",
+              "outcome": "FAIL"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "FAIL",
+          "check_outcome": "FAIL"
+        },
+        "output-digest/1": {
+          "check": "output-digest/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.3 independent rows",
+              "outcome": "NOT_APPLICABLE"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "\u00a711.3 O-05a-f/O-13 schema refs/O-14/O-15/O-16 schema validation",
+              "status": "NOT_EVALUATED (context prohibited)"
+            }
+          ],
+          "recorded_independent_outcome": "NOT_APPLICABLE",
+          "check_outcome": "NOT_APPLICABLE"
+        },
+        "output-limit/1": {
+          "check": "output-limit/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "local maxima/artifactBytes/enforcement/range",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "provider stream completeness (trusted registry)",
+              "status": "CANNOT ESTABLISH SUCCESS (INCOMPLETE)"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "INCOMPLETE"
+        },
+        "capabilities/1": {
+          "check": "capabilities/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "descriptor schema/placement/egress/TTL",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "attestation normalization/assurance/termination",
+              "status": "CANNOT ESTABLISH SUCCESS (INCOMPLETE)"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "INCOMPLETE"
+        }
+      },
+      "cleanup_record": {
+        "check": "cleanup/1",
+        "scope": "cleanup",
+        "classification": "mixed",
+        "recorded_independent_outcome": "PASS",
+        "context_dependent_predicates": "CANNOT ESTABLISH SUCCESS",
+        "check_outcome": "INCOMPLETE",
+        "cleanupVerdict": "unknown"
+      },
+      "mandatory_limitations": [
+        {
+          "code": "fer.trust.verifier-context-missing"
+        },
+        {
+          "code": "fer.trust.producer-claims-consistency-only"
+        },
+        {
+          "code": "fer.integrity.cleanup-unconfirmed"
+        }
+      ],
+      "aggregation": {
+        "step7_literal": "FAIL",
+        "step7_owner_d7a2": "FAIL",
+        "s110_report_aggregate": "FAIL"
+      },
+      "serialization": {
+        "cleanupVerdict": "unknown",
+        "literal": {
+          "semantics": "literal",
+          "valid": false,
+          "errors": [
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "FAIL",
+          "cleanup_expected": "unknown"
+        },
+        "owner_d7a2": {
+          "semantics": "owner_d7a2",
+          "valid": false,
+          "errors": [
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "FAIL",
+          "cleanup_expected": "unknown"
+        },
+        "literal_candidates": {
+          "PASS": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "verdict 'PASS' != pipeline result 'FAIL'",
+              "PASS under non-admitted context is forbidden"
+            ],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "unknown"
+          },
+          "INCOMPLETE": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "verdict 'INCOMPLETE' != pipeline result 'FAIL'"
+            ],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "unknown"
+          },
+          "FAIL": {
+            "semantics": "literal",
+            "valid": true,
+            "errors": [],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "unknown"
+          }
+        },
+        "owner_d7a2_candidates": {
+          "PASS": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "verdict 'PASS' != pipeline result 'FAIL'",
+              "PASS under non-admitted context is forbidden"
+            ],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "unknown"
+          },
+          "INCOMPLETE": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "verdict 'INCOMPLETE' != pipeline result 'FAIL'"
+            ],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "unknown"
+          },
+          "FAIL": {
+            "semantics": "owner_d7a2",
+            "valid": true,
+            "errors": [],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "unknown"
+          }
+        }
+      },
+      "notes": "FAIL dominates admission INCOMPLETE."
+    },
+    {
+      "id": "CP-09",
+      "title": "cleanup/1 FAIL under ADMISSION_INCOMPLETE",
+      "admission": "ADMISSION_INCOMPLETE",
+      "valid_inventory": true,
+      "source_reachable": {
+        "flag": true,
+        "note": ""
+      },
+      "validity": "VALID",
+      "state": {
+        "execution_checks": {
+          "contract/1": "PASS",
+          "request-binding/1": "PASS",
+          "task-binding/1": "PASS",
+          "placement/1": "PASS",
+          "input-digest/1": "PASS",
+          "egress-policy/1": "PASS",
+          "lifecycle/1": "PASS",
+          "producer-claims/1": "PASS",
+          "output-digest/1": "NOT_APPLICABLE",
+          "output-limit/1": "INCOMPLETE",
+          "capabilities/1": "INCOMPLETE"
+        },
+        "cleanup/1": "FAIL"
+      },
+      "predicate_records": {
+        "contract/1": {
+          "check": "contract/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "request-binding/1": {
+          "check": "request-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "task-binding/1": {
+          "check": "task-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "placement/1": {
+          "check": "placement/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "input-digest/1": {
+          "check": "input-digest/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "egress-policy/1": {
+          "check": "egress-policy/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "lifecycle/1": {
+          "check": "lifecycle/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "producer-claims/1": {
+          "check": "producer-claims/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "output-digest/1": {
+          "check": "output-digest/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "O-01",
+              "outcome": "NOT_APPLICABLE"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "schema validation",
+              "status": "NOT_APPLICABLE"
+            }
+          ],
+          "recorded_independent_outcome": "NOT_APPLICABLE",
+          "check_outcome": "NOT_APPLICABLE"
+        },
+        "output-limit/1": {
+          "check": "output-limit/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "local maxima/artifactBytes/enforcement/range",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "provider stream completeness (trusted registry)",
+              "status": "CANNOT ESTABLISH SUCCESS (INCOMPLETE)"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "INCOMPLETE"
+        },
+        "capabilities/1": {
+          "check": "capabilities/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "descriptor schema/placement/egress/TTL",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "attestation normalization/assurance/termination",
+              "status": "CANNOT ESTABLISH SUCCESS (INCOMPLETE)"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "INCOMPLETE"
+        }
+      },
+      "cleanup_record": {
+        "check": "cleanup/1",
+        "scope": "cleanup",
+        "classification": "mixed",
+        "recorded_independent_outcome": "FAIL",
+        "context_dependent_predicates": "CANNOT ESTABLISH SUCCESS",
+        "check_outcome": "FAIL",
+        "cleanupVerdict": "failed"
+      },
+      "mandatory_limitations": [
+        {
+          "code": "fer.trust.verifier-context-missing"
+        },
+        {
+          "code": "fer.integrity.stream-completeness-unknown"
+        },
+        {
+          "code": "fer.integrity.cleanup-failed"
+        }
+      ],
+      "aggregation": {
+        "step7_literal": "INCOMPLETE",
+        "step7_owner_d7a2": "INCOMPLETE",
+        "s110_report_aggregate": "INCOMPLETE"
+      },
+      "serialization": {
+        "cleanupVerdict": "failed",
+        "literal": {
+          "semantics": "literal",
+          "valid": false,
+          "errors": [
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "INCOMPLETE",
+          "cleanup_expected": "failed"
+        },
+        "owner_d7a2": {
+          "semantics": "owner_d7a2",
+          "valid": false,
+          "errors": [
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "INCOMPLETE",
+          "cleanup_expected": "failed"
+        },
+        "literal_candidates": {
+          "PASS": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "verdict 'PASS' != pipeline result 'INCOMPLETE'",
+              "PASS under non-admitted context is forbidden"
+            ],
+            "expected_verdict": "INCOMPLETE",
+            "cleanup_expected": "failed"
+          },
+          "INCOMPLETE": {
+            "semantics": "literal",
+            "valid": true,
+            "errors": [],
+            "expected_verdict": "INCOMPLETE",
+            "cleanup_expected": "failed"
+          },
+          "FAIL": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "verdict 'FAIL' != pipeline result 'INCOMPLETE'"
+            ],
+            "expected_verdict": "INCOMPLETE",
+            "cleanup_expected": "failed"
+          }
+        },
+        "owner_d7a2_candidates": {
+          "PASS": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "verdict 'PASS' != pipeline result 'INCOMPLETE'",
+              "PASS under non-admitted context is forbidden"
+            ],
+            "expected_verdict": "INCOMPLETE",
+            "cleanup_expected": "failed"
+          },
+          "INCOMPLETE": {
+            "semantics": "owner_d7a2",
+            "valid": true,
+            "errors": [],
+            "expected_verdict": "INCOMPLETE",
+            "cleanup_expected": "failed"
+          },
+          "FAIL": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "verdict 'FAIL' != pipeline result 'INCOMPLETE'"
+            ],
+            "expected_verdict": "INCOMPLETE",
+            "cleanup_expected": "failed"
+          }
+        }
+      },
+      "notes": "cleanupVerdict:'failed' remains separate: the execution verdict is INCOMPLETE, unchanged by cleanup."
+    },
+    {
+      "id": "CP-10",
+      "title": "Empty execution inventory",
+      "admission": "ADMITTED",
+      "valid_inventory": false,
+      "source_reachable": {
+        "flag": false,
+        "note": "\u00a711 requires exactly one check per inventory row; the owner non-empty constraint forbids an empty execution inventory."
+      },
+      "validity": "INVALID",
+      "state": {
+        "execution_checks": {},
+        "cleanup/1": "PASS"
+      },
+      "predicate_records": {},
+      "cleanup_record": {
+        "check": "cleanup/1",
+        "scope": "cleanup",
+        "check_outcome": "PASS",
+        "cleanupVerdict": "confirmed"
+      },
+      "mandatory_limitations": [],
+      "aggregation": {
+        "step7_literal": "PASS",
+        "step7_owner_d7a2": "UNDEFINED",
+        "step7_owner_d7a2_without_completeness_guard": "PASS",
+        "s110_report_aggregate": "NOT_DEFINED"
+      },
+      "serialization": {
+        "cleanupVerdict": "confirmed",
+        "literal": {
+          "semantics": "literal",
+          "valid": false,
+          "errors": [
+            "missing check ID(s): ['contract/1', 'request-binding/1', 'task-binding/1', 'placement/1', 'input-digest/1', 'egress-policy/1', 'lifecycle/1', 'producer-claims/1', 'output-digest/1', 'output-limit/1', 'capabilities/1']",
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "PASS",
+          "cleanup_expected": "confirmed"
+        },
+        "owner_d7a2": {
+          "semantics": "owner_d7a2",
+          "valid": false,
+          "errors": [
+            "missing check ID(s): ['contract/1', 'request-binding/1', 'task-binding/1', 'placement/1', 'input-digest/1', 'egress-policy/1', 'lifecycle/1', 'producer-claims/1', 'output-digest/1', 'output-limit/1', 'capabilities/1']",
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "UNDEFINED",
+          "cleanup_expected": "confirmed"
+        },
+        "literal_candidates": {
+          "PASS": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "missing check ID(s): ['contract/1', 'request-binding/1', 'task-binding/1', 'placement/1', 'input-digest/1', 'egress-policy/1', 'lifecycle/1', 'producer-claims/1', 'output-digest/1', 'output-limit/1', 'capabilities/1']"
+            ],
+            "expected_verdict": "PASS",
+            "cleanup_expected": "confirmed"
+          },
+          "INCOMPLETE": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "missing check ID(s): ['contract/1', 'request-binding/1', 'task-binding/1', 'placement/1', 'input-digest/1', 'egress-policy/1', 'lifecycle/1', 'producer-claims/1', 'output-digest/1', 'output-limit/1', 'capabilities/1']",
+              "verdict 'INCOMPLETE' != pipeline result 'PASS'"
+            ],
+            "expected_verdict": "PASS",
+            "cleanup_expected": "confirmed"
+          },
+          "FAIL": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "missing check ID(s): ['contract/1', 'request-binding/1', 'task-binding/1', 'placement/1', 'input-digest/1', 'egress-policy/1', 'lifecycle/1', 'producer-claims/1', 'output-digest/1', 'output-limit/1', 'capabilities/1']",
+              "verdict 'FAIL' != pipeline result 'PASS'"
+            ],
+            "expected_verdict": "PASS",
+            "cleanup_expected": "confirmed"
+          }
+        },
+        "owner_d7a2_candidates": {
+          "PASS": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "missing check ID(s): ['contract/1', 'request-binding/1', 'task-binding/1', 'placement/1', 'input-digest/1', 'egress-policy/1', 'lifecycle/1', 'producer-claims/1', 'output-digest/1', 'output-limit/1', 'capabilities/1']",
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "confirmed"
+          },
+          "INCOMPLETE": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "missing check ID(s): ['contract/1', 'request-binding/1', 'task-binding/1', 'placement/1', 'input-digest/1', 'egress-policy/1', 'lifecycle/1', 'producer-claims/1', 'output-digest/1', 'output-limit/1', 'capabilities/1']",
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "confirmed"
+          },
+          "FAIL": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "missing check ID(s): ['contract/1', 'request-binding/1', 'task-binding/1', 'placement/1', 'input-digest/1', 'egress-policy/1', 'lifecycle/1', 'producer-claims/1', 'output-digest/1', 'output-limit/1', 'capabilities/1']",
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "confirmed"
+          }
+        }
+      },
+      "notes": "Step 7 alone yields a VACUOUS PASS (all checks PASS vacuously + admitted). It is not accepted: the report is invalid for missing inventory IDs (\u00a711) and violates the owner non-empty constraint. The unguarded D7-A2 reading would also vacuously PASS, which is exactly why the owner non-empty constraint and the completeness precondition are required."
+    },
+    {
+      "id": "ADV-01",
+      "title": "Invalid inventory: capabilities/1 missing, output-digest/1 N/A, all others PASS",
+      "admission": "ADMITTED",
+      "valid_inventory": true,
+      "source_reachable": {
+        "flag": false,
+        "note": "missing required check ID; rejected by \u00a711 before any aggregate is valid"
+      },
+      "validity": "INVALID",
+      "state": {
+        "execution_checks": {
+          "contract/1": "PASS",
+          "request-binding/1": "PASS",
+          "task-binding/1": "PASS",
+          "placement/1": "PASS",
+          "input-digest/1": "PASS",
+          "egress-policy/1": "PASS",
+          "lifecycle/1": "PASS",
+          "producer-claims/1": "PASS",
+          "output-digest/1": "NOT_APPLICABLE",
+          "output-limit/1": "PASS"
+        },
+        "cleanup/1": "PASS"
+      },
+      "predicate_records": {
+        "contract/1": {
+          "check": "contract/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "request-binding/1": {
+          "check": "request-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "task-binding/1": {
+          "check": "task-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "placement/1": {
+          "check": "placement/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "input-digest/1": {
+          "check": "input-digest/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "egress-policy/1": {
+          "check": "egress-policy/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "lifecycle/1": {
+          "check": "lifecycle/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "producer-claims/1": {
+          "check": "producer-claims/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "output-digest/1": {
+          "check": "output-digest/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.3 independent rows",
+              "outcome": "NOT_APPLICABLE"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "\u00a711.3 O-05a-f/O-13 schema refs/O-14/O-15/O-16 schema validation",
+              "status": "EVALUATED"
+            }
+          ],
+          "recorded_independent_outcome": "NOT_APPLICABLE",
+          "check_outcome": "NOT_APPLICABLE"
+        },
+        "output-limit/1": {
+          "check": "output-limit/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "local maxima/artifactBytes/enforcement/range",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "provider stream completeness (trusted registry)",
+              "status": "EVALUATED"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        }
+      },
+      "cleanup_record": {
+        "check": "cleanup/1",
+        "scope": "cleanup",
+        "classification": "mixed",
+        "recorded_independent_outcome": "PASS",
+        "context_dependent_predicates": "EVALUATED",
+        "check_outcome": "PASS",
+        "cleanupVerdict": "confirmed"
+      },
+      "mandatory_limitations": [],
+      "aggregation": {
+        "step7_literal": "UNDEFINED",
+        "step7_owner_d7a2": "UNDEFINED",
+        "s110_report_aggregate": "NOT_DEFINED"
+      },
+      "serialization": {
+        "cleanupVerdict": "confirmed",
+        "literal": {
+          "semantics": "literal",
+          "valid": false,
+          "errors": [
+            "missing check ID(s): ['capabilities/1']",
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "UNDEFINED",
+          "cleanup_expected": "confirmed"
+        },
+        "owner_d7a2": {
+          "semantics": "owner_d7a2",
+          "valid": false,
+          "errors": [
+            "missing check ID(s): ['capabilities/1']",
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "UNDEFINED",
+          "cleanup_expected": "confirmed"
+        },
+        "literal_candidates": {
+          "PASS": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "missing check ID(s): ['capabilities/1']",
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "confirmed"
+          },
+          "INCOMPLETE": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "missing check ID(s): ['capabilities/1']",
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "confirmed"
+          },
+          "FAIL": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "missing check ID(s): ['capabilities/1']",
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "confirmed"
+          }
+        },
+        "owner_d7a2_candidates": {
+          "PASS": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "missing check ID(s): ['capabilities/1']",
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "confirmed"
+          },
+          "INCOMPLETE": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "missing check ID(s): ['capabilities/1']",
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "confirmed"
+          },
+          "FAIL": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "missing check ID(s): ['capabilities/1']",
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "confirmed"
+          }
+        }
+      },
+      "notes": "Literal step 7 is UNDEFINED and D7-A2 (with its completeness precondition) is UNDEFINED; no completion may launder it. \u00a711 requires rejection."
+    },
+    {
+      "id": "ADV-02",
+      "title": "Invalid inventory: capabilities/1 NOT_APPLICABLE (N/A is O-01/output-digest only)",
+      "admission": "ADMITTED",
+      "valid_inventory": true,
+      "source_reachable": {
+        "flag": false,
+        "note": "NOT_APPLICABLE is permitted only for output-digest/1 under O-01 (\u00a711, \u00a711.3)"
+      },
+      "validity": "INVALID",
+      "state": {
+        "execution_checks": {
+          "contract/1": "PASS",
+          "request-binding/1": "PASS",
+          "task-binding/1": "PASS",
+          "placement/1": "PASS",
+          "input-digest/1": "PASS",
+          "egress-policy/1": "PASS",
+          "lifecycle/1": "PASS",
+          "producer-claims/1": "PASS",
+          "output-digest/1": "PASS",
+          "output-limit/1": "PASS",
+          "capabilities/1": "NOT_APPLICABLE"
+        },
+        "cleanup/1": "PASS"
+      },
+      "predicate_records": {
+        "contract/1": {
+          "check": "contract/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "request-binding/1": {
+          "check": "request-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "task-binding/1": {
+          "check": "task-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "placement/1": {
+          "check": "placement/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "input-digest/1": {
+          "check": "input-digest/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "egress-policy/1": {
+          "check": "egress-policy/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "lifecycle/1": {
+          "check": "lifecycle/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "producer-claims/1": {
+          "check": "producer-claims/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "output-digest/1": {
+          "check": "output-digest/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.3 independent rows",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "\u00a711.3 O-05a-f/O-13 schema refs/O-14/O-15/O-16 schema validation",
+              "status": "EVALUATED"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "output-limit/1": {
+          "check": "output-limit/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "local maxima/artifactBytes/enforcement/range",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "provider stream completeness (trusted registry)",
+              "status": "EVALUATED"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "capabilities/1": {
+          "check": "capabilities/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "descriptor schema/placement/egress/TTL",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "attestation normalization/assurance/termination",
+              "status": "EVALUATED"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "NOT_APPLICABLE"
+        }
+      },
+      "cleanup_record": {
+        "check": "cleanup/1",
+        "scope": "cleanup",
+        "classification": "mixed",
+        "recorded_independent_outcome": "PASS",
+        "context_dependent_predicates": "EVALUATED",
+        "check_outcome": "PASS",
+        "cleanupVerdict": "confirmed"
+      },
+      "mandatory_limitations": [],
+      "aggregation": {
+        "step7_literal": "UNDEFINED",
+        "step7_owner_d7a2": "UNDEFINED",
+        "s110_report_aggregate": "NOT_DEFINED"
+      },
+      "serialization": {
+        "cleanupVerdict": "confirmed",
+        "literal": {
+          "semantics": "literal",
+          "valid": false,
+          "errors": [
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "UNDEFINED",
+          "cleanup_expected": "confirmed"
+        },
+        "owner_d7a2": {
+          "semantics": "owner_d7a2",
+          "valid": false,
+          "errors": [
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "UNDEFINED",
+          "cleanup_expected": "confirmed"
+        },
+        "literal_candidates": {
+          "PASS": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "confirmed"
+          },
+          "INCOMPLETE": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "confirmed"
+          },
+          "FAIL": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "confirmed"
+          }
+        },
+        "owner_d7a2_candidates": {
+          "PASS": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "confirmed"
+          },
+          "INCOMPLETE": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "confirmed"
+          },
+          "FAIL": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "confirmed"
+          }
+        }
+      },
+      "notes": "Literal step 7 is UNDEFINED. This is a serialization-boundary undefined intermediate that must be rejected, not completed."
+    },
+    {
+      "id": "ADV-03",
+      "title": "Mid-verification context mutation",
+      "admission": "MUTATION",
+      "valid_inventory": true,
+      "source_reachable": {
+        "flag": true,
+        "note": "\u00a72.1/\u00a710.1 step 4 mutation abort"
+      },
+      "validity": "VALID",
+      "state": {
+        "execution_checks": {
+          "contract/1": "FAIL",
+          "request-binding/1": "FAIL",
+          "task-binding/1": "FAIL",
+          "placement/1": "FAIL",
+          "input-digest/1": "FAIL",
+          "egress-policy/1": "FAIL",
+          "lifecycle/1": "FAIL",
+          "producer-claims/1": "FAIL",
+          "output-digest/1": "FAIL",
+          "output-limit/1": "FAIL",
+          "capabilities/1": "FAIL"
+        },
+        "cleanup/1": "FAIL"
+      },
+      "predicate_records": {
+        "contract/1": {
+          "check": "contract/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "FAIL"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "FAIL",
+          "check_outcome": "FAIL"
+        },
+        "request-binding/1": {
+          "check": "request-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "FAIL"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "FAIL",
+          "check_outcome": "FAIL"
+        },
+        "task-binding/1": {
+          "check": "task-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "FAIL"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "FAIL",
+          "check_outcome": "FAIL"
+        },
+        "placement/1": {
+          "check": "placement/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "FAIL"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "FAIL",
+          "check_outcome": "FAIL"
+        },
+        "input-digest/1": {
+          "check": "input-digest/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "FAIL"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "FAIL",
+          "check_outcome": "FAIL"
+        },
+        "egress-policy/1": {
+          "check": "egress-policy/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "FAIL"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "FAIL",
+          "check_outcome": "FAIL"
+        },
+        "lifecycle/1": {
+          "check": "lifecycle/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "FAIL"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "FAIL",
+          "check_outcome": "FAIL"
+        },
+        "producer-claims/1": {
+          "check": "producer-claims/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "FAIL"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "FAIL",
+          "check_outcome": "FAIL"
+        },
+        "output-digest/1": {
+          "check": "output-digest/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.3 independent rows",
+              "outcome": "FAIL"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "\u00a711.3 O-05a-f/O-13 schema refs/O-14/O-15/O-16 schema validation",
+              "status": "NOT_EVALUATED (context prohibited)"
+            }
+          ],
+          "recorded_independent_outcome": "FAIL",
+          "check_outcome": "FAIL"
+        },
+        "output-limit/1": {
+          "check": "output-limit/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "local maxima/artifactBytes/enforcement/range",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "provider stream completeness (trusted registry)",
+              "status": "DISCARDED (mutation)"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "FAIL"
+        },
+        "capabilities/1": {
+          "check": "capabilities/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "descriptor schema/placement/egress/TTL",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "attestation normalization/assurance/termination",
+              "status": "DISCARDED (mutation)"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "FAIL"
+        }
+      },
+      "cleanup_record": {
+        "check": "cleanup/1",
+        "scope": "cleanup",
+        "classification": "mixed",
+        "recorded_independent_outcome": "FAIL",
+        "context_dependent_predicates": "FORCED FAIL",
+        "check_outcome": "FAIL",
+        "cleanupVerdict": "failed"
+      },
+      "mandatory_limitations": [
+        {
+          "code": "fer.trust.context-mutation"
+        },
+        {
+          "code": "fer.integrity.cleanup-failed"
+        }
+      ],
+      "aggregation": {
+        "step7_literal": "FAIL",
+        "step7_owner_d7a2": "FAIL",
+        "s110_report_aggregate": "FAIL"
+      },
+      "serialization": {
+        "cleanupVerdict": "failed",
+        "literal": {
+          "semantics": "literal",
+          "valid": false,
+          "errors": [
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "FAIL",
+          "cleanup_expected": "failed"
+        },
+        "owner_d7a2": {
+          "semantics": "owner_d7a2",
+          "valid": false,
+          "errors": [
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "FAIL",
+          "cleanup_expected": "failed"
+        },
+        "literal_candidates": {
+          "PASS": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "verdict 'PASS' != pipeline result 'FAIL'",
+              "PASS under non-admitted context is forbidden"
+            ],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "failed"
+          },
+          "INCOMPLETE": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "verdict 'INCOMPLETE' != pipeline result 'FAIL'"
+            ],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "failed"
+          },
+          "FAIL": {
+            "semantics": "literal",
+            "valid": true,
+            "errors": [],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "failed"
+          }
+        },
+        "owner_d7a2_candidates": {
+          "PASS": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "verdict 'PASS' != pipeline result 'FAIL'",
+              "PASS under non-admitted context is forbidden"
+            ],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "failed"
+          },
+          "INCOMPLETE": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "verdict 'INCOMPLETE' != pipeline result 'FAIL'"
+            ],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "failed"
+          },
+          "FAIL": {
+            "semantics": "owner_d7a2",
+            "valid": true,
+            "errors": [],
+            "expected_verdict": "FAIL",
+            "cleanup_expected": "failed"
+          }
+        }
+      },
+      "notes": "All checks FAIL; branch 1 applies; evidence discarded."
+    },
+    {
+      "id": "ADV-04",
+      "title": "Unreachable abstraction: ADMISSION_FAIL with all 11 execution checks PASS",
+      "admission": "ADMISSION_FAIL",
+      "valid_inventory": true,
+      "source_reachable": {
+        "flag": false,
+        "note": "output-limit/1, capabilities/1 and cleanup/1 are forced FAIL under ADMISSION_FAIL; this state is an abstraction artifact, not source-reachable."
+      },
+      "validity": "UNREACHABLE",
+      "state": {
+        "execution_checks": {
+          "contract/1": "PASS",
+          "request-binding/1": "PASS",
+          "task-binding/1": "PASS",
+          "placement/1": "PASS",
+          "input-digest/1": "PASS",
+          "egress-policy/1": "PASS",
+          "lifecycle/1": "PASS",
+          "producer-claims/1": "PASS",
+          "output-digest/1": "PASS",
+          "output-limit/1": "PASS",
+          "capabilities/1": "PASS"
+        },
+        "cleanup/1": "PASS"
+      },
+      "predicate_records": {
+        "contract/1": {
+          "check": "contract/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "request-binding/1": {
+          "check": "request-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "task-binding/1": {
+          "check": "task-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "placement/1": {
+          "check": "placement/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "input-digest/1": {
+          "check": "input-digest/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "egress-policy/1": {
+          "check": "egress-policy/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "lifecycle/1": {
+          "check": "lifecycle/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "producer-claims/1": {
+          "check": "producer-claims/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "output-digest/1": {
+          "check": "output-digest/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.3 independent rows",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "\u00a711.3 O-05a-f/O-13 schema refs/O-14/O-15/O-16 schema validation",
+              "status": "NOT_EVALUATED (context prohibited)"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "output-limit/1": {
+          "check": "output-limit/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "local maxima/artifactBytes/enforcement/range",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "provider stream completeness (trusted registry)",
+              "status": "FORCED FAIL"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "capabilities/1": {
+          "check": "capabilities/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "descriptor schema/placement/egress/TTL",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "attestation normalization/assurance/termination",
+              "status": "FORCED FAIL"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        }
+      },
+      "cleanup_record": {
+        "check": "cleanup/1",
+        "scope": "cleanup",
+        "classification": "mixed",
+        "recorded_independent_outcome": "PASS",
+        "context_dependent_predicates": "FORCED FAIL",
+        "check_outcome": "PASS",
+        "cleanupVerdict": "confirmed"
+      },
+      "mandatory_limitations": [],
+      "aggregation": {
+        "step7_literal": "UNDEFINED",
+        "step7_owner_d7a2": "UNDEFINED",
+        "s110_report_aggregate": "FAIL"
+      },
+      "serialization": {
+        "cleanupVerdict": "confirmed",
+        "literal": {
+          "semantics": "literal",
+          "valid": false,
+          "errors": [
+            "verdict None is not in ExecutionVerdict",
+            "confirmed cleanup under non-admitted context is forbidden"
+          ],
+          "expected_verdict": "UNDEFINED",
+          "cleanup_expected": "confirmed"
+        },
+        "owner_d7a2": {
+          "semantics": "owner_d7a2",
+          "valid": false,
+          "errors": [
+            "verdict None is not in ExecutionVerdict",
+            "confirmed cleanup under non-admitted context is forbidden"
+          ],
+          "expected_verdict": "UNDEFINED",
+          "cleanup_expected": "confirmed"
+        },
+        "literal_candidates": {
+          "PASS": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)",
+              "PASS under non-admitted context is forbidden",
+              "confirmed cleanup under non-admitted context is forbidden"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "confirmed"
+          },
+          "INCOMPLETE": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)",
+              "confirmed cleanup under non-admitted context is forbidden"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "confirmed"
+          },
+          "FAIL": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)",
+              "confirmed cleanup under non-admitted context is forbidden"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "confirmed"
+          }
+        },
+        "owner_d7a2_candidates": {
+          "PASS": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)",
+              "PASS under non-admitted context is forbidden",
+              "confirmed cleanup under non-admitted context is forbidden"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "confirmed"
+          },
+          "INCOMPLETE": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)",
+              "confirmed cleanup under non-admitted context is forbidden"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "confirmed"
+          },
+          "FAIL": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)",
+              "confirmed cleanup under non-admitted context is forbidden"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "confirmed"
+          }
+        }
+      },
+      "notes": "Literal step 7 is UNDEFINED here (guard fails), but the state cannot occur; this is why W6 must be re-evaluated with the full inventory."
+    },
+    {
+      "id": "ADV-05",
+      "title": "Unreachable abstraction: ADMISSION_INCOMPLETE with all 11 execution checks PASS",
+      "admission": "ADMISSION_INCOMPLETE",
+      "valid_inventory": true,
+      "source_reachable": {
+        "flag": false,
+        "note": "output-limit/1 and capabilities/1 cannot be PASS under ADMISSION_INCOMPLETE (\u00a711.0)."
+      },
+      "validity": "UNREACHABLE",
+      "state": {
+        "execution_checks": {
+          "contract/1": "PASS",
+          "request-binding/1": "PASS",
+          "task-binding/1": "PASS",
+          "placement/1": "PASS",
+          "input-digest/1": "PASS",
+          "egress-policy/1": "PASS",
+          "lifecycle/1": "PASS",
+          "producer-claims/1": "PASS",
+          "output-digest/1": "PASS",
+          "output-limit/1": "PASS",
+          "capabilities/1": "PASS"
+        },
+        "cleanup/1": "INCOMPLETE"
+      },
+      "predicate_records": {
+        "contract/1": {
+          "check": "contract/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "request-binding/1": {
+          "check": "request-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "task-binding/1": {
+          "check": "task-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "placement/1": {
+          "check": "placement/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "input-digest/1": {
+          "check": "input-digest/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "egress-policy/1": {
+          "check": "egress-policy/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "lifecycle/1": {
+          "check": "lifecycle/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "producer-claims/1": {
+          "check": "producer-claims/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "output-digest/1": {
+          "check": "output-digest/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.3 independent rows",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "\u00a711.3 O-05a-f/O-13 schema refs/O-14/O-15/O-16 schema validation",
+              "status": "NOT_EVALUATED (context prohibited)"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "output-limit/1": {
+          "check": "output-limit/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "local maxima/artifactBytes/enforcement/range",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "provider stream completeness (trusted registry)",
+              "status": "CANNOT ESTABLISH SUCCESS (INCOMPLETE)"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "capabilities/1": {
+          "check": "capabilities/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "descriptor schema/placement/egress/TTL",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "attestation normalization/assurance/termination",
+              "status": "CANNOT ESTABLISH SUCCESS (INCOMPLETE)"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        }
+      },
+      "cleanup_record": {
+        "check": "cleanup/1",
+        "scope": "cleanup",
+        "classification": "mixed",
+        "recorded_independent_outcome": "PASS",
+        "context_dependent_predicates": "CANNOT ESTABLISH SUCCESS",
+        "check_outcome": "INCOMPLETE",
+        "cleanupVerdict": "unknown"
+      },
+      "mandatory_limitations": [],
+      "aggregation": {
+        "step7_literal": "UNDEFINED",
+        "step7_owner_d7a2": "UNDEFINED",
+        "s110_report_aggregate": "INCOMPLETE"
+      },
+      "serialization": {
+        "cleanupVerdict": "unknown",
+        "literal": {
+          "semantics": "literal",
+          "valid": false,
+          "errors": [
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "UNDEFINED",
+          "cleanup_expected": "unknown"
+        },
+        "owner_d7a2": {
+          "semantics": "owner_d7a2",
+          "valid": false,
+          "errors": [
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "UNDEFINED",
+          "cleanup_expected": "unknown"
+        },
+        "literal_candidates": {
+          "PASS": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)",
+              "PASS under non-admitted context is forbidden"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "unknown"
+          },
+          "INCOMPLETE": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "unknown"
+          },
+          "FAIL": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "unknown"
+          }
+        },
+        "owner_d7a2_candidates": {
+          "PASS": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)",
+              "PASS under non-admitted context is forbidden"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "unknown"
+          },
+          "INCOMPLETE": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "unknown"
+          },
+          "FAIL": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "unknown"
+          }
+        }
+      },
+      "notes": "Literal step 7 is UNDEFINED here; the full inventory makes it unreachable."
+    },
+    {
+      "id": "ADV-06",
+      "title": "CP-01 with cleanup/1 FAIL: execution aggregation unchanged",
+      "admission": "ADMITTED",
+      "valid_inventory": true,
+      "source_reachable": {
+        "flag": true,
+        "note": ""
+      },
+      "validity": "VALID",
+      "state": {
+        "execution_checks": {
+          "contract/1": "PASS",
+          "request-binding/1": "PASS",
+          "task-binding/1": "PASS",
+          "placement/1": "PASS",
+          "input-digest/1": "PASS",
+          "egress-policy/1": "PASS",
+          "lifecycle/1": "PASS",
+          "producer-claims/1": "PASS",
+          "output-digest/1": "NOT_APPLICABLE",
+          "output-limit/1": "PASS",
+          "capabilities/1": "PASS"
+        },
+        "cleanup/1": "FAIL"
+      },
+      "predicate_records": {
+        "contract/1": {
+          "check": "contract/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "request-binding/1": {
+          "check": "request-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "task-binding/1": {
+          "check": "task-binding/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "placement/1": {
+          "check": "placement/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "input-digest/1": {
+          "check": "input-digest/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "egress-policy/1": {
+          "check": "egress-policy/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "lifecycle/1": {
+          "check": "lifecycle/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "producer-claims/1": {
+          "check": "producer-claims/1",
+          "classification": "context-independent",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.0 row: mandatory predicates",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "output-digest/1": {
+          "check": "output-digest/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "\u00a711.3 independent rows",
+              "outcome": "NOT_APPLICABLE"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "\u00a711.3 O-05a-f/O-13 schema refs/O-14/O-15/O-16 schema validation",
+              "status": "EVALUATED"
+            }
+          ],
+          "recorded_independent_outcome": "NOT_APPLICABLE",
+          "check_outcome": "NOT_APPLICABLE"
+        },
+        "output-limit/1": {
+          "check": "output-limit/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "local maxima/artifactBytes/enforcement/range",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "provider stream completeness (trusted registry)",
+              "status": "EVALUATED"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        },
+        "capabilities/1": {
+          "check": "capabilities/1",
+          "classification": "mixed",
+          "independent_predicates": [
+            {
+              "predicate": "descriptor schema/placement/egress/TTL",
+              "outcome": "PASS"
+            }
+          ],
+          "context_dependent_predicates": [
+            {
+              "predicate": "attestation normalization/assurance/termination",
+              "status": "EVALUATED"
+            }
+          ],
+          "recorded_independent_outcome": "PASS",
+          "check_outcome": "PASS"
+        }
+      },
+      "cleanup_record": {
+        "check": "cleanup/1",
+        "scope": "cleanup",
+        "classification": "mixed",
+        "recorded_independent_outcome": "FAIL",
+        "context_dependent_predicates": "EVALUATED",
+        "check_outcome": "FAIL",
+        "cleanupVerdict": "failed"
+      },
+      "mandatory_limitations": [
+        {
+          "code": "fer.integrity.cleanup-failed"
+        }
+      ],
+      "aggregation": {
+        "step7_literal": "UNDEFINED",
+        "step7_owner_d7a2": "PASS",
+        "s110_report_aggregate": "NOT_DEFINED"
+      },
+      "serialization": {
+        "cleanupVerdict": "failed",
+        "literal": {
+          "semantics": "literal",
+          "valid": false,
+          "errors": [
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "UNDEFINED",
+          "cleanup_expected": "failed"
+        },
+        "owner_d7a2": {
+          "semantics": "owner_d7a2",
+          "valid": false,
+          "errors": [
+            "verdict None is not in ExecutionVerdict"
+          ],
+          "expected_verdict": "PASS",
+          "cleanup_expected": "failed"
+        },
+        "literal_candidates": {
+          "PASS": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "failed"
+          },
+          "INCOMPLETE": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "failed"
+          },
+          "FAIL": {
+            "semantics": "literal",
+            "valid": false,
+            "errors": [
+              "\u00a710.1 step 7 yields no verdict (UNDEFINED); every serialized verdict disagrees with the pipeline and the report MUST be rejected (\u00a710.1 step 8)"
+            ],
+            "expected_verdict": "UNDEFINED",
+            "cleanup_expected": "failed"
+          }
+        },
+        "owner_d7a2_candidates": {
+          "PASS": {
+            "semantics": "owner_d7a2",
+            "valid": true,
+            "errors": [],
+            "expected_verdict": "PASS",
+            "cleanup_expected": "failed"
+          },
+          "INCOMPLETE": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "verdict 'INCOMPLETE' != pipeline result 'PASS'"
+            ],
+            "expected_verdict": "PASS",
+            "cleanup_expected": "failed"
+          },
+          "FAIL": {
+            "semantics": "owner_d7a2",
+            "valid": false,
+            "errors": [
+              "verdict 'FAIL' != pipeline result 'PASS'"
+            ],
+            "expected_verdict": "PASS",
+            "cleanup_expected": "failed"
+          }
+        }
+      },
+      "notes": "Execution verdict is the same as CP-01 (literal UNDEFINED / owner PASS); cleanupVerdict changes to failed. Cleanup is not part of execution aggregation."
+    }
+  ],
+  "cp_summary": {
+    "CP-01": {
+      "admission": "ADMITTED",
+      "step7_literal": "UNDEFINED",
+      "s110": "NOT_DEFINED",
+      "step7_owner_d7a2": "PASS",
+      "literal_serializable_verdicts": [],
+      "owner_serializable_verdicts": [
+        "PASS"
+      ],
+      "cleanupVerdict": "confirmed"
+    },
+    "CP-02": {
+      "admission": "ADMITTED",
+      "step7_literal": "FAIL",
+      "s110": "NOT_DEFINED",
+      "step7_owner_d7a2": "FAIL",
+      "literal_serializable_verdicts": [
+        "FAIL"
+      ],
+      "owner_serializable_verdicts": [
+        "FAIL"
+      ],
+      "cleanupVerdict": "confirmed"
+    },
+    "CP-03": {
+      "admission": "ADMISSION_INCOMPLETE",
+      "step7_literal": "INCOMPLETE",
+      "s110": "INCOMPLETE",
+      "step7_owner_d7a2": "INCOMPLETE",
+      "literal_serializable_verdicts": [
+        "INCOMPLETE"
+      ],
+      "owner_serializable_verdicts": [
+        "INCOMPLETE"
+      ],
+      "cleanupVerdict": "unknown"
+    },
+    "CP-04": {
+      "admission": "ADMISSION_FAIL",
+      "step7_literal": "FAIL",
+      "s110": "FAIL",
+      "step7_owner_d7a2": "FAIL",
+      "literal_serializable_verdicts": [
+        "FAIL"
+      ],
+      "owner_serializable_verdicts": [
+        "FAIL"
+      ],
+      "cleanupVerdict": "failed"
+    },
+    "CP-05": {
+      "admission": "ADMISSION_INCOMPLETE",
+      "step7_literal": "INCOMPLETE",
+      "s110": "INCOMPLETE",
+      "step7_owner_d7a2": "INCOMPLETE",
+      "literal_serializable_verdicts": [
+        "INCOMPLETE"
+      ],
+      "owner_serializable_verdicts": [
+        "INCOMPLETE"
+      ],
+      "cleanupVerdict": "unknown"
+    },
+    "CP-06": {
+      "admission": "ADMISSION_INCOMPLETE",
+      "step7_literal": "INCOMPLETE",
+      "s110": "INCOMPLETE",
+      "step7_owner_d7a2": "INCOMPLETE",
+      "literal_serializable_verdicts": [
+        "INCOMPLETE"
+      ],
+      "owner_serializable_verdicts": [
+        "INCOMPLETE"
+      ],
+      "cleanupVerdict": "unknown"
+    },
+    "CP-07": {
+      "admission": "ADMISSION_FAIL",
+      "step7_literal": "FAIL",
+      "s110": "FAIL",
+      "step7_owner_d7a2": "FAIL",
+      "literal_serializable_verdicts": [
+        "FAIL"
+      ],
+      "owner_serializable_verdicts": [
+        "FAIL"
+      ],
+      "cleanupVerdict": "failed"
+    },
+    "CP-08": {
+      "admission": "ADMISSION_INCOMPLETE",
+      "step7_literal": "FAIL",
+      "s110": "FAIL",
+      "step7_owner_d7a2": "FAIL",
+      "literal_serializable_verdicts": [
+        "FAIL"
+      ],
+      "owner_serializable_verdicts": [
+        "FAIL"
+      ],
+      "cleanupVerdict": "unknown"
+    },
+    "CP-09": {
+      "admission": "ADMISSION_INCOMPLETE",
+      "step7_literal": "INCOMPLETE",
+      "s110": "INCOMPLETE",
+      "step7_owner_d7a2": "INCOMPLETE",
+      "literal_serializable_verdicts": [
+        "INCOMPLETE"
+      ],
+      "owner_serializable_verdicts": [
+        "INCOMPLETE"
+      ],
+      "cleanupVerdict": "failed"
+    },
+    "CP-10": {
+      "admission": "ADMITTED",
+      "step7_literal": "PASS",
+      "s110": "NOT_DEFINED",
+      "step7_owner_d7a2": "UNDEFINED",
+      "literal_serializable_verdicts": [],
+      "owner_serializable_verdicts": [],
+      "cleanupVerdict": "confirmed"
+    },
+    "ADV-01": {
+      "admission": "ADMITTED",
+      "step7_literal": "UNDEFINED",
+      "s110": "NOT_DEFINED",
+      "step7_owner_d7a2": "UNDEFINED",
+      "literal_serializable_verdicts": [],
+      "owner_serializable_verdicts": [],
+      "cleanupVerdict": "confirmed"
+    },
+    "ADV-02": {
+      "admission": "ADMITTED",
+      "step7_literal": "UNDEFINED",
+      "s110": "NOT_DEFINED",
+      "step7_owner_d7a2": "UNDEFINED",
+      "literal_serializable_verdicts": [],
+      "owner_serializable_verdicts": [],
+      "cleanupVerdict": "confirmed"
+    },
+    "ADV-03": {
+      "admission": "MUTATION",
+      "step7_literal": "FAIL",
+      "s110": "FAIL",
+      "step7_owner_d7a2": "FAIL",
+      "literal_serializable_verdicts": [
+        "FAIL"
+      ],
+      "owner_serializable_verdicts": [
+        "FAIL"
+      ],
+      "cleanupVerdict": "failed"
+    },
+    "ADV-04": {
+      "admission": "ADMISSION_FAIL",
+      "step7_literal": "UNDEFINED",
+      "s110": "FAIL",
+      "step7_owner_d7a2": "UNDEFINED",
+      "literal_serializable_verdicts": [],
+      "owner_serializable_verdicts": [],
+      "cleanupVerdict": "confirmed"
+    },
+    "ADV-05": {
+      "admission": "ADMISSION_INCOMPLETE",
+      "step7_literal": "UNDEFINED",
+      "s110": "INCOMPLETE",
+      "step7_owner_d7a2": "UNDEFINED",
+      "literal_serializable_verdicts": [],
+      "owner_serializable_verdicts": [],
+      "cleanupVerdict": "unknown"
+    },
+    "ADV-06": {
+      "admission": "ADMITTED",
+      "step7_literal": "UNDEFINED",
+      "s110": "NOT_DEFINED",
+      "step7_owner_d7a2": "PASS",
+      "literal_serializable_verdicts": [],
+      "owner_serializable_verdicts": [
+        "PASS"
+      ],
+      "cleanupVerdict": "failed"
+    }
+  }
+}
