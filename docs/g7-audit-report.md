@@ -456,7 +456,7 @@ smell; fixed); (b) `audits/g7/model/g7_model.py` L1861 — "Path Traversal via f
 arguments in g7_model.baseline_record()" (confirmed vulnerability, CWE-22; fixed by resolving the
 `--contract` path and requiring it to stay under the package root before opening). Issue keys from
 the annotation links: `AaKc-VLTdACXL0kD6S0M` (shell) and `AaKc-VM1dACXL0kD6S0N` (path traversal).
-The gate must be re-read on the new commit; no suppression was used.
+Re-analysis of corrective commit `f315ab5` reports **Quality Gate PASS** with no annotations, so the *Security Rating on New Code ≥ A* condition is satisfied (the numeric rating itself is not exposed in the check payload). No suppression was used.
 
 No frozen G7 result changed: the 15,873-state enumeration, the single literal no-branch state
 (W1-O01) and the zero D7-A2 undefined states are identical. The witness set is now 46 and the
