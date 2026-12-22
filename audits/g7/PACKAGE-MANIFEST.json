@@ -24,7 +24,7 @@
     "step7_vs_s110_disagreements_non_admitted": 0
   },
   "manifests": {
-    "SHA256SUMS": "23af8acc54e1c4d08a08035374c518161ad7affbeb7c9e4e17ddfcea0646bb5d",
-    "PACKAGE-SHA256SUMS": "839ae8b0f74a1484497331ce104cb984c38798e65d3f39337e528c72d1252cfe"
+    "SHA256SUMS": "01121fe50259f300a8f775dd121c06f7794fa6aabc2bc6ce8cf60c92facf4b6b",
+    "PACKAGE-SHA256SUMS": "983d4e4d0b4e0cdf774e6219908939fc748665eac6addb25517ac724bcc6e289"
   }
 }

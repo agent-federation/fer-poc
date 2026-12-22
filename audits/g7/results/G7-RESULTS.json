@@ -135,7 +135,8 @@
       ],
       "errors": [
         "missing check ID(s): ['contract/1', 'request-binding/1', 'task-binding/1', 'placement/1', 'input-digest/1', 'egress-policy/1', 'lifecycle/1', 'producer-claims/1', 'output-digest/1', 'output-limit/1', 'capabilities/1']"
-      ]
+      ],
+      "scope_errors": []
     },
     {
       "case": "missing capabilities/1",
@@ -154,7 +155,8 @@
       ],
       "errors": [
         "missing check ID(s): ['capabilities/1']"
-      ]
+      ],
+      "scope_errors": []
     },
     {
       "case": "duplicate output-digest/1",
@@ -175,7 +177,8 @@
       ],
       "errors": [
         "duplicate check ID"
-      ]
+      ],
+      "scope_errors": []
     },
     {
       "case": "unknown check ID",
@@ -196,7 +199,8 @@
       ],
       "errors": [
         "unknown check ID(s): ['fer.check.unknown/1']"
-      ]
+      ],
+      "scope_errors": []
     },
     {
       "case": "scope mismatch: output-digest/1 reported as cleanup",
@@ -236,6 +240,109 @@
       ],
       "errors": [
         "missing check ID(s): ['cleanup/1']"
+      ],
+      "scope_errors": []
+    },
+    {
+      "case": "scope metadata entirely missing",
+      "check_ids": [
+        "contract/1",
+        "request-binding/1",
+        "task-binding/1",
+        "placement/1",
+        "input-digest/1",
+        "egress-policy/1",
+        "lifecycle/1",
+        "producer-claims/1",
+        "output-digest/1",
+        "output-limit/1",
+        "capabilities/1",
+        "cleanup/1"
+      ],
+      "errors": []
+    },
+    {
+      "case": "one scope record missing",
+      "check_ids": [
+        "contract/1",
+        "request-binding/1",
+        "task-binding/1",
+        "placement/1",
+        "input-digest/1",
+        "egress-policy/1",
+        "lifecycle/1",
+        "producer-claims/1",
+        "output-digest/1",
+        "output-limit/1",
+        "capabilities/1",
+        "cleanup/1"
+      ],
+      "errors": [],
+      "scope_errors": [
+        "scope missing for lifecycle/1"
+      ]
+    },
+    {
+      "case": "cleanup/1 reported as execution",
+      "check_ids": [
+        "contract/1",
+        "request-binding/1",
+        "task-binding/1",
+        "placement/1",
+        "input-digest/1",
+        "egress-policy/1",
+        "lifecycle/1",
+        "producer-claims/1",
+        "output-digest/1",
+        "output-limit/1",
+        "capabilities/1",
+        "cleanup/1"
+      ],
+      "errors": [],
+      "scope_errors": [
+        "cleanup/1 must have scope 'cleanup', got 'execution'"
+      ]
+    },
+    {
+      "case": "unknown scope record",
+      "check_ids": [
+        "contract/1",
+        "request-binding/1",
+        "task-binding/1",
+        "placement/1",
+        "input-digest/1",
+        "egress-policy/1",
+        "lifecycle/1",
+        "producer-claims/1",
+        "output-digest/1",
+        "output-limit/1",
+        "capabilities/1",
+        "cleanup/1"
+      ],
+      "errors": [],
+      "scope_errors": [
+        "unknown scope record for fer.check.unknown/1"
+      ]
+    },
+    {
+      "case": "duplicate scope record",
+      "check_ids": [
+        "contract/1",
+        "request-binding/1",
+        "task-binding/1",
+        "placement/1",
+        "input-digest/1",
+        "egress-policy/1",
+        "lifecycle/1",
+        "producer-claims/1",
+        "output-digest/1",
+        "output-limit/1",
+        "capabilities/1",
+        "cleanup/1"
+      ],
+      "errors": [],
+      "scope_errors": [
+        "duplicate scope record for cleanup/1"
       ]
     }
   ],
@@ -119124,10 +119231,10 @@
     }
   },
   "witness_consistency_checks": {
-    "assertions": 101,
-    "passed": 101,
+    "assertions": 212,
+    "passed": 212,
     "failed": 0,
-    "witnesses_covered": 16,
+    "witnesses_covered": 28,
     "rows": [
       {
         "witness": "CP-01",
@@ -119156,6 +119263,27 @@
         "statement": "No valid non-empty inventory produces a serialized UNDEFINED verdict under D7-A2",
         "status": "PASS",
         "detail": "owner aggregate=PASS; serializable=['PASS']"
+      },
+      {
+        "witness": "CP-01",
+        "check": "C15",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 facts are fully established",
+        "status": "PASS",
+        "detail": "established=True; disposition=ACCEPT; reasons=[]"
+      },
+      {
+        "witness": "CP-01",
+        "check": "C16",
+        "statement": "Scope metadata is present and matches the pinned inventory",
+        "status": "PASS",
+        "detail": "scope errors=[]"
+      },
+      {
+        "witness": "CP-01",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=ACCEPT; serializable=True"
       },
       {
         "witness": "CP-02",
@@ -119191,6 +119319,27 @@
         "statement": "No valid non-empty inventory produces a serialized UNDEFINED verdict under D7-A2",
         "status": "PASS",
         "detail": "owner aggregate=FAIL; serializable=['FAIL']"
+      },
+      {
+        "witness": "CP-02",
+        "check": "C15",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 facts are fully established",
+        "status": "PASS",
+        "detail": "established=True; disposition=ACCEPT; reasons=[]"
+      },
+      {
+        "witness": "CP-02",
+        "check": "C16",
+        "statement": "Scope metadata is present and matches the pinned inventory",
+        "status": "PASS",
+        "detail": "scope errors=[]"
+      },
+      {
+        "witness": "CP-02",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=ACCEPT; serializable=True"
       },
       {
         "witness": "CP-03",
@@ -119247,6 +119396,27 @@
         "statement": "\u00a711.0 and step 7 agree on the non-admitted aggregate",
         "status": "PASS",
         "detail": "step7=INCOMPLETE; \u00a711.0=INCOMPLETE"
+      },
+      {
+        "witness": "CP-03",
+        "check": "C15",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 facts are fully established",
+        "status": "PASS",
+        "detail": "established=True; disposition=ACCEPT; reasons=[]"
+      },
+      {
+        "witness": "CP-03",
+        "check": "C16",
+        "statement": "Scope metadata is present and matches the pinned inventory",
+        "status": "PASS",
+        "detail": "scope errors=[]"
+      },
+      {
+        "witness": "CP-03",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=ACCEPT; serializable=True"
       },
       {
         "witness": "CP-04",
@@ -119312,6 +119482,27 @@
         "detail": "step7=FAIL; \u00a711.0=FAIL"
       },
       {
+        "witness": "CP-04",
+        "check": "C15",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 facts are fully established",
+        "status": "PASS",
+        "detail": "established=True; disposition=ACCEPT; reasons=[]"
+      },
+      {
+        "witness": "CP-04",
+        "check": "C16",
+        "statement": "Scope metadata is present and matches the pinned inventory",
+        "status": "PASS",
+        "detail": "scope errors=[]"
+      },
+      {
+        "witness": "CP-04",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=ACCEPT; serializable=True"
+      },
+      {
         "witness": "CP-05",
         "check": "C2",
         "statement": "Under ADMISSION_INCOMPLETE no context-dependent check is PASS",
@@ -119361,6 +119552,20 @@
         "detail": "step7=INCOMPLETE; \u00a711.0=INCOMPLETE"
       },
       {
+        "witness": "CP-05",
+        "check": "C16",
+        "statement": "Scope metadata is present and matches the pinned inventory",
+        "status": "PASS",
+        "detail": "scope errors=[]"
+      },
+      {
+        "witness": "CP-05",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=ACCEPT; serializable=True"
+      },
+      {
         "witness": "CP-06",
         "check": "C2",
         "statement": "Under ADMISSION_INCOMPLETE no context-dependent check is PASS",
@@ -119408,6 +119613,20 @@
         "statement": "\u00a711.0 and step 7 agree on the non-admitted aggregate",
         "status": "PASS",
         "detail": "step7=INCOMPLETE; \u00a711.0=INCOMPLETE"
+      },
+      {
+        "witness": "CP-06",
+        "check": "C16",
+        "statement": "Scope metadata is present and matches the pinned inventory",
+        "status": "PASS",
+        "detail": "scope errors=[]"
+      },
+      {
+        "witness": "CP-06",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=ACCEPT; serializable=True"
       },
       {
         "witness": "CP-07",
@@ -119464,6 +119683,20 @@
         "statement": "\u00a711.0 and step 7 agree on the non-admitted aggregate",
         "status": "PASS",
         "detail": "step7=FAIL; \u00a711.0=FAIL"
+      },
+      {
+        "witness": "CP-07",
+        "check": "C16",
+        "statement": "Scope metadata is present and matches the pinned inventory",
+        "status": "PASS",
+        "detail": "scope errors=[]"
+      },
+      {
+        "witness": "CP-07",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=ACCEPT; serializable=True"
       },
       {
         "witness": "CP-08",
@@ -119529,6 +119762,27 @@
         "detail": "step7=FAIL; \u00a711.0=FAIL"
       },
       {
+        "witness": "CP-08",
+        "check": "C15",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 facts are fully established",
+        "status": "PASS",
+        "detail": "established=True; disposition=ACCEPT; reasons=[]"
+      },
+      {
+        "witness": "CP-08",
+        "check": "C16",
+        "statement": "Scope metadata is present and matches the pinned inventory",
+        "status": "PASS",
+        "detail": "scope errors=[]"
+      },
+      {
+        "witness": "CP-08",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=ACCEPT; serializable=True"
+      },
+      {
         "witness": "CP-09",
         "check": "C2",
         "statement": "Under ADMISSION_INCOMPLETE no context-dependent check is PASS",
@@ -119585,6 +119839,27 @@
         "detail": "step7=INCOMPLETE; \u00a711.0=INCOMPLETE"
       },
       {
+        "witness": "CP-09",
+        "check": "C15",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 facts are fully established",
+        "status": "PASS",
+        "detail": "established=True; disposition=ACCEPT; reasons=[]"
+      },
+      {
+        "witness": "CP-09",
+        "check": "C16",
+        "statement": "Scope metadata is present and matches the pinned inventory",
+        "status": "PASS",
+        "detail": "scope errors=[]"
+      },
+      {
+        "witness": "CP-09",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=ACCEPT; serializable=True"
+      },
+      {
         "witness": "CP-10",
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
@@ -119604,6 +119879,20 @@
         "statement": "Invalid or empty inventory is rejected and cannot produce a vacuous PASS",
         "status": "PASS",
         "detail": "literal step7=PASS; no candidate serializes"
+      },
+      {
+        "witness": "CP-10",
+        "check": "C16",
+        "statement": "Scope metadata is present and matches the pinned inventory",
+        "status": "PASS",
+        "detail": "scope errors=[]"
+      },
+      {
+        "witness": "CP-10",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=REJECT; serializable=False"
       },
       {
         "witness": "ADV-01",
@@ -119634,6 +119923,27 @@
         "detail": "literal step7=UNDEFINED; no candidate serializes"
       },
       {
+        "witness": "ADV-01",
+        "check": "C15",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 facts are fully established",
+        "status": "PASS",
+        "detail": "established=True; disposition=REJECT; reasons=[]"
+      },
+      {
+        "witness": "ADV-01",
+        "check": "C16",
+        "statement": "Scope metadata is present and matches the pinned inventory",
+        "status": "PASS",
+        "detail": "scope errors=[]"
+      },
+      {
+        "witness": "ADV-01",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=REJECT; serializable=False"
+      },
+      {
         "witness": "ADV-02",
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
@@ -119653,6 +119963,20 @@
         "statement": "Invalid or empty inventory is rejected and cannot produce a vacuous PASS",
         "status": "PASS",
         "detail": "literal step7=UNDEFINED; no candidate serializes"
+      },
+      {
+        "witness": "ADV-02",
+        "check": "C16",
+        "statement": "Scope metadata is present and matches the pinned inventory",
+        "status": "PASS",
+        "detail": "scope errors=[]"
+      },
+      {
+        "witness": "ADV-02",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=REJECT; serializable=False"
       },
       {
         "witness": "ADV-03",
@@ -119688,6 +120012,20 @@
         "statement": "\u00a711.0 and step 7 agree on the non-admitted aggregate",
         "status": "PASS",
         "detail": "step7=FAIL; \u00a711.0=FAIL"
+      },
+      {
+        "witness": "ADV-03",
+        "check": "C16",
+        "statement": "Scope metadata is present and matches the pinned inventory",
+        "status": "PASS",
+        "detail": "scope errors=[]"
+      },
+      {
+        "witness": "ADV-03",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=ACCEPT; serializable=True"
       },
       {
         "witness": "ADV-04",
@@ -119753,6 +120091,20 @@
         "detail": "counterfactual step7=UNDEFINED; source-derived step7=FAIL"
       },
       {
+        "witness": "ADV-04",
+        "check": "C16",
+        "statement": "Scope metadata is present and matches the pinned inventory",
+        "status": "PASS",
+        "detail": "scope errors=[]"
+      },
+      {
+        "witness": "ADV-04",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=ACCEPT; serializable=True"
+      },
+      {
         "witness": "ADV-05",
         "check": "C2",
         "statement": "Under ADMISSION_INCOMPLETE no context-dependent check is PASS",
@@ -119809,6 +120161,20 @@
         "detail": "counterfactual step7=UNDEFINED; source-derived step7=INCOMPLETE"
       },
       {
+        "witness": "ADV-05",
+        "check": "C16",
+        "statement": "Scope metadata is present and matches the pinned inventory",
+        "status": "PASS",
+        "detail": "scope errors=[]"
+      },
+      {
+        "witness": "ADV-05",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=ACCEPT; serializable=True"
+      },
+      {
         "witness": "ADV-06",
         "check": "C7",
         "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
@@ -119835,6 +120201,524 @@
         "statement": "No valid non-empty inventory produces a serialized UNDEFINED verdict under D7-A2",
         "status": "PASS",
         "detail": "owner aggregate=PASS; serializable=['PASS']"
+      },
+      {
+        "witness": "ADV-06",
+        "check": "C15",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 facts are fully established",
+        "status": "PASS",
+        "detail": "established=True; disposition=ACCEPT; reasons=[]"
+      },
+      {
+        "witness": "ADV-06",
+        "check": "C16",
+        "statement": "Scope metadata is present and matches the pinned inventory",
+        "status": "PASS",
+        "detail": "scope errors=[]"
+      },
+      {
+        "witness": "ADV-06",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=ACCEPT; serializable=True"
+      },
+      {
+        "witness": "ADV-07",
+        "check": "C4[source-derived]",
+        "statement": "Any execution FAIL yields step-7 FAIL",
+        "status": "PASS",
+        "detail": "step7=FAIL"
+      },
+      {
+        "witness": "ADV-07",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=PASS -> confirmed"
+      },
+      {
+        "witness": "ADV-07",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "ADV-07",
+        "check": "C10",
+        "statement": "Invalid or empty inventory is rejected and cannot produce a vacuous PASS",
+        "status": "PASS",
+        "detail": "literal step7=FAIL; no candidate serializes"
+      },
+      {
+        "witness": "ADV-07",
+        "check": "C16",
+        "statement": "Scope metadata is present and matches the pinned inventory",
+        "status": "PASS",
+        "detail": "scope errors=[]"
+      },
+      {
+        "witness": "ADV-07",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=REJECT; serializable=False"
+      },
+      {
+        "witness": "ADV-08",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=PASS -> confirmed"
+      },
+      {
+        "witness": "ADV-08",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "ADV-08",
+        "check": "C8",
+        "statement": "D7-A2 leaves output-digest/1 NOT_APPLICABLE and any PASS is report-level and scoped",
+        "status": "PASS",
+        "detail": "check stays N/A; owner report=PASS"
+      },
+      {
+        "witness": "ADV-08",
+        "check": "C9",
+        "statement": "No valid non-empty inventory produces a serialized UNDEFINED verdict under D7-A2",
+        "status": "PASS",
+        "detail": "owner aggregate=PASS; serializable=['PASS']"
+      },
+      {
+        "witness": "ADV-08",
+        "check": "C15",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 facts are fully established",
+        "status": "PASS",
+        "detail": "established=True; disposition=ACCEPT; reasons=[]"
+      },
+      {
+        "witness": "ADV-08",
+        "check": "C16",
+        "statement": "Scope metadata is present and matches the pinned inventory",
+        "status": "PASS",
+        "detail": "scope errors=[]"
+      },
+      {
+        "witness": "ADV-08",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=ACCEPT; serializable=True"
+      },
+      {
+        "witness": "ADV-09",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=PASS -> confirmed"
+      },
+      {
+        "witness": "ADV-09",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "ADV-09",
+        "check": "C8",
+        "statement": "D7-A2 leaves output-digest/1 NOT_APPLICABLE and any PASS is report-level and scoped",
+        "status": "PASS",
+        "detail": "check stays N/A; owner report=PASS"
+      },
+      {
+        "witness": "ADV-09",
+        "check": "C10",
+        "statement": "Invalid or empty inventory is rejected and cannot produce a vacuous PASS",
+        "status": "PASS",
+        "detail": "literal step7=UNDEFINED; no candidate serializes"
+      },
+      {
+        "witness": "ADV-09",
+        "check": "C15",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 facts are fully established",
+        "status": "PASS",
+        "detail": "established=False; disposition=REJECT; reasons=['expectedOutput.paths non-empty']"
+      },
+      {
+        "witness": "ADV-09",
+        "check": "C16",
+        "statement": "Scope metadata is present and matches the pinned inventory",
+        "status": "PASS",
+        "detail": "scope errors=[]"
+      },
+      {
+        "witness": "ADV-09",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=REJECT; serializable=False"
+      },
+      {
+        "witness": "ADV-10",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=PASS -> confirmed"
+      },
+      {
+        "witness": "ADV-10",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "ADV-10",
+        "check": "C8",
+        "statement": "D7-A2 leaves output-digest/1 NOT_APPLICABLE and any PASS is report-level and scoped",
+        "status": "PASS",
+        "detail": "check stays N/A; owner report=PASS"
+      },
+      {
+        "witness": "ADV-10",
+        "check": "C10",
+        "statement": "Invalid or empty inventory is rejected and cannot produce a vacuous PASS",
+        "status": "PASS",
+        "detail": "literal step7=UNDEFINED; no candidate serializes"
+      },
+      {
+        "witness": "ADV-10",
+        "check": "C15",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 facts are fully established",
+        "status": "PASS",
+        "detail": "established=False; disposition=REJECT; reasons=['expectedOutput.schema present']"
+      },
+      {
+        "witness": "ADV-10",
+        "check": "C16",
+        "statement": "Scope metadata is present and matches the pinned inventory",
+        "status": "PASS",
+        "detail": "scope errors=[]"
+      },
+      {
+        "witness": "ADV-10",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=REJECT; serializable=False"
+      },
+      {
+        "witness": "ADV-11",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=PASS -> confirmed"
+      },
+      {
+        "witness": "ADV-11",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "ADV-11",
+        "check": "C8",
+        "statement": "D7-A2 leaves output-digest/1 NOT_APPLICABLE and any PASS is report-level and scoped",
+        "status": "PASS",
+        "detail": "check stays N/A; owner report=PASS"
+      },
+      {
+        "witness": "ADV-11",
+        "check": "C10",
+        "statement": "Invalid or empty inventory is rejected and cannot produce a vacuous PASS",
+        "status": "PASS",
+        "detail": "literal step7=UNDEFINED; no candidate serializes"
+      },
+      {
+        "witness": "ADV-11",
+        "check": "C15",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 facts are fully established",
+        "status": "PASS",
+        "detail": "established=False; disposition=REJECT; reasons=['receipt.outputs non-empty']"
+      },
+      {
+        "witness": "ADV-11",
+        "check": "C16",
+        "statement": "Scope metadata is present and matches the pinned inventory",
+        "status": "PASS",
+        "detail": "scope errors=[]"
+      },
+      {
+        "witness": "ADV-11",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=REJECT; serializable=False"
+      },
+      {
+        "witness": "ADV-12",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=PASS -> confirmed"
+      },
+      {
+        "witness": "ADV-12",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "ADV-12",
+        "check": "C8",
+        "statement": "D7-A2 leaves output-digest/1 NOT_APPLICABLE and any PASS is report-level and scoped",
+        "status": "PASS",
+        "detail": "check stays N/A; owner report=PASS"
+      },
+      {
+        "witness": "ADV-12",
+        "check": "C10",
+        "statement": "Invalid or empty inventory is rejected and cannot produce a vacuous PASS",
+        "status": "PASS",
+        "detail": "literal step7=UNDEFINED; no candidate serializes"
+      },
+      {
+        "witness": "ADV-12",
+        "check": "C15",
+        "statement": "output-digest/1 NOT_APPLICABLE is accepted only if O-01 facts are fully established",
+        "status": "PASS",
+        "detail": "established=False; disposition=REJECT; reasons=['expectedOutput.schema unknown']"
+      },
+      {
+        "witness": "ADV-12",
+        "check": "C16",
+        "statement": "Scope metadata is present and matches the pinned inventory",
+        "status": "PASS",
+        "detail": "scope errors=[]"
+      },
+      {
+        "witness": "ADV-12",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=REJECT; serializable=False"
+      },
+      {
+        "witness": "ADV-13",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=PASS -> confirmed"
+      },
+      {
+        "witness": "ADV-13",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "ADV-13",
+        "check": "C10",
+        "statement": "Invalid or empty inventory is rejected and cannot produce a vacuous PASS",
+        "status": "PASS",
+        "detail": "literal step7=PASS; no candidate serializes"
+      },
+      {
+        "witness": "ADV-13",
+        "check": "C16",
+        "statement": "Scope metadata is present and matches the pinned inventory",
+        "status": "PASS",
+        "detail": "scope errors=['scope metadata missing for every check']"
+      },
+      {
+        "witness": "ADV-13",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=REJECT; serializable=False"
+      },
+      {
+        "witness": "ADV-14",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=PASS -> confirmed"
+      },
+      {
+        "witness": "ADV-14",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "ADV-14",
+        "check": "C10",
+        "statement": "Invalid or empty inventory is rejected and cannot produce a vacuous PASS",
+        "status": "PASS",
+        "detail": "literal step7=PASS; no candidate serializes"
+      },
+      {
+        "witness": "ADV-14",
+        "check": "C16",
+        "statement": "Scope metadata is present and matches the pinned inventory",
+        "status": "PASS",
+        "detail": "scope errors=['scope missing for lifecycle/1']"
+      },
+      {
+        "witness": "ADV-14",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=REJECT; serializable=False"
+      },
+      {
+        "witness": "ADV-15",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=PASS -> confirmed"
+      },
+      {
+        "witness": "ADV-15",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "ADV-15",
+        "check": "C10",
+        "statement": "Invalid or empty inventory is rejected and cannot produce a vacuous PASS",
+        "status": "PASS",
+        "detail": "literal step7=PASS; no candidate serializes"
+      },
+      {
+        "witness": "ADV-15",
+        "check": "C16",
+        "statement": "Scope metadata is present and matches the pinned inventory",
+        "status": "PASS",
+        "detail": "scope errors=[\"cleanup/1 must have scope 'cleanup', got 'execution'\"]"
+      },
+      {
+        "witness": "ADV-15",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=REJECT; serializable=False"
+      },
+      {
+        "witness": "ADV-16",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=PASS -> confirmed"
+      },
+      {
+        "witness": "ADV-16",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "ADV-16",
+        "check": "C10",
+        "statement": "Invalid or empty inventory is rejected and cannot produce a vacuous PASS",
+        "status": "PASS",
+        "detail": "literal step7=PASS; no candidate serializes"
+      },
+      {
+        "witness": "ADV-16",
+        "check": "C16",
+        "statement": "Scope metadata is present and matches the pinned inventory",
+        "status": "PASS",
+        "detail": "scope errors=[\"capabilities/1 must have scope 'execution', got 'cleanup'\"]"
+      },
+      {
+        "witness": "ADV-16",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=REJECT; serializable=False"
+      },
+      {
+        "witness": "ADV-17",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=PASS -> confirmed"
+      },
+      {
+        "witness": "ADV-17",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "ADV-17",
+        "check": "C10",
+        "statement": "Invalid or empty inventory is rejected and cannot produce a vacuous PASS",
+        "status": "PASS",
+        "detail": "literal step7=PASS; no candidate serializes"
+      },
+      {
+        "witness": "ADV-17",
+        "check": "C16",
+        "statement": "Scope metadata is present and matches the pinned inventory",
+        "status": "PASS",
+        "detail": "scope errors=['unknown scope record for fer.check.unknown/1']"
+      },
+      {
+        "witness": "ADV-17",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=REJECT; serializable=False"
+      },
+      {
+        "witness": "ADV-18",
+        "check": "C7",
+        "statement": "cleanupVerdict is derived separately from the evaluated cleanup/1 outcome",
+        "status": "PASS",
+        "detail": "cleanup/1=PASS -> confirmed"
+      },
+      {
+        "witness": "ADV-18",
+        "check": "C6",
+        "statement": "cleanup/1 never enters execution-verdict aggregation",
+        "status": "PASS",
+        "detail": "execution step 7 is a function of execution checks only"
+      },
+      {
+        "witness": "ADV-18",
+        "check": "C10",
+        "statement": "Invalid or empty inventory is rejected and cannot produce a vacuous PASS",
+        "status": "PASS",
+        "detail": "literal step7=PASS; no candidate serializes"
+      },
+      {
+        "witness": "ADV-18",
+        "check": "C16",
+        "statement": "Scope metadata is present and matches the pinned inventory",
+        "status": "PASS",
+        "detail": "scope errors=['duplicate scope record for cleanup/1']"
+      },
+      {
+        "witness": "ADV-18",
+        "check": "C17",
+        "statement": "Expected disposition agrees with the serialization results",
+        "status": "PASS",
+        "detail": "disposition=REJECT; serializable=False"
       }
     ]
   }

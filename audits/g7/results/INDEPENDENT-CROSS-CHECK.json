@@ -1,28 +1,11 @@
 {
-  "schema": "G7-INDEPENDENT-CROSS-CHECK/v1",
-  "method": "count-based step-7 table over independently re-declared inventory and domains; no import from g7_model",
-  "states": 15873,
-  "literal_undefined_count": 1,
-  "literal_undefined_states": [
-    {
-      "admission": "ADMITTED",
-      "checks": {
-        "contract/1": "PASS",
-        "request-binding/1": "PASS",
-        "task-binding/1": "PASS",
-        "placement/1": "PASS",
-        "input-digest/1": "PASS",
-        "egress-policy/1": "PASS",
-        "lifecycle/1": "PASS",
-        "producer-claims/1": "PASS",
-        "output-digest/1": "NOT_APPLICABLE",
-        "output-limit/1": "PASS",
-        "capabilities/1": "PASS"
-      }
-    }
-  ],
-  "d7a2_undefined_count": 0,
-  "d7a2_undefined_states": [],
-  "step7_vs_s110_mismatches": [],
+  "schema": "G7-INDEPENDENT-CROSS-CHECK/v2",
+  "method": "count-based step-7 table and separate report-validation predicate over independently re-declared inventory, domains and boundary rules; no import from g7_model",
+  "aggregation_states": 15873,
+  "aggregation_mismatches": [],
+  "literal_undefined_states": 1,
+  "d7a2_undefined_states": 0,
+  "witnesses_checked": 28,
+  "report_mismatches": [],
   "note": "Model-internal cross-check only; it does not add source evidence."
 }

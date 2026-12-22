@@ -38,7 +38,7 @@ are not ratified here.
 | `model/freeze.sh` | deterministic regeneration of the integrity manifests |
 | `results/G7-RESULTS.json` | raw machine-readable results (enumeration, reachability, invariants, witness consistency checks, W5/W6 comparison) |
 | `results/INDEPENDENT-CROSS-CHECK.json` | independent encoding output |
-| `witnesses/G7-WITNESS-MATRIX.json` | 16 witnesses with predicate-, check-, step-7-, §11.0- and serialization-level records (byte-identical to `docs/g7-witness-matrix.json`) |
+| `witnesses/G7-WITNESS-MATRIX.json` | 28 witnesses with predicate-, check-, step-7-, §11.0- and serialization-level records, explicit O-01 facts and scope metadata (byte-identical to `docs/g7-witness-matrix.json`) |
 | `SHA256SUMS` | core deliverables |
 | `PACKAGE-SHA256SUMS` | every file in this package except itself and `PACKAGE-MANIFEST.json` |
 | `PACKAGE-MANIFEST.json` | package metadata and manifest hashes |
@@ -68,19 +68,33 @@ python3 model/independent_check.py
 
 # byte reproducibility against the committed artifacts
 git diff --exit-code
+git status --porcelain   # must print nothing; every generated file is committed
 cmp witnesses/G7-WITNESS-MATRIX.json ../../docs/g7-witness-matrix.json
 ```
 
 Expected headline counts: 15,873 enumerated states; 1 literal `UNDEFINED` state (W1-O01 only);
-0 `UNDEFINED` states under D7-A2; 0 step-7/§11.0 disagreements on non-admitted states; 101/101
-witness consistency assertions passing over all 16 witnesses; 0 mismatches between the two encodings.
+0 `UNDEFINED` states under D7-A2; 0 step-7/§11.0 disagreements on non-admitted states; 212/212
+witness consistency assertions passing over all 28 witnesses; 0 mismatches between the two
+encodings (aggregation and report validity).
 
-## Corrective note (G7-C1)
+## Corrective notes
 
-Independent review found (1) the evidence package was not repository-accessible and (2) `ADV-04`/`ADV-05`
-reported a synthetic all-`PASS` vector while recording context-dependent statuses that contradict it.
-The package is now published here, and those witnesses separate a labeled `counterfactual_outcome_vector`
-(synthetic, unreachable) from `source_derived_outcomes` (actual §11.0/§11.1 results). See the report §14.
+**G7-C1.** Independent review found (1) the evidence package was not repository-accessible and
+(2) `ADV-04`/`ADV-05` reported a synthetic all-`PASS` vector while recording context-dependent
+statuses that contradict it. The package is now published here, and those witnesses separate a
+labeled `counterfactual_outcome_vector` (synthetic, unreachable) from `source_derived_outcomes`
+(actual §11.0/§11.1 results).
+
+**G7-C2.** The serialization validator was hardened against three findings:
+- **F-01:** `NOT_APPLICABLE` is rejected on any check other than `output-digest/1`, independently of
+  the aggregate verdict (`ADV-07`).
+- **F-02:** O-01 applicability is an explicit input predicate over `expectedOutput.paths`,
+  `expectedOutput.schema`, `receipt.outputs` and `artifacts`; N/A is rejected when any fact is false
+  or unknown (`ADV-08`–`ADV-12`).
+- **F-03:** per-check `scope` metadata is required and validated for every serialized check
+  (`ADV-13`–`ADV-18`).
+
+See the report §14. The bounded verdict is unchanged.
 
 ## Provenance and limitations
 

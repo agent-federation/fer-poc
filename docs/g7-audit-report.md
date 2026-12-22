@@ -336,13 +336,16 @@ python3 model/independent_check.py
 
 # 5. Reproducibility: regenerated files must be byte-identical to the committed ones
 git diff --exit-code
+git status --porcelain   # must print nothing: every generated file is committed
 cmp witnesses/G7-WITNESS-MATRIX.json ../../docs/g7-witness-matrix.json
 ```
 
-Python 3 standard library only; no network access; the contract is read-only. The model has no
-timestamps, randomness or environment-dependent fields, so the outputs are byte-deterministic.
-`results/stdout.json` in the local package is the same payload the model prints; it is not needed for
-reproduction.
+Generated files are exactly `results/G7-RESULTS.json`, `results/INDEPENDENT-CROSS-CHECK.json` and
+`witnesses/G7-WITNESS-MATRIX.json`; `git status --porcelain` must show no tracked or untracked
+changes after the run. Python 3 standard library only; no network access; the contract is read-only.
+The model has no timestamps, randomness or environment-dependent fields, so the outputs are
+byte-deterministic. `results/stdout.json` in the local working package is the same payload the
+model prints; it is not needed for reproduction.
 
 ## 12. Acceptance criteria (issue #22 §6)
 
@@ -357,7 +360,7 @@ reproduction.
 | D7-A2 modeled as owner overlay, not normative text | **MET** |
 | All valid source-reachable no-branch states enumerated or bounded | **MET** (exactly one, W1-O01; family enumeration complete) |
 | Completion-policy necessity assessed with WP-D categories | **MET** (`UNNECESSARY` with literal-source caveat) |
-| Report reproducible and integrity-protected | **MET** (`audits/g7/` package + `SHA256SUMS` + `PACKAGE-SHA256SUMS`; 101/101 witness consistency assertions) |
+| Report reproducible and integrity-protected | **MET** (`audits/g7/` package + `SHA256SUMS` + `PACKAGE-SHA256SUMS`; 212/212 witness consistency assertions over 28 witnesses) |
 | No pinned baseline or prior frozen artifact modified | **MET** (read-only; G7 lives in a new directory) |
 
 ---
@@ -397,8 +400,32 @@ still open. This audit does not decide it. What the evidence now supports:
 
 **Original verdict.** Unchanged: `UNNECESSARY` under D7-A2, with the literal-source `REQUIRED` caveat. ADV-04/05 were counterfactual/unreachable illustrations and never contributed to the verdict.
 
-**Reproduction.** `cd audits/g7 && python3 model/g7_model.py --check --write && python3 model/independent_check.py && git diff --exit-code`
+**Reproduction.** `cd audits/g7 && python3 model/g7_model.py --check --write && python3 model/independent_check.py && git diff --exit-code && git status --porcelain`
 **Checksum verification.** `cd audits/g7 && sha256sum -c SHA256SUMS`; `cd audits && sha256sum -c g7/PACKAGE-SHA256SUMS`.
+
+### G7-C2 corrective: serialization boundary
+
+The pinned contract has no §10.2 (only §10.1 exists). The boundary rules come from §10.1 steps 7–8,
+§11 (inventory, scope, N/A restriction), and §11.3 (O-01).
+
+| Finding | Source clause | Code change | Witnesses | Before | After |
+|---|---|---|---|---|---|
+| **F-01** invalid `NOT_APPLICABLE` accepted | §11 L2192 (N/A only for `output-digest/1` under O-01); §11.3 definitions L2425–2434, O-01 L2461; §10.1 step 8 L2172–2178 | `validate_report()` rejects N/A on any other execution check or on `cleanup/1`; the error is appended independently of the aggregate-verdict check | `ADV-07` | `capabilities/1 = N/A` + `producer-claims/1 = FAIL` would serialize `FAIL` | rejected: structural N/A error, even with a matching `FAIL` aggregate |
+| **F-02** O-01 not validated | §11.3 L2427 (obligation definition), O-01 L2461, §11 L2192 | explicit `o01_facts` input; `o01_status()`/`o01_predicate()` require `expectedOutput.paths` empty, `expectedOutput.schema` null, `receipt.outputs` empty **and** `artifacts` null/`[]`; missing/unknown facts never establish O-01 | `ADV-08`–`ADV-12` | N/A was treated as proof of O-01 by the D7-A2 overlay | facts validated independently; D7-A2 still aggregates only at report level, but the report is rejected when O-01 fails |
+| **F-03** scope metadata optional | §11 L2186–2194; `VerificationCheck` L2225–2231; inventory table scope column L2210–2246 | `scope_errors(scopes, check_ids)` is always called; missing field, missing per-check record, unknown record, duplicate record and wrong scope are all rejected | `ADV-13`–`ADV-18` | absent `scopes` skipped validation | rejected |
+
+Additional O-01 fact identified from the source: `artifacts` must be `null` or `[]` (O-01 L2461), in
+addition to the three conditions named in the finding. The predicate includes all four.
+
+The four layers remain separate: literal step-7 aggregation, the D7-A2 owner overlay, the §11.0
+admission aggregate, and the serialization validator. D7-A2 still changes only the report-level
+aggregate at W1-O01 and never promotes N/A to a check-level PASS; the validator is a distinct
+boundary that can reject a report whose owner aggregate is `PASS` (ADV-09–ADV-18).
+
+No frozen G7 result changed: the 15,873-state enumeration, the single literal no-branch state
+(W1-O01) and the zero D7-A2 undefined states are identical. The witness set grew from 16 to 28 and
+the consistency harness from 101 to 212 assertions (212/212 pass). The independent encoding
+cross-checks all 28 witnesses with 0 report-validity mismatches.
 
 ---
 
