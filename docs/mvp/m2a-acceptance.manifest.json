@@ -1,0 +1,145 @@
+{
+  "manifestVersion": "m2a-ac/1",
+  "specification": "FER MVP readiness assessment revision 2 §5 M2a; m0-freeze §10",
+  "status": "contract; commands are filled by the M2a implementation",
+  "prerequisites": [
+    "fake provider available without network or SANDCOVERY_API_KEY",
+    "M2a runner and NDJSON framing implemented",
+    "typed termination producer wired to the runner",
+    "no DSH import and no live provider call"
+  ],
+  "rows": [
+    {
+      "id": "M2A-01",
+      "specRef": "readiness §5 M2a; m0-freeze §10",
+      "requires": ["fake-provider", "runner"],
+      "command": null,
+      "timeoutSeconds": 300,
+      "predicates": [],
+      "cleanup": null,
+      "negativeControls": [
+        "no provider call",
+        "second frame refused",
+        "no live key read"
+      ]
+    },
+    {
+      "id": "M2A-02",
+      "specRef": "readiness §4.6; §5 M2a",
+      "requires": ["runner", "ndjson"],
+      "command": null,
+      "timeoutSeconds": 300,
+      "predicates": [],
+      "cleanup": null,
+      "negativeControls": [
+        "two lines refused or single-request process",
+        "truncated final line is a protocol error",
+        "oversize frame rejected",
+        "stderr bounded"
+      ]
+    },
+    {
+      "id": "M2A-03",
+      "specRef": "readiness §4.7; §5 M2a",
+      "requires": ["fake-provider", "runner", "lifecycle"],
+      "command": null,
+      "timeoutSeconds": 300,
+      "predicates": [],
+      "cleanup": null,
+      "negativeControls": [
+        "404 never becomes confirmed",
+        "reservation not released",
+        "terminationToAdapterStatus is not used for unknown"
+      ]
+    },
+    {
+      "id": "M2A-04",
+      "specRef": "readiness §4.8; §5 M2a",
+      "requires": ["fake-provider", "runner", "lifecycle"],
+      "command": null,
+      "timeoutSeconds": 300,
+      "predicates": [],
+      "cleanup": null,
+      "negativeControls": [
+        "no evidence dropped",
+        "no confirmed result",
+        "cleanup_failed stays distinct from cleanup_unknown"
+      ]
+    },
+    {
+      "id": "M2A-05",
+      "specRef": "readiness §4.4; §5 M2a",
+      "requires": ["runner", "artifacts"],
+      "command": null,
+      "timeoutSeconds": 300,
+      "predicates": [],
+      "cleanup": null,
+      "negativeControls": [
+        "tampered bytes rejected",
+        "tampered digest rejected",
+        "oversized artifact rejected",
+        "path traversal rejected"
+      ]
+    },
+    {
+      "id": "M2A-06",
+      "specRef": "readiness §5 M2a; §3.4",
+      "requires": ["runner", "predicates", "fixtures"],
+      "command": null,
+      "timeoutSeconds": 300,
+      "predicates": [],
+      "cleanup": null,
+      "negativeControls": [
+        "tampered request digest fails",
+        "provider assertion mismatch fails",
+        "widened egress fails",
+        "tampered usage/artifact fails"
+      ]
+    },
+    {
+      "id": "M2A-07",
+      "specRef": "readiness §5 M2a; M4 boundary",
+      "requires": ["fake-provider", "runner", "test-hooks"],
+      "command": null,
+      "timeoutSeconds": 300,
+      "predicates": [],
+      "cleanup": null,
+      "negativeControls": [
+        "timeout never becomes completed",
+        "cancellation never becomes completed",
+        "partial output is not success",
+        "cleanup is attempted"
+      ]
+    },
+    {
+      "id": "M2A-08",
+      "specRef": "readiness §5 M2a; M0 freeze",
+      "requires": ["git", "bun"],
+      "command": null,
+      "timeoutSeconds": 300,
+      "predicates": [],
+      "cleanup": null,
+      "negativeControls": [
+        "src/contract.ts unchanged",
+        "no G7 change",
+        "no DSH import",
+        "no Sandcovery key or live call",
+        "no signing or authority"
+      ]
+    },
+    {
+      "id": "M2A-09",
+      "specRef": "readiness §5 M2a; m0-freeze §10",
+      "requires": ["docs"],
+      "command": null,
+      "timeoutSeconds": 120,
+      "predicates": [],
+      "cleanup": null,
+      "negativeControls": [
+        "no DSH integration claim",
+        "no isolation or conformance claim",
+        "deferred items named as deferred"
+      ]
+    }
+  ]
+}
