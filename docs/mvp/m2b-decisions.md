@@ -80,6 +80,7 @@ If the key is pasted into a chat or a log, stop, rotate it and record the incide
 
 1. Dashboard attestation for the dedicated key: $1.00/week, $0.00 spent, providers E2B/Modal,
    max lifetime 1 h. `GET /usable-keys` is recorded as **403 forbidden**; no management key.
+   If neither the API nor a dashboard attestation yields a limit, **no live run**.
 2. `POST /estimates` for `e2b/2x4`, `ttl_seconds: 300`, `deny_all`, no image → 13,800 µUSD;
    spend cap 27,600 µUSD.
 3. Confirm the E2B provider page: `deny_all`, file download, max TTL 3600 s, no custom image.

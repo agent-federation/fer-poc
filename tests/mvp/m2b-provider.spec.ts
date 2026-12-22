@@ -147,6 +147,33 @@ describe('M2b Sandcovery provider: create', () => {
     expect(create.body).not.toContain('"image"')
   })
 
+  test('refuses a request image when the trusted configuration uses the provider default', async () => {
+    const http = fakeFetch(createSuccessRoutes())
+    const provider = new SandcoveryProvider({
+      slug: SLUG,
+      secret: new TestSecretSource(),
+      fetch: http.fetch,
+      pollIntervalMs: 1,
+      waitTimeoutMs: 50,
+      cleanupTimeoutMs: 50,
+      clientTimeoutMs: 200,
+    })
+    const request = executionRequest({ image: 'other:latest' })
+    const error = await provider.create(request, memoryStore()).catch(value => value)
+    expect(error).toBeInstanceOf(M2bCreateError)
+    expect(error.message).toContain('provider default image')
+    expect(http.calls).toHaveLength(0)
+  })
+
+  test('refuses a request image that differs from the configured image', async () => {
+    const { provider, http, store } = setup(createSuccessRoutes())
+    const request = executionRequest({ image: 'other:latest' })
+    const error = await provider.create(request, store).catch(value => value)
+    expect(error).toBeInstanceOf(M2bCreateError)
+    expect(error.message).toContain('does not match the trusted configured image')
+    expect(http.calls).toHaveLength(0)
+  })
+
   test('a 503 unavailable is an ambiguous create, classified by code', async () => {
     const { provider, request, store } = setup(router({
       [CREATE]: () => errorResponse(503, 'unavailable', 'the call was cut off'),
