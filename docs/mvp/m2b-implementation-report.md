@@ -23,6 +23,7 @@ unknown, preserving the resource id and `expires_at`).
 | `src/mvp/m2b/sandcovery-provider.ts` | `SandcoveryProvider implements ExecutionProvider` |
 | `src/mvp/m2b/config.ts` | Explicit live flag, trusted slug/optional-image/key-source config, Sandcovery-only live registry |
 | `src/mvp/m2b/index.ts` | M2b surface (not re-exported from `src/mvp/index.ts` or `src/index.ts`) |
+| `src/mvp/m2b/cli.ts` | Live process entry point: config → registry → `runM2a`; no fake provider, fail-closed before any call |
 | `tests/mvp/m2b-fixtures.ts` | Fake fetch/router, runtime-only secret sentinel, request/sandbox fixtures |
 | `tests/mvp/m2b-secrets.spec.ts` | `0400`/`0600`/FD custody, exactly-one-source, header-injection rejection |
 | `tests/mvp/m2b-client.spec.ts` | Pinned URL, auth, idempotency header, typed status/code, redaction, per-call signal, timeout, malformed JSON |
@@ -108,6 +109,7 @@ failed details carry the resource id and `expires_at` residual.
 | Egress echo mismatch | `create > an egress echo mismatch fails the create and tears the sandbox down` |
 | Idempotency header | `create > sends explicit deny_all, TTL, slug, image and the execution id as idempotency key` |
 | Provider-default image | `create > omits image when the trusted configuration selects the provider default` |
+| Live CLI fail-closed | `cli > a missing live configuration fails closed before reading a frame`; `cli > an unknown provider fails closed` |
 | Key not leaked into error text | `client > provider error text is redacted ...`; `terminate > the key never appears in a termination detail` |
 
 ## 5. Test commands and results

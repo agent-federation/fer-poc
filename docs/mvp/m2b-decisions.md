@@ -94,7 +94,10 @@ If the key is pasted into a chat or a log, stop, rotate it and record the incide
 2. Implementation GO for the wrapper/live mode within M2b boundaries.
 3. Pre-flight on the disposable VM; fill every **PRE-FLIGHT** value.
 4. Separate **live-run GO**.
-5. One run, evidence pack, review; no retry, no M3/M4, no rollout.
+5. One run via `bun run src/mvp/m2b/cli.ts` with `FER_MVP_PROVIDER=sandcovery`,
+   `FER_MVP_LIVE=1`, `FER_MVP_SANDCOVERY_SLUG=e2b/2x4`, no image, the `0400` key file
+   and `FER_MVP_SANDCOVERY_SPEND_CAP_MICRO_USD=27600`; evidence pack, review; no retry, no M3/M4,
+   no rollout.
 
 ## 7. Stop conditions
 
