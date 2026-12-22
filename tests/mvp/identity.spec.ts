@@ -56,6 +56,13 @@ describe('adapter selection and identity', () => {
     expect(await prepared.inputData.store.read('input:hello')).toEqual(payload)
   })
 
+  test('a padded provider assertion is normalized but still cannot switch the adapter', () => {
+    expect(prepareMvpRequest(line(' sandcovery '), { adapterId: 'sandcovery', env: {} }).adapterId)
+      .toBe('sandcovery')
+    expect(() => prepareMvpRequest(line(' other '), { adapterId: 'sandcovery', env: {} }))
+      .toThrow(ProviderMismatchError)
+  })
+
   test('provider_mismatch is raised before input decoding', () => {
     try {
       prepareMvpRequest(line('sandcovery', '!!!!'), { adapterId: 'fake', env: {} })

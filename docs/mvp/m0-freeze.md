@@ -54,6 +54,11 @@ Rules frozen from §4.4:
 - Decoded bytes go into an in-memory `ArtifactStore` only. `FileArtifactStore` and arbitrary host
   paths are not part of the MVP.
 
+The `inputData.id` and `experiment.provider` fields are trimmed by their runtime schemas (matching
+the frozen v0.1 `ArtifactRefSchema.id` trim). This is normalization, not selection: a padded
+provider assertion is compared with the trusted `adapterId` after trimming and still cannot switch
+the adapter. The digest always covers the raw line bytes; trimming never changes the digest input.
+
 The MVP adds no `requestDigest` field to the wire request. FER and DSH derive it from the exact
 bytes (§4.3); object key order, whitespace, escape spelling and number spelling are part of the
 input and are never canonicalized.
@@ -128,7 +133,9 @@ mechanically, but each reading below should be confirmed by the owner before M2a
 7. **Lifecycle phase for a failed teardown.** §4.7 gives `cleanup_unknown` as the phase for an
    unknown teardown but no phase for a failed one. M1 records both unconfirmed outcomes in the
    `cleanup_unknown` phase, keeping `cleanup` distinct (`cleanup_unknown` vs `cleanup_failed`), which
-   matches the existing v0.1 runner behavior.
+   matches the existing v0.1 runner behavior. The v0.1 compatibility view throws for `unknown`
+   instead of collapsing it into `failed`; callers that need the distinction use
+   `terminationToLifecycle`.
 8. **Provider state on a confirmed termination.** §4.7 carries `AdapterStatus` without constraining
    it. M1's runtime schema requires `state: 'completed'` for a `confirmed`/`provider-destroyed`
    result; a contradictory result is rejected rather than reported as confirmed.
@@ -169,8 +176,8 @@ canonicalization happens.
 
 ```bash
 bun run typecheck                 # tsc --noEmit
-bun test tests/mvp               # 103 pass, 0 fail
-bun run check                   # 152 pass, 2 skip, 0 fail
+bun test tests/mvp               # 107 pass, 0 fail
+bun run check                   # 156 pass, 2 skip, 0 fail
 ```
 
 The two skipped tests are the opt-in Sandcovery E2E tests; `SANDCOVERY_API_KEY` is not set and no

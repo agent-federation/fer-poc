@@ -95,7 +95,13 @@ export interface ProviderRegistry {
  * not a runtime surprise. `unsupported` must not carry either recovery member.
  */
 export function validateProviderCapabilities(provider: ExecutionProvider): void {
-  const capabilities = ProviderCapabilitiesSchema.parse(provider.capabilities)
+  const parsed = ProviderCapabilitiesSchema.safeParse(provider.capabilities)
+  if (!parsed.success) {
+    const detail = parsed.error.issues.map(issue => `${issue.path.join('.') || '<root>'}: ${issue.message}`).join('; ')
+    throw new MvpValidationError('provider_capability_invalid',
+      `Provider ${provider.name} has an invalid capabilities object: ${detail}`)
+  }
+  const capabilities = parsed.data
   const hasByKey = typeof provider.recoverByKey === 'function'
   const hasById = typeof provider.recoverById === 'function'
   if (capabilities.recoverBy === 'idempotency-key' && !hasByKey) {
@@ -206,14 +212,21 @@ export function terminationToLifecycle(result: TerminationResult): TerminationLi
  *
  * The typed result remains authoritative. This view never turns an ambiguous
  * 404 (or any unconfirmed teardown) into `completed`.
+ *
+ * `unknown` deliberately throws: the v0.1 `AdapterStatus` cannot represent
+ * "cleanup unconfirmed" without collapsing it into `failed`, and
+ * `reconcilePending` would record `cleanup_failed`. Callers that need the
+ * unknown/failed distinction must use `terminationToLifecycle`.
  */
 export function terminationToAdapterStatus(result: TerminationResult): AdapterStatus {
   switch (result.cleanup) {
     case 'confirmed':
       return result.providerState
-    case 'unknown':
-      return { state: 'failed', endReason: `cleanup_unknown:${result.basis}: ${result.detail}` }
     case 'failed':
       return { state: 'failed', endReason: `cleanup_failed:${result.basis}: ${result.detail}` }
+    case 'unknown':
+      throw new Error(
+        'An unknown teardown has no lossless v0.1 AdapterStatus; use terminationToLifecycle',
+      )
   }
 }

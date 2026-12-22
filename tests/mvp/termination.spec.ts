@@ -61,7 +61,8 @@ describe('termination classification', () => {
     if (result.cleanup !== 'unknown') throw new Error('unreachable')
     expect(result.basis).toBe('ambiguous-404')
     expect(result.detail).toContain('ambiguous')
-    expect(terminationToAdapterStatus(result).state).not.toBe('completed')
+    expect(() => terminationToAdapterStatus(result)).toThrow(/no lossless v0.1 AdapterStatus/)
+    expect(terminationToLifecycle(result)).toMatchObject({ cleanup: 'cleanup_unknown', phase: 'cleanup_unknown' })
   })
 
   test('transport loss and inconclusive 5xx responses are unknown/no-response', () => {
@@ -102,9 +103,11 @@ describe('termination lifecycle translation', () => {
   test('the v0.1 compatibility view never reports an unconfirmed teardown as completed', () => {
     expect(terminationToAdapterStatus(classifyTermination({ outcome: 'provider-destroyed', providerState: completedState })).state)
       .toBe('completed')
-    expect(terminationToAdapterStatus(classifyTermination({ outcome: 'http-404' })).state).toBe('failed')
-    expect(terminationToAdapterStatus(classifyTermination({ outcome: 'no-response', detail: 'timeout' })).state).toBe('failed')
     expect(terminationToAdapterStatus(classifyTermination({ outcome: 'provider-refused', detail: 'no' })).state).toBe('failed')
+    expect(() => terminationToAdapterStatus(classifyTermination({ outcome: 'http-404' })))
+      .toThrow(/no lossless v0.1 AdapterStatus/)
+    expect(() => terminationToAdapterStatus(classifyTermination({ outcome: 'no-response', detail: 'timeout' })))
+      .toThrow(/no lossless v0.1 AdapterStatus/)
   })
 })
 
@@ -123,6 +126,14 @@ describe('provider capabilities and registry', () => {
     expect(ProviderCapabilitiesSchema.safeParse({
       id: 'fake', termination: 'magic', cost: 'unavailable', recoverBy: 'unsupported',
     }).success).toBe(false)
+  })
+
+  test('normalizes an invalid capability object to one stable registry error', () => {
+    const malformed = provider()
+    ;(malformed as unknown as { capabilities: unknown }).capabilities = {
+      id: 'fake', termination: 'magic', cost: 'unavailable', recoverBy: 'unsupported',
+    }
+    expectCapabilityError(() => validateProviderCapabilities(malformed))
   })
 
   test('registry selects by id and never falls back', () => {

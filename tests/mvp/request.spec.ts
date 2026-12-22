@@ -3,6 +3,7 @@ import { requestDigest, utf8 } from '../../src/mvp/digest.ts'
 import { MvpValidationError, type MvpValidationErrorCode } from '../../src/mvp/errors.ts'
 import { MvpRequestSchema, assertNoDuplicateKeys, parseExecuteLine } from '../../src/mvp/request.ts'
 import { MVP_INPUT_LIMITS } from '../../src/mvp/version.ts'
+import { referenceRequestDigest } from './reference-digest.ts'
 
 /** The complete valid request example from readiness assessment §4.4, byte for byte. */
 const COMPLETE_EXAMPLE = '{"mvpVersion":"fer.mvp/0","kind":"execute","request":{"ferVersion":"0.1","executionId":"exec-mvp-1","taskId":"task-mvp-1","policyVersion":"fer-mvp-0","inputs":[{"id":"input:hello","path":"/tmp/fer/input.txt","digest":"sha256:5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03","bytes":6,"mediaType":"text/plain"}],"command":"cat /tmp/fer/input.txt","cwd":"/tmp/fer","limits":{"ttlSeconds":300,"commandTimeoutSeconds":60,"maxOutputBytes":65536},"egress":{"mode":"deny_all"},"placement":{"slug":"e2b/2x4"},"expectedOutput":{"paths":["/tmp/fer/out.txt"]}},"experiment":{"profile":"synthetic-public-v1","provider":"sandcovery"},"inputData":[{"id":"input:hello","encoding":"base64","data":"aGVsbG8K"}]}'
@@ -29,6 +30,7 @@ describe('MVP request line', () => {
     expect(parsed.request.experiment).toEqual({ profile: 'synthetic-public-v1', provider: 'sandcovery' })
     expect(parsed.request.inputData).toEqual([{ id: 'input:hello', encoding: 'base64', data: 'aGVsbG8K' }])
     expect(parsed.requestDigest).toBe(requestDigest(COMPLETE_EXAMPLE))
+    expect(parsed.requestDigest).toBe(referenceRequestDigest(COMPLETE_EXAMPLE))
   })
 
   test('a terminating LF is not part of the digest', () => {
@@ -42,6 +44,19 @@ describe('MVP request line', () => {
     const b = parseExecuteLine(utf8(spaced))
     expect(b.request).toEqual(a.request)
     expect(b.requestDigest).not.toBe(a.requestDigest)
+  })
+
+  test('trims the provider assertion and input ids without changing the digest input', () => {
+    const value = exampleObject()
+    value.experiment.provider = ' sandcovery '
+    value.inputData[0].id = ' input:hello '
+    const padded = JSON.stringify(value)
+    const parsed = parseExecuteLine(utf8(padded))
+
+    expect(parsed.request.experiment.provider).toBe('sandcovery')
+    expect(parsed.request.inputData[0]?.id).toBe('input:hello')
+    expect(parsed.requestDigest).toBe(referenceRequestDigest(padded))
+    expect(parsed.requestDigest).not.toBe(requestDigest(COMPLETE_EXAMPLE))
   })
 
   test('rejects duplicate object keys instead of keeping the last value', () => {

@@ -158,4 +158,13 @@ describe('response predicates', () => {
     const report = checkResponse(mvpResult({ executionId: 'exec-2' }))
     expect(report.predicates.find(item => item.id === 'mvp.check.result-binding/1')?.outcome).toBe('FAIL')
   })
+
+  test('a result binding fails when the receipt digest differs from the response digest', () => {
+    const response = mvpResult({
+      receipt: mvpReceipt({ requestDigest: `sha256:${'0'.repeat(64)}` }),
+    })
+    const report = checkResponse(response)
+    expect(report.predicates.find(item => item.id === 'mvp.check.result-binding/1')?.outcome).toBe('FAIL')
+    expect(report.verdict).toBe('FAIL')
+  })
 })
