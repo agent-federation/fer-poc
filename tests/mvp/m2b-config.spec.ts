@@ -68,14 +68,16 @@ describe('M2b live configuration', () => {
     expect(codeOf({ ...validEnv(), [M2B_LIVE_FLAG_ENV]: '0' })).toBe('live_flag_missing')
   })
 
-  test('slug, image and key source are required', () => {
+  test('slug and key source are required; the image is optional', () => {
     const noSlug = validEnv()
     delete noSlug[M2B_SLUG_ENV]
     expect(codeOf(noSlug)).toBe('slug_missing')
 
     const noImage = validEnv()
     delete noImage[M2B_IMAGE_ENV]
-    expect(codeOf(noImage)).toBe('image_missing')
+    const defaultImage = loadSandcoveryLiveConfig(noImage)
+    expect(defaultImage.image).toBeUndefined()
+    expect(describeLiveConfig(defaultImage).image).toBe('provider-default')
 
     const noKey = validEnv()
     delete noKey[M2B_KEY_FILE_ENV]

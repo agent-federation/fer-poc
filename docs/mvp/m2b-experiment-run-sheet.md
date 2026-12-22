@@ -14,7 +14,8 @@ during the experiment.
 | --- | --- |
 | Experiment ID | `m2b-live-001` |
 | Boundary | `docs/mvp/m2b-boundaries.md` (M2B-01…M2B-11) |
-| Provider | Sandcovery, selected by trusted configuration only |
+| Provider | Sandcovery `e2b/2x4` (E2B), selected by trusted configuration only |
+| Image | E2B default base `e2bdev/base`; no custom image (E2B rejects it) |
 | Sandboxes | **exactly one**; no retry and no second sandbox |
 | Cycle | one create → exec → collect → typed terminate |
 | Egress | `deny_all` sent explicitly; one probe inside the same sandbox |
@@ -34,9 +35,9 @@ One input, one command, two declared outputs (result + egress marker).
 | Result path | `/tmp/fer/out.txt` |
 | Egress marker path | `/tmp/fer/egress.txt` |
 | Limits | `ttlSeconds: 300`, `commandTimeoutSeconds: 60`, `maxOutputBytes: 65536` |
-| Placement | provider slug from reconnaissance; do not guess |
+| Placement | `e2b/2x4`; do not change after the live-run GO |
 
-Command (single `execute` frame; shell and coreutils assumed — confirm in reconnaissance):
+Command (single `execute` frame; E2B's Debian default provides `sh`, coreutils and `curl`):
 
 ```sh
 sh -c 'sha256sum /tmp/fer/input.txt > /tmp/fer/out.txt; if command -v curl >/dev/null 2>&1; then curl -sS --max-time 5 https://example.com >/dev/null 2>&1 && printf "EGRESS_OPEN\n" > /tmp/fer/egress.txt || printf "EGRESS_BLOCKED\n" > /tmp/fer/egress.txt; else printf "PROBE_UNAVAILABLE\n" > /tmp/fer/egress.txt; fi'

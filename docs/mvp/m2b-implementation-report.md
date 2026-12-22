@@ -21,7 +21,7 @@ unknown, preserving the resource id and `expires_at`).
 | `src/mvp/m2b/secrets.ts` | `SecretSource` for a `0400` file or inherited FD; mode/type validation; no key in messages |
 | `src/mvp/m2b/client.ts` | Thin HTTP client: pinned base URL, bearer from `SecretSource`, one signal per call, typed errors, key redaction |
 | `src/mvp/m2b/sandcovery-provider.ts` | `SandcoveryProvider implements ExecutionProvider` |
-| `src/mvp/m2b/config.ts` | Explicit live flag, trusted slug/image/key-source config, Sandcovery-only live registry |
+| `src/mvp/m2b/config.ts` | Explicit live flag, trusted slug/optional-image/key-source config, Sandcovery-only live registry |
 | `src/mvp/m2b/index.ts` | M2b surface (not re-exported from `src/mvp/index.ts` or `src/index.ts`) |
 | `tests/mvp/m2b-fixtures.ts` | Fake fetch/router, runtime-only secret sentinel, request/sandbox fixtures |
 | `tests/mvp/m2b-secrets.spec.ts` | `0400`/`0600`/FD custody, exactly-one-source, header-injection rejection |
@@ -50,8 +50,9 @@ running cap instead of being buffered whole.
 
 **Provider.** `SandcoveryProvider` declares
 `{id: "sandcovery", termination: "provider-status", cost: "provider-reported", recoverBy: "unsupported"}`.
-It sends `egress: {mode: "deny_all"}` explicitly, `ttl_seconds` from the request, and slug/image
-from trusted configuration. It refuses an `executionId` that is not a legal `Idempotency-Key`
+It sends `egress: {mode: "deny_all"}` explicitly, `ttl_seconds` from the request, and the slug from
+trusted configuration. An image is sent only when configured; omitting it uses the provider default
+(E2B rejects custom images). It refuses an `executionId` that is not a legal `Idempotency-Key`
 (`[A-Za-z0-9_.:-]{1,255}`) before the call, and refuses an exec result whose stdout+stderr exceeds
 the request's `maxOutputBytes` (there is no truncation flag in the frozen `ExecResult`). It verifies and uploads inputs, waits boundedly for `running`, checks
 the egress echo, and always attempts an independent-deadline `DELETE` when a create fails after a
@@ -106,6 +107,7 @@ failed details carry the resource id and `expires_at` residual.
 | Truncated download | `collect > rejects a body shorter than its declared content-length`; `... shorter than the size reported by GET /files` |
 | Egress echo mismatch | `create > an egress echo mismatch fails the create and tears the sandbox down` |
 | Idempotency header | `create > sends explicit deny_all, TTL, slug, image and the execution id as idempotency key` |
+| Provider-default image | `create > omits image when the trusted configuration selects the provider default` |
 | Key not leaked into error text | `client > provider error text is redacted ...`; `terminate > the key never appears in a termination detail` |
 
 ## 5. Test commands and results
