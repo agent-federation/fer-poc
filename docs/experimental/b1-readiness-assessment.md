@@ -24,7 +24,7 @@ B1 is specified well enough to be implemented as a bounded, experimental, non-no
 | --- | --- |
 | C1 | **B1 Implementation GO is still an owner decision.** This assessment does not grant it. |
 | C2 | `capabilities/1` M0 projection keeps the existing `capability-context-applicability-undetermined` rejection. The Q9-B `applicability-undetermined` variant is **not** introduced. |
-| C3 | No M0 schema, evaluator, aggregation, admission or reporting change. M0-G1/M0-G2 remain documented gaps, so B1 must not claim full §11.0 limitation preservation. |
+| C3 | No M0 schema, evaluator, aggregation, admission or reporting change. M0-G1, M0-G2 and M0-G3 remain documented gaps, so B1 must not claim full §11.0 limitation preservation. |
 | C4 | Q3–Q8 remain unaccepted design-local readings; the implementation must use the recorded conservative behaviour and label it. |
 | C5 | Scope is exactly the 55 B1 predicates; B2, B3 and C are excluded. |
 
@@ -51,7 +51,7 @@ No canonical B1 source is missing. One merged document is stale (§3.4).
 | `capabilities/1` | none | 0 | `INCOMPLETE` + `fer.integrity.capability-descriptor-unbound` | B2 descriptor ingress; Q9 M0 representation |
 | `cleanup/1` | CL-01–CL-03 | 3 | Ready | CL-04/06 B2; CL-05/08 B3; CL-07/11 C; CL-09/10 unresolved |
 
-**Not B1 [FACT]:** 9 B2, 5 B3 and 16 C rows, plus 4 A-shadowed, 2 A-prerequisite and 3 unresolved rows (`e1c-independent-predicate-design.md` §3 counts).
+**Not B1 [FACT]:** 9 B2, 5 B3 and 16 C rows, plus 4 A-shadowed, 2 A-unimplemented and 3 unresolved rows (`e1c-independent-predicate-design.md` §3 counts).
 
 ---
 
@@ -92,8 +92,10 @@ No canonical B1 source is missing. One merged document is stale (§3.4).
 | --- | --- |
 | Keep `capability-context-applicability-undetermined` rejection | **Yes.** With descriptor ingress absent and cleanup unconfirmed, B1 cannot determine attestation applicability, so the projection rejects. Confirmed cleanup → `required-unavailable` is derivable from the receipt. |
 | Do not introduce the Q9-B representation | **Yes.** No `applicability-undetermined` variant is proposed or implemented. |
-| Do not modify M0 | **Yes.** The adapter is type-only and lives outside M0. |
-| Preserve M0 behavior | **Yes**, but M0-G1 (mixed-check non-FAIL limitations dropped under `ADMISSION_INCOMPLETE`) and M0-G2 (§11.3 row precedence across B/C not representable) remain. B1 must not claim they are fixed. |
+| Do not modify M0 | **Yes.** `to-m0.ts` contains runtime mapping functions, but its M0 imports are type-only; no runtime import of `fer-evaluator.ts` is permitted. |
+| Preserve M0 behavior | **Yes**, but M0-G1 (mixed-check non-FAIL limitations dropped under `ADMISSION_INCOMPLETE`), M0-G2 (§11.3 row precedence across B/C not representable) and M0-G3 (see below) remain. B1 must not claim they are fixed. |
+
+**M0-G3 [FACT]:** `aggregateCleanup` under `ADMISSION_FAIL` does not carry `fer.trust.provider-response-unauthenticated` for `providerResponsesOnly` input. Verified against the current evaluator: `ADMITTED` and `ADMISSION_INCOMPLETE` include the limitation; `ADMISSION_FAIL` returns only the admission limitation plus `fer.integrity.cleanup-failed`. This concerns `providerResponsesOnly`, which is a **B2** predicate, so it is outside B1 implementation scope. Existing coverage: `tests/experimental/fer-report.spec.ts:240` exercises the `ADMITTED` path only; no existing test asserts the `ADMISSION_FAIL` branch, so regression coverage for M0-G3 requires a separate test if the owner wants it tracked.
 
 **Why Q9 does not block B1 predicate code [ANALYSIS]:** Q9 concerns the M0 `context` field, not the 55 independent predicates. B1's own result is complete for them; only the `capabilities/1` projection is limited. If the owner requires full M0 integration of `capabilities/1`, the Q9-B M0 design is a prerequisite.
 
@@ -110,7 +112,7 @@ No canonical B1 source is missing. One merged document is stale (§3.4).
 - `src/experimental/predicates/output-limit.ts` (OL-01–OL-14)
 - `src/experimental/predicates/output-digest.ts` (OD independent rows and §11.3 independent-row precedence)
 - `src/experimental/predicates/cleanup.ts` (CL-01–CL-03)
-- `src/experimental/predicates/to-m0.ts` (type-only adapters)
+- `src/experimental/predicates/to-m0.ts` (runtime mapping functions with type-only M0 imports)
 - `src/experimental/predicates/index.ts`
 
 **Required behaviour:**
@@ -160,7 +162,7 @@ No canonical B1 source is missing. One merged document is stale (§3.4).
 
 **Not required for B1 predicate code, but relevant to wider claims:**
 - **Q9-B M0 design**: required only if `capabilities/1` M0 integration is wanted; the current rejection is preserved otherwise.
-- **M0-G1/M0-G2 fix**: an M0 scope change, separately authorized, required only for full §11.0 limitation preservation.
+- **M0-G1/M0-G2/M0-G3 fix**: an M0 scope change, separately authorized, required only for full §11.0 limitation preservation (M0-G3 is B2-related).
 - **Q3–Q8**: recorded as non-blocking design-local readings; the implementation should restate the conservative readings it uses.
 - **IC-2, N-6, N-7**: outside B1.
 - **Q1, Q2**: resolved by Q1-A/Q2-A.
