@@ -85,7 +85,7 @@ Why the merged audit still records Q1 as a B1 gate:
 - If the gate means "no B1-observable outcome may be undefined", Q1 does **not** block B1 GO and the audit's stated reason is too strong.
 - If the gate means "no shared correspondence model may be encoded before the owner decides", Q1 blocks B1 GO as recorded.
 
-This document does not choose between those readings, does not relax the gate and does not select an option. The gate remains as recorded until the owner decides.
+Q1-A resolves this ambiguity in favour of the second reading: the correspondence model is fixed to "ambiguous, no target" before B1 code. The Q1 owner-decision gate is now satisfied. B1 Implementation GO remains a separate decision and has not been granted.
 
 **Owner decision (2026-12-23): Q1-A accepted.** This adopts the second reading for implementation planning: the correspondence model is fixed to "ambiguous, no target" before B1 code. The first reading ("the outcome is not undefined, so there is no gate") is not adopted. The audit's "outcome is undefined" wording remains imprecise, but the accepted rule resolves the implementation question. B1 Implementation GO is not granted by this record.
 
