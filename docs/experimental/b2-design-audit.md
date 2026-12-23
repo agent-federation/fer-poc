@@ -34,7 +34,15 @@ No decision below is taken by this document, and no implementation is authorized
 | `src/experimental/fer-evaluator.ts`, `fer-types.ts` | at `344198d` | M0 interfaces, aggregation, limitations | [FACT] read |
 | `src/experimental/wire/receipt.ts`, `execution-request.ts` | at `344198d` | Current A-stage validation boundary | [FACT] read |
 | `tests/experimental/**` | at `344198d` | B1 coverage of deferred lists and `providerResponsesOnly` | [FACT] grep/read |
-| Test baseline | `bun run check` at `344198d` | Current suite state | [FACT] **519 pass, 2 opt-in skips, 0 fail, 34 files** |
+| Test baseline (reported run) | `bun run check` (= `bun run typecheck && bun test`, `package.json`) at `344198d`, on `main`, full local checkout, clean working tree, `origin/main`/`main` ref present, no `SANDCOVERY_API_KEY` | Current suite state | [FACT] **519 pass, 2 opt-in skips, 0 fail, 34 files** |
+
+**Test-baseline reconciliation (the 519-pass figure and the recorded M2A-08 failure).** [FACT] The three observations below are the same mechanism under different conditions, not competing results:
+
+- **Reported run (this audit):** `bun run check` (= `bun run typecheck && bun test`) in `/home/zaebee/projects/agent-federation/fer-poc`, on `main` @ `344198d`, full local checkout, clean working tree (no modified or untracked files), `origin/main`/`main` present, no `SANDCOVERY_API_KEY` → **519 pass, 2 opt-in skips (Sandcovery e2e/idempotency), 0 fail**, 34 files.
+- **Same document committed on `docs/b2-design-audit`:** `bun run check` → **518 pass, 2 skips, 1 fail**; the only failure is `M2A-08 scope and invariants hold for the M2a branch`. That test diffs `merge-base(origin/main, HEAD)..HEAD` and rejects any path outside `src/mvp/`, `tests/mvp/`, `scripts/mvp/`, `docs/mvp/` (`tests/mvp/m2a-acceptance.spec.ts:227`–`:250`); `docs/experimental/b2-design-audit.md` is outside those prefixes.
+- **Recorded in `b1-readiness-assessment.md` §6:** M2A-08 fails whenever the working tree contains changes outside `src/mvp|tests/mvp|scripts/mvp|docs/mvp` relative to local `main`, passes with them stashed, and skips in a shallow CI checkout with no base ref.
+
+[ANALYSIS] M2A-08 is an M2a diff-scope guard, not a regression caused by B2. The 519-pass figure is valid only for a clean tree at the baseline commit; the branch figure is expected for any non-MVP documentation change. Neither result replaces the other.
 
 Not inspected, deliberately: closed PR threads and historical discussions (no concrete contradiction required them), sibling checkouts (the design audit already records that the workspace sibling is not at the pin), and `docs/fer-v0.2.3.3.11-review-package.md` (the contract's normative conformance inventory, T-01–T-127, is **not present in this repository**; see §7).
 
@@ -58,13 +66,13 @@ Columns: **Evaluates** = source-backed condition; **Why B2** = the slice rationa
 | --- | --- | --- | --- | --- | --- |
 | **CA-02** | `capabilities.configuration.provider === receipt.actualPlacement.provider` (§11.1 `capabilities/1`; descriptor type §7 `:1076`) | Needs descriptor `D` (only in `VerificationInput`, §9 `:1932`); no digest; no `VerifierContext` | Named only in `DEFERRED_CAPABILITY_PREDICATES` (`src/experimental/predicates/capabilities.ts:20`); not evaluated | B2-D1, B2-D2, B2-D3 | [FACT] violation → `FAIL` (design `:311`). [ANALYSIS] no violation → `PASS`; `capabilities/1` check-level can be `FAIL` or `INCOMPLETE`, never `PASS` in B2 |
 | **CA-03** | `capabilities.configuration.slug === receipt.actualPlacement.slug` (§11.1) | Same as CA-02 | Same deferred list | B2-D1, B2-D2, B2-D3 | [FACT] violation → `FAIL` (`:312`). [ANALYSIS] otherwise `PASS` |
-| **CA-04** | `capabilities.configuration.providerApiVersion === receipt.actualPlacement.providerApiVersion` (§11.1) | Same as CA-02 | Same deferred list | B2-D1, B2-D2, B2-D3 | [FACT] violation → `FAIL` (`:313`). [ANALYSIS] otherwise `PASS`; non-emptiness of either value is not stated (see U9) |
-| **CA-05** | Descriptor `configurationDigest`, **when present**, equals `actualPlacement.configurationDigest` and is present there (§11.1) | Same as CA-02; string equality only, no digest computation | Same deferred list | B2-D1, B2-D2, B2-D3 | [FACT] violation → `FAIL` (`:314`). [ANALYSIS] absent descriptor digest → no constraint; whether that is `PASS` or an omitted predicate is unresolved (U6) |
-| **CA-07** | For `request.egress.mode` `deny_all`/`allowlist`: egress `enforced` required; `reported_only` → `INCOMPLETE` + `fer.trust.egress-not-enforced`; `unsupported` → `FAIL` (§7 `:1173`–`:1177`; §11.1) | Needs descriptor `D`; no digest; no context | Same deferred list | B2-D1, B2-D2, B2-D3, B2-D10 | [FACT] `reported_only` → `INCOMPLETE` + limitation; `unsupported` → `FAIL` (`:316`). [ANALYSIS] `enforced` → `PASS`. Under M0 `ADMISSION_INCOMPLETE` the limitation is dropped for this mixed check (M0-G1) |
-| **CA-08** | For `request.egress.mode` `allow_all`: `enforced` → `PASS`; `reported_only`/`unsupported` → `PASS` + `fer.trust.egress-not-enforced` (§7; §11.1) | Same as CA-07 | Same deferred list | B2-D1, B2-D2, B2-D3, B2-D10 | [FACT] `reported_only`/`unsupported` → `PASS` + limitation (`:317`). [ANALYSIS] this is a `PASS` carrying a mandatory limitation; M0-G1 can drop it |
+| **CA-04** | `capabilities.configuration.providerApiVersion === receipt.actualPlacement.providerApiVersion` (§11.1) | Same as CA-02 | Same deferred list | B2-D1, B2-D2, B2-D3 | [FACT] violation → `FAIL` (`:313`). [ANALYSIS] otherwise `PASS`; non-emptiness of either value is not stated (see U8) |
+| **CA-05** | Descriptor `configurationDigest`, **when present**, equals `actualPlacement.configurationDigest` and is present there (§11.1) | Same as CA-02; string equality only, no digest computation | Same deferred list | B2-D1, B2-D2, B2-D3 | [FACT] violation → `FAIL` (`:314`). [ANALYSIS] absent descriptor digest → no constraint; whether that is `PASS` or an omitted predicate is unresolved (U5) |
+| **CA-07** | For `request.egress.mode` `deny_all`/`allowlist`: egress `enforced` required; `reported_only` → `INCOMPLETE` + `fer.trust.egress-not-enforced`; `unsupported` → `FAIL` (§7 `:1173`–`:1177`; §11.1) | Needs descriptor `D`; no digest; no context | Same deferred list | B2-D1, B2-D2, B2-D3 | [FACT] `reported_only` → `INCOMPLETE` + limitation; `unsupported` → `FAIL` (`:316`). [ANALYSIS] `enforced` → `PASS`. Under M0 `ADMISSION_INCOMPLETE` the limitation is dropped for this mixed check (M0-G1) |
+| **CA-08** | For `request.egress.mode` `allow_all`: `enforced` → `PASS`; `reported_only`/`unsupported` → `PASS` + `fer.trust.egress-not-enforced` (§7; §11.1) | Same as CA-07 | Same deferred list | B2-D1, B2-D2, B2-D3 | [FACT] `reported_only`/`unsupported` → `PASS` + limitation (`:317`). [ANALYSIS] this is a `PASS` carrying a mandatory limitation; M0-G1 can drop it |
 | **CA-09** | `ttl.value === 'unsupported'` → `FAIL`; other values are acceptable only if the corresponding deadline is enforced (§7 `:1178`–`:1180`) | Descriptor value predicate is B2; the deadline-enforcement part is listed as "trusted" in the design row (`:318`) | Same deferred list | B2-D4 | [FACT] `unsupported` → `FAIL`. [ANALYSIS] for `provider_enforced`/`fer_enforced`/`both` the source does not define a B2 outcome; a deferred predicate maps to `INCOMPLETE`, never `PASS` |
 | **CL-04** | Duplicate `destructionObservations[].observationId` → `cleanup/1` independent `FAIL` + `fer.integrity.destruction-observation-invalid` (§8.1 SA-03 `:1739`; §11.0 `:2303`) | Needs `VerificationInput.destructionObservations`; uniqueness is local, no digest, no context | Not represented anywhere in `src/experimental/predicates/` or tests | B2-D2, B2-D5 | [FACT] duplicate → `FAIL` + `destruction-observation-invalid`; M0 adds `fer.integrity.cleanup-failed` (§8.1 `:1739`–`:1743`). [ANALYSIS] no duplicate → `PASS`; scope is unresolved (unconditional vs destruction-only) |
-| **CL-06** | A confirmation whose response bytes/observations come solely from caller-supplied `providerResponses` → evidence `unknown` + `fer.trust.provider-response-unauthenticated` (+ `fer.integrity.cleanup-unconfirmed` from M0) (§8.1 R7-05 `:1698`–`:1705`; §10.1 step 5; §11.0) | Needs `VerificationInput.providerResponses`; §11.0 lists it as context-independent; no digest recomputation (that is CL-08/B3) | `providerResponsesOnly` slot exists in `types.ts:50`, M0 `CleanupEvaluationInput` (`fer-evaluator.ts:138`) and `to-m0.ts:84`; `cleanup.ts:34` defers `CL-06` for non-destruction confirmed evidence. No predicate | B2-D2, B2-D6 | [FACT] condition present → evidence `unknown` + limitation, never confirmed (`:334`; §8.1). [ANALYSIS] independent outcome stays `PASS`; M0 then yields `INCOMPLETE`/unknown. Condition absent → no effect; `PASS` vs `NOT_APPLICABLE` is unresolved (U7) |
+| **CL-06** | A confirmation whose response bytes/observations come solely from caller-supplied `providerResponses` → evidence `unknown` + `fer.trust.provider-response-unauthenticated` (+ `fer.integrity.cleanup-unconfirmed` from M0) (§8.1 R7-05 `:1698`–`:1705`; §10.1 step 5; §11.0) | Needs `VerificationInput.providerResponses`; §11.0 lists it as context-independent; no digest recomputation (that is CL-08/B3) | `providerResponsesOnly` slot exists in `types.ts:50`, M0 `CleanupEvaluationInput` (`fer-evaluator.ts:138`) and `to-m0.ts:84`; `cleanup.ts:34` defers `CL-06` for non-destruction confirmed evidence. No predicate | B2-D2, B2-D6 | [FACT] condition present → evidence `unknown` + limitation, never confirmed (`:334`; §8.1). [ANALYSIS] independent outcome stays `PASS`; M0 then yields `INCOMPLETE`/unknown. Condition absent → no effect; `PASS` vs `NOT_APPLICABLE` is unresolved (U6) |
 
 Count: **9** [FACT, matching design `:132`/`:379`].
 
@@ -110,7 +118,7 @@ The remaining design rows stay outside B2:
 | **B2 ↔ N-6** | **Explicitly out of scope** for B2 predicate membership | [FACT] Design §12.1 (`:830`); the N-6 carrier is `CL-10` (`registryRef.entryType === 'absence_policy'`), which reads only the receipt and is therefore receipt-only, not B2. Neither `CL-04` nor `CL-06` reads `registryRef.entryType`. | May assume N-6 does not gate the nine predicates. Must not resolve N-6 or claim `CL-10`. Reachability note: N-6=A (structural) would reject some absence evidence before B2; N-6=B would add a predicate outside B2. |
 | **B2 ↔ N-7** | **Explicitly out of scope** for B2; the C counterpart remains unresolved | [FACT] Design §12.1 (`:831`); the N-7 carrier is `CL-09` (`policyRef` grammar), receipt-only. `CL-06`'s trusted counterpart (`CL-07`, C) resolves policy evidence by `policyRef` (§8.1 `:1652`), so N-7 blocks C confirmation, not the B2 providerResponses-only determination. | May assume N-7 does not gate the nine predicates. Must not parse `policyRef` or claim `CL-09`. |
 | **B2 ↔ B3** | **Optional/conditional dependency** (shared ingress; disjoint predicates) | [FACT] Design §4.2 (`:379`) separates the two groups; `CA-06`, `CL-05`, `CL-08`, `RB-01`, `OD-13` are B3 (`:315`, `:333`, `:336`). | B2 does not depend on B3 to evaluate its nine predicates. If B3 is implemented later it would reuse the same descriptor/destruction observation/provider response ingress, and `CA-06`'s digest preimage depends on B2-D1's normalization answer. Must not assume `capabilities/1` can ever be `PASS` or `cleanup/1` confirmed in B2 alone (B3 and C rows remain). |
-| **B2 ↔ C** | **Required dependency** (the CA-09 value/deadline split inside it is unresolved) | [FACT] Design `:318` (CA-09 "trusted (deadline)"), `:319`–`:321` (CA-10–12 C), `:335`–`:339` (CL-07/CL-11 C); contract §7 `:1178`–`:1180`; §10.1 steps 4–5 (`:2088`–`:2144`). | May assume C input is never fabricated by B2. Must not resolve registry/trust/provenance/validators/`verificationTime`, produce `confirmed`, or claim capability success. The CA-09 deadline part and CL-06's trusted counterpart are C interfaces that B2 only assumes. |
+| **B2 ↔ C** | **Optional/conditional downstream dependency** (the CA-09 value/deadline split inside it is unresolved) | [FACT] Design `:318` (CA-09 "trusted (deadline)"), `:319`–`:321` (CA-10–12 C), `:335`–`:339` (CL-07/CL-11 C); contract §7 `:1178`–`:1180`; §10.1 steps 4–5 (`:2088`–`:2144`). | B2 can evaluate its context-independent predicates without `VerifierContext`; C is needed only for the trusted/deadline-dependent continuation and full check completion. B2 must not fabricate C evidence: it must not resolve registry/trust/provenance/validators/`verificationTime`, produce `confirmed`, or claim capability success. The CA-09 deadline part and CL-06's trusted counterpart are C interfaces that B2 only assumes. |
 
 ---
 
@@ -250,13 +258,13 @@ Each item is a question for the owner. [ANALYSIS] The alternatives and consequen
 
 ### B2-D9 — B2 success ceiling and re-slicing
 
-**Question:** Does the owner accept a B2 slice in which `capabilities/1` can never be `PASS` (`CA-06`/B3 and `CA-10`–`CA-12`/C remain) and `cleanup/1` can never be confirmed (`CL-05`/`CL-08`/B3 and `CL-07`/`CL-11`/C remain), or should B2 be re-sliced or merged?
+**Question:** Does the owner accept a B2 slice whose predicates may individually `PASS` but whose `capabilities/1` check can never be `PASS` (`CA-06`/B3 and `CA-10`–`CA-12`/C remain) and whose `cleanup/1` check can never be confirmed (`CL-05`/`CL-08`/B3 and `CL-07`/`CL-11`/C remain), or should B2 be re-sliced or merged?
 
 **Source facts:** [FACT] Design §4.2 (`:379`), §8.2 (`:538`), §3.11/§3.12; B1 readiness `:52`.
 
 | Alternative | Rule | Consequence |
 | --- | --- | --- |
-| (a) | Accept: B2 is negative detection only | Clear scope; tests assert `FAIL`/`INCOMPLETE`, never `PASS`/confirmed for the affected checks |
+| (a) | Accept B2 as a predicate-level slice: individual B2 predicates may `PASS` (including `PASS` with a mandatory limitation, e.g. `CA-08`), while `capabilities/1` and `cleanup/1` cannot claim full completion because B3/C predicates remain deferred (check-level `INCOMPLETE` unless a B2 predicate `FAIL`s) | Scope is precise at both levels; tests must distinguish predicate-level `PASS` from check-level completion and must not assert `capabilities/1` `PASS` or `cleanup/1` confirmed |
 | (b) | Merge B2 with B3 | Larger slice; digest/JCS authorization needed |
 | (c) | Merge B2 into C | Requires admitted context for predicates that §11.0 calls context-independent |
 | (d) | Re-slice by check rather than by input dependency | Different inventory; needs a new design |
@@ -264,21 +272,6 @@ Each item is a question for the owner. [ANALYSIS] The alternatives and consequen
 
 **Affected:** all nine predicates and their check-level expectations.
 **Blocking:** B2 GO scope.
-
-### B2-D10 — Descriptor `configuration.egressMode` consistency
-
-**Question:** Should B2 include a consistency predicate between `capabilities.configuration.egressMode` and `request.egress.mode`, or is the descriptor field informational?
-
-**Source facts:** [FACT] `AdapterConfiguration` carries `egressMode` (§7 `:1070`); §7's egress predicate is stated over `request.egress.mode` (`:1173`–`:1177`); no predicate in §11.1 or the E1c inventory compares the two values.
-
-| Alternative | Rule | Consequence |
-| --- | --- | --- |
-| (a) | No predicate | Inventory stays at nine; the descriptor field has no stated use |
-| (b) | Add a consistency predicate | Inventory grows to ten; needs an owner-defined limitation and outcome |
-| (c) | Owner-defined | Unknown |
-
-**Affected:** `CA-07`, `CA-08`.
-**Blocking:** inventory closure, not the implementation of the nine existing predicates.
 
 ### 5.1 Ordinary implementation details (not owner semantic decisions)
 
@@ -290,6 +283,10 @@ Each item is a question for the owner. [ANALYSIS] The alternatives and consequen
 - Which supplied `VerificationInput` arrays are sorted locally versus required canonical (they are set-like for `CL-04`; `CL-06` matching may care).
 - Fixture construction and the exact M0 projection test matrix.
 
+### 5.2 Optional future scope extension (not a decision, not a blocker)
+
+[ANALYSIS] `AdapterConfiguration.egressMode` (§7 `:1070`) has no predicate in §11.1 or the E1c inventory. A consistency rule between it and `request.egress.mode` would be a **new** predicate outside the nine-predicate inventory; it is not required to close B2, and no owner decision is requested for it here.
+
 ---
 
 ## 6. Implementation-readiness criteria
@@ -299,13 +296,13 @@ Each item is a question for the owner. [ANALYSIS] The alternatives and consequen
 | # | Criterion | Required evidence |
 | --- | --- | --- |
 | R1 | Closed, owner-approved inventory | The nine IDs (or an owner-approved re-slice), each with its contract row and B2 rationale; no additions without an owner record. |
-| R2 | Blocking decisions answered | `B2-D1`–`B2-D9` recorded as accepted owner decisions (and `B2-D10` for inventory closure), in a decision record like the Q1/Q2/Q9 record; agent recommendations do not count. |
+| R2 | Blocking decisions answered | `B2-D1`–`B2-D9` recorded as accepted owner decisions, in a decision record like the Q1/Q2/Q9 record; agent recommendations do not count. |
 | R3 | A ingress defined | Exact `ProviderCapabilities` and `VerificationInput`-subset schemas, field lists, strictness, rejection codes, and whether rejection is A (no report) or B (`FAIL`); no B2 predicate receives unvalidated producer values. |
 | R4 | Descriptor state contract | Raw versus normalized (or two-phase) decided and documented; the fields B2 reads are listed; C's continuation is explicit. |
 | R5 | Per-predicate semantics | For each of the nine: violation outcome, non-violation outcome, mandatory limitation(s), `INCOMPLETE`/deferred behavior, and check-level aggregation. `NOT_APPLICABLE` is explicitly excluded for `capabilities/1` and `cleanup/1` (M0 validation). |
 | R6 | M0 compatibility | No M0 change; `capability-context-applicability-undetermined` unchanged; M0-G1/G2/G3 either reproduced by tests as documented gaps or fixed only under a separate authorization; `Q9-B` not implemented. |
 | R7 | Contract compatibility | Pinned contract unchanged and non-normative; no digest/JCS; no registry, trust, provenance, validator or `verificationTime` resolution; no IC-2/N-6/N-7 resolution. |
-| R8 | Regression and boundary coverage | Existing suite green (baseline 519 pass / 2 skips / 0 fail at `344198d`); at least one positive and one negative fixture per B2 predicate; A/B locks (descriptor rejected at A versus B `FAIL`); duplicate-observation case; `providerResponsesOnly` under `ADMITTED`, `ADMISSION_INCOMPLETE` and `ADMISSION_FAIL`; all three egress modes for `CA-07`/`CA-08`; `CA-09` TTL values; unchanged capabilities projection rejection; determinism and no input mutation. |
+| R8 | Regression and boundary coverage | Existing suite green on a clean tree at `344198d` (519 pass / 2 skips / 0 fail; the M2A-08 diff-scope test fails on any branch carrying non-MVP changes, see §2); at least one positive and one negative fixture per B2 predicate; A/B locks (descriptor rejected at A versus B `FAIL`); duplicate-observation case; `providerResponsesOnly` under `ADMITTED`, `ADMISSION_INCOMPLETE` and `ADMISSION_FAIL`; all three egress modes for `CA-07`/`CA-08`; `CA-09` TTL values; unchanged capabilities projection rejection; determinism and no input mutation. |
 | R9 | Explicit exclusions | B3 (`CA-06`, `CL-05`, `CL-08`, `RB-01`, `OD-13`), C (`CA-10`–`CA-12`, `CL-07`, `CL-11`, `OL-15`, `OD-05`–`OD-08`, `OD-15`–`OD-16`, `OD-21`–`OD-24`), unresolved (`LC-05`, `CL-09`, `CL-10`), and any A row not decided in R3 are listed as out of scope. |
 | R10 | Owner GO | A separate B2 Implementation GO; this audit does not grant it. |
 
@@ -342,15 +339,16 @@ Each item is a question for the owner. [ANALYSIS] The alternatives and consequen
 | U1 | What exact structural shape does `ProviderCapabilities` have in this repository? | The contract declares the type (§7 `:1076`), but no repo schema or ingress exists. |
 | U2 | Is `capabilities` at B2 raw or normalized? | §9 says normalized; attestation validity needs `verificationTime`; §11.0 splits the predicates. See B2-D1. |
 | U3 | What does "the corresponding deadline is enforced" mean, and where is it evidenced? | §7.1 defines deadline/budget separation, but no `VerificationInput` or `VerifierContext` field was found that records enforcement. See B2-D4. |
-| U4 | Is `AdapterConfiguration.egressMode` consumed by any predicate? | No contract or design row compares it to `request.egress.mode`. See B2-D10. |
-| U5 | How is "solely from `providerResponses`" determined? | The evidence object has no source tag and the contract gives no matching algorithm. See B2-D6. |
-| U6 | When a descriptor `configurationDigest` is absent, is `CA-05` `PASS`, omitted, or something else? | The design row only defines the "when present" violation; M0 forbids `NOT_APPLICABLE` outside `output-digest/1`. |
-| U7 | When the `CL-06` condition is absent, is the predicate `PASS` or `NOT_APPLICABLE`? | The design only records the condition-present effect; M0 forbids check-level `NOT_APPLICABLE` for cleanup. |
-| U8 | Is `CL-04` unconditional? | §8.1 states a global uniqueness rule; §11.0 lists it without qualification; the design row gives no scope. See B2-D5. |
-| U9 | Must `providerApiVersion` be non-empty for `CA-04`? | Neither §11.1 nor the design states it; the analogous receipt question is design Q8, left unimplemented. Equality of two empty strings would otherwise pass. |
-| U10 | Does B2 receive the contract-shaped `VerificationInput` (with `request`/`receipt`) or the repo-shaped separated values? | The repo already separates request and receipt; the contract nests them. See B2-D2. |
-| U11 | Which T-vectors cover B2? | The review package is absent from this repository. |
-| U12 | What is the exact check-level outcome when a B2 predicate passes but B3/C predicates remain deferred? | The design states per-check expectations only for B1 (§8.1); a B2 check outcome is an inference from deferred ⇒ `INCOMPLETE`. |
+| U4 | How is "solely from `providerResponses`" determined? | The evidence object has no source tag and the contract gives no matching algorithm. See B2-D6. |
+| U5 | When a descriptor `configurationDigest` is absent, is `CA-05` `PASS`, omitted, or something else? | The design row only defines the "when present" violation; M0 forbids `NOT_APPLICABLE` outside `output-digest/1`. |
+| U6 | When the `CL-06` condition is absent, is the predicate `PASS` or `NOT_APPLICABLE`? | The design only records the condition-present effect; M0 forbids check-level `NOT_APPLICABLE` for cleanup. |
+| U7 | Is `CL-04` unconditional? | §8.1 states a global uniqueness rule; §11.0 lists it without qualification; the design row gives no scope. See B2-D5. |
+| U8 | Must `providerApiVersion` be non-empty for `CA-04`? | Neither §11.1 nor the design states it; the analogous receipt question is design Q8, left unimplemented. Equality of two empty strings would otherwise pass. |
+| U9 | Does B2 receive the contract-shaped `VerificationInput` (with `request`/`receipt`) or the repo-shaped separated values? | The repo already separates request and receipt; the contract nests them. See B2-D2. |
+| U10 | Which T-vectors cover B2? | The review package is absent from this repository. |
+| U11 | What is the exact check-level outcome when a B2 predicate passes but B3/C predicates remain deferred? | The design states per-check expectations only for B1 (§8.1); a B2 check outcome is an inference from deferred ⇒ `INCOMPLETE`. |
+
+`AdapterConfiguration.egressMode` is deliberately not listed: no source defines a predicate for it, and a consistency rule would be an optional future scope extension (§5.2), not a B2 blocker.
 
 ---
 
@@ -362,7 +360,7 @@ Each item is a question for the owner. [ANALYSIS] The alternatives and consequen
 | No B1 predicate silently reclassified as B2 | §3.4 |
 | No B3/C work implicitly pulled into B2 | §3.4 boundary table |
 | Dependencies on M0, IC-2, N-6 and N-7 explicit | §4 |
-| Every required owner decision phrased as a concrete question | §5 (`B2-D1`–`B2-D10`) |
+| Every required owner decision phrased as a concrete question | §5 (`B2-D1`–`B2-D9`) |
 | No implementation or normative change made | §7; only this local document was written |
 
-**Audit verdict: READY FOR OWNER DECISIONS.** The next owner decisions are `B2-D1`–`B2-D9` (with `B2-D10` for inventory closure). No B2 Implementation GO is implied.
+**Audit verdict: READY FOR OWNER DECISIONS.** The next owner decisions are `B2-D1`–`B2-D9`. No B2 Implementation GO is implied.
