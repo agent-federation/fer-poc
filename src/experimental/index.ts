@@ -7,3 +7,4 @@
 export * from './fer-types.ts'
 export * from './fer-evaluator.ts'
 export * from './fer-report.ts'
+export * from './wire/index.ts'
