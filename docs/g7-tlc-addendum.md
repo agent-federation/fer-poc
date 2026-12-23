@@ -16,7 +16,7 @@ encodes the aggregation rules from the pinned clause text: literal §10.1
 step 7, the D7-A2 owner overlay, §11.0 admission aggregation, and the §10.1
 step-8 serialization boundary. TLC exhaustively explored the 15,873-state
 execution product (11,520 admitted · 3,072 admission-incomplete · 1,280
-admission-fail · 1 mutation) in two configurations.
+admission-fail · 1 separate mutation-abort state) in two configurations.
 
 | Result | Literal semantics | D7-A2 overlay |
 |---|---|---|
@@ -58,9 +58,13 @@ changed to force agreement, and no existing G7 result was rewritten.
   request/receipt bytes or byte-level reachability.
 - O-01 is a Boolean input to the serialization boundary; trusted-context
   provenance is not modeled here.
-- The serialized wire array is abstracted to an exact ordered inventory;
-  duplicate/unknown/missing-ID and scope-metadata rejection remain covered by
-  the G7 Python adversarial cases.
+- `ReportValid` is an **abstract consistency predicate, not a complete
+  implementation of §10.1 step 8**. The 12-element wire inventory, per-check
+  scope, duplicate/unknown check IDs, mandatory limitations, canonicalization
+  and report digest are omitted and remain covered by the G7 Python
+  adversarial cases.
+- Mid-verification mutation is a separate abort scenario, not a fourth
+  admission classification; the internal state label is not a wire enum.
 - `cleanup/1` is not a state variable; its independence is checked by
   quantification over its domain at every state.
 - D7-A2 and D8-B2 are owner-selected overlays, not normative contract text.

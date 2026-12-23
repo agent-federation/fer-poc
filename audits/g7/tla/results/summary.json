@@ -10,6 +10,7 @@
       "name": "literal",
       "config": "G7TLC-literal.cfg",
       "exit_code": 0,
+      "expected_exit_code": 0,
       "expected": "NO-ERROR",
       "observed": "NO-ERROR",
       "result": "NO-ERROR",
@@ -21,6 +22,7 @@
       "name": "d7a2",
       "config": "G7TLC-d7a2.cfg",
       "exit_code": 0,
+      "expected_exit_code": 0,
       "expected": "NO-ERROR",
       "observed": "NO-ERROR",
       "result": "NO-ERROR",
@@ -32,6 +34,7 @@
       "name": "literal-counterexample",
       "config": "G7TLC-literal-counterexample.cfg",
       "exit_code": 12,
+      "expected_exit_code": 12,
       "expected": "UNDEFINED-COUNTEREXAMPLE",
       "observed": "UNDEFINED-COUNTEREXAMPLE",
       "result": "UNDEFINED-COUNTEREXAMPLE",
@@ -55,6 +58,19 @@
       }
     }
   ],
+  "exit_code_checks": {
+    "expected": {
+      "literal": 0,
+      "d7a2": 0,
+      "literal-counterexample": 12
+    },
+    "observed": {
+      "literal": 0,
+      "d7a2": 0,
+      "literal-counterexample": 12
+    },
+    "agree": true
+  },
   "required_checks": [
     {
       "id": "TLC-01",
@@ -191,7 +207,8 @@
   "assumptions_and_boundary": [
     "The state space is the product of the per-check outcome domains documented in G7-TRACEABILITY.md; it over-approximates source reachability.",
     "Outcomes are abstract labels; no concrete request/receipt bytes and no O-01 context facts are modeled (O-01 is a Boolean input to the serialization boundary).",
-    "The wire array is abstracted to an ordered full inventory; duplicate-ID, scope-metadata and unknown-ID rejection are covered by the G7 Python ADV cases, not here.",
+    "ReportValid is an abstract consistency predicate, not a complete implementation of \u00a710.1 step 8. The 12-element serialized inventory array (11 execution checks + cleanup/1), per-check scope metadata, duplicate/unknown IDs, mandatory limitations, canonicalization and reportDigest are omitted; they remain covered by the G7 Python ADV cases, not by TLC.",
+    "Mid-verification mutation is a separate abort scenario, not a fourth admission classification; the state label is an internal abstraction, not a wire enum.",
     "cleanup/1 is not a state variable; its independence is checked by quantification over its source-derived domain.",
     "D7-A2 is an owner-selected overlay, not normative contract text."
   ],

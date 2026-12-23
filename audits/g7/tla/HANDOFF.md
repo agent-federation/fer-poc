@@ -17,6 +17,7 @@ the short review brief.
 | `results/*.out` | raw TLC logs |
 | `results/runs.tsv` | exit code and expected/observed result per run |
 | `results/summary.json` | machine-readable result summary |
+| `CORRECTIONS.md` | corrective notes from the PR #36 review |
 | `../../docs/g7-tlc-addendum.md` | concise report addendum |
 
 ## Reproduce
@@ -26,8 +27,10 @@ cd audits/g7/tla
 ./run.sh
 ```
 
-Requires Java 21+ and `tlc` (tla2tools). Recorded with TLC
-`2026.12.16.022133 (rev: 7c00e6c)`.
+Requires Java 21+ and `tlc` (tla2tools). `TLC` must be a single executable,
+not a command with arguments. Recorded with TLC `2026.12.16.022133 (rev:
+7c00e6c)`. Expected exit codes: 0 for the literal and D7-A2 runs, 12 for the
+counterexample run.
 
 ## Claims to check
 
@@ -40,6 +43,8 @@ Requires Java 21+ and `tlc` (tla2tools). Recorded with TLC
    D7-A2 and is the only expected violation under literal semantics.
 5. The CP-01–CP-10 aggregate values in `CPAgreement` match
    `docs/g7-audit-report.md` §5.
+6. Each run's exit code matches its expectation (0, 0, 12) and `summarize.py`
+   rejects a recorded mismatch.
 
 ## Questions for the reviewer
 
@@ -50,8 +55,10 @@ Requires Java 21+ and `tlc` (tla2tools). Recorded with TLC
 - Is `S110` right to return `NOT_DEFINED` for `ADMITTED` instead of inventing
   an aggregate?
 - Does the `ReportValid` abstraction omit a §10.1 step-8 condition that could
-  change a conclusion? Duplicate/unknown/scope wire errors are deliberately
-  left to the G7 Python ADV cases.
+  change a conclusion? It is deliberately an abstract consistency predicate,
+  not a full step-8 implementation: the 12-element wire inventory, per-check
+  scope, duplicate/unknown IDs, mandatory limitations, canonicalization and
+  report digest are omitted and left to the G7 Python ADV cases.
 - Does any invariant restate its own hypothesis (i.e. check nothing)? The
   intended non-trivial ones are `LiteralUndefinedShape`,
   `D7A2NeutralityScope`, `FailDominance`, `D8B2Confined`,
@@ -70,4 +77,5 @@ state variable, D7-A2 and D8-B2 are owner overlays rather than contract text.
 
 `SHA256SUMS` covers the deterministic files. `results/*.out` logs contain
 timestamps, seeds and pids, so they are committed as evidence but not
-checksummed.
+checksummed. Corrections made after the first review are recorded in
+`CORRECTIONS.md`.

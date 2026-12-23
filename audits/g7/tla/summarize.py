@@ -55,10 +55,11 @@ def read_runs():
     runs = {}
     with open(os.path.join(RESULTS, "runs.tsv"), encoding="utf-8") as fh:
         for line in fh:
-            name, cfg, code, expect, observed = line.rstrip("\n").split("\t")
+            name, cfg, code, expect_code, expect, observed = line.rstrip("\n").split("\t")
             runs[name] = {
                 "config": cfg,
                 "exit_code": int(code),
+                "expected_exit_code": int(expect_code),
                 "expected": expect,
                 "observed": observed,
             }
@@ -96,6 +97,9 @@ def parse_output(name):
 def main():
     runs = read_runs()
     outputs = {name: parse_output(name) for name in runs}
+    exit_mismatches = [
+        name for name, r in runs.items() if r["exit_code"] != r["expected_exit_code"]
+    ]
     tlc_version = next(
         (o["tlc_version"] for o in outputs.values() if "tlc_version" in o), "UNKNOWN"
     )
@@ -136,7 +140,14 @@ def main():
         and d7a2_states == python["enumerated_states"]
         and witness_is_w1o01
         and tlc["d7a2_undefined_states"] == python["d7a2_undefined_states"]
+        and not exit_mismatches
     )
+
+    exit_checks = {
+        "expected": {name: r["expected_exit_code"] for name, r in runs.items()},
+        "observed": {name: r["exit_code"] for name, r in runs.items()},
+        "agree": not exit_mismatches,
+    }
 
     checks = []
     for cid, requirement, invariant, configs in REQUIRED_CHECKS:
@@ -162,12 +173,14 @@ def main():
                 "name": name,
                 "config": runs[name]["config"],
                 "exit_code": runs[name]["exit_code"],
+                "expected_exit_code": runs[name]["expected_exit_code"],
                 "expected": runs[name]["expected"],
                 "observed": runs[name]["observed"],
                 **outputs[name],
             }
             for name in ("literal", "d7a2", "literal-counterexample")
         ],
+        "exit_code_checks": exit_checks,
         "required_checks": checks,
         "comparison_with_g7_python": {
             "python": python,
@@ -178,7 +191,8 @@ def main():
         "assumptions_and_boundary": [
             "The state space is the product of the per-check outcome domains documented in G7-TRACEABILITY.md; it over-approximates source reachability.",
             "Outcomes are abstract labels; no concrete request/receipt bytes and no O-01 context facts are modeled (O-01 is a Boolean input to the serialization boundary).",
-            "The wire array is abstracted to an ordered full inventory; duplicate-ID, scope-metadata and unknown-ID rejection are covered by the G7 Python ADV cases, not here.",
+            "ReportValid is an abstract consistency predicate, not a complete implementation of §10.1 step 8. The 12-element serialized inventory array (11 execution checks + cleanup/1), per-check scope metadata, duplicate/unknown IDs, mandatory limitations, canonicalization and reportDigest are omitted; they remain covered by the G7 Python ADV cases, not by TLC.",
+            "Mid-verification mutation is a separate abort scenario, not a fourth admission classification; the state label is an internal abstraction, not a wire enum.",
             "cleanup/1 is not a state variable; its independence is checked by quantification over its source-derived domain.",
             "D7-A2 is an owner-selected overlay, not normative contract text.",
         ],

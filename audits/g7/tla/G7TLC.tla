@@ -33,7 +33,13 @@ ASSUME Semantics ∈ {"literal", "d7a2"}
 \* Source vocabulary (pinned contract §11 inventory)
 \* ---------------------------------------------------------------------------
 
-AdmissionSet == {"ADMITTED", "ADMISSION_INCOMPLETE", "ADMISSION_FAIL", "MUTATION"}
+\* Context admission classification: the three-valued wire field (§2.1
+\* SA-08, §11.0).  Mid-verification mutation is a SEPARATE abort scenario,
+\* not a fourth admission status.  ScenarioSet unions them for the internal
+\* state label only; it is NOT a wire enum, and no report carries MUTATION.
+AdmissionSet == {"ADMITTED", "ADMISSION_INCOMPLETE", "ADMISSION_FAIL"}
+MutationScenario == "MUTATION"
+ScenarioSet == AdmissionSet ∪ {MutationScenario}
 
 ExecChecks ==
   <<"contract/1", "request-binding/1", "task-binding/1", "placement/1",
@@ -60,7 +66,7 @@ FullyIndependent ==
 \* ---------------------------------------------------------------------------
 
 OutcomeDomain(a, c) ==
-  IF a = "MUTATION" THEN {"FAIL"}
+  IF a = MutationScenario THEN {"FAIL"}
   ELSE IF c ∈ FullyIndependent THEN {"PASS", "FAIL"}
   ELSE IF c = "output-digest/1" THEN
     IF a = "ADMISSION_INCOMPLETE"
@@ -93,8 +99,10 @@ OutcomeFunctions(ids, a) ==
 VARIABLES admission, oc
 vars == <<admission, oc>>
 
+\* `admission` is the internal scenario label (three admission classifications
+\* plus the separate mutation abort), not the wire admission field.
 Init ==
-  ∧ admission ∈ AdmissionSet
+  ∧ admission ∈ ScenarioSet
   ∧ oc ∈ OutcomeFunctions(ExecChecks, admission)
 
 Next == UNCHANGED vars
@@ -166,7 +174,7 @@ S110(f, a) ==
   THEN "NOT_DEFINED"    \* §11.0 defines no separate admitted aggregate
   ELSE IF a = "ADMISSION_INCOMPLETE"
   THEN IF FailSet(f) ≠ {} THEN "FAIL" ELSE "INCOMPLETE"
-  ELSE "FAIL"          \* ADMISSION_FAIL, MUTATION
+  ELSE "FAIL"          \* ADMISSION_FAIL, and the mutation abort
 
 \* ---------------------------------------------------------------------------
 \* L4: serialization boundary (§10.1 step 8)
@@ -182,11 +190,18 @@ CleanupMap(o) ==
 
 OD(r) == At(r.oc, "output-digest/1")
 
-\* A report is accepted only if the wire inventory is exactly §11, the enums
-\* are normative, cleanupVerdict is the evaluated cleanup mapping, the verdict
-\* is the pipeline result (so UNDEFINED has no wire member), and no PASS or
-\* confirmed cleanup is claimed without admitted context.  O-01 must be
-\* established from trusted source context for an N/A output-digest/1.
+\* ABSTRACT consistency predicate for the §10.1 step-8 boundary, not a
+\* complete implementation of it.  It checks: verdict is the pipeline result
+\* (so UNDEFINED has no wire member), cleanupVerdict is the evaluated cleanup
+\* mapping, no PASS or confirmed cleanup without admitted context, N/A only on
+\* output-digest/1, and O-01 for an N/A output-digest/1.
+\*
+\* Deliberately NOT modeled on the wire (covered by the G7 Python ADV cases,
+\* G7-C3, not by TLC): the 12-element serialized inventory (11 execution checks
+\* + cleanup/1) as an array, per-check scope metadata, duplicate/unknown check
+\* IDs, mandatory limitations, canonicalization, and reportDigest.
+\* Reports carry one of the three admission classifications; the mutation
+\* abort is checked by MutationAbort, not as a wire report.
 ReportValid(r, o01) ==
   ∧ r.admission ∈ AdmissionSet
   ∧ r.oc ∈ ExecSeqs
@@ -243,6 +258,17 @@ NoPassOutsideAdmitted ==
     ∧ ∀ cl ∈ CleanupOutcomeSet, cv ∈ CleanupVerdictSet,
         v ∈ VerdictSet, o01 ∈ BOOLEAN :
         ¬ ReportValid(Report(admission, oc, cl, cv, v), o01) ∨ v ≠ "PASS"
+
+\* Mid-verification mutation is an abort: every check FAIL, cleanup FAIL,
+\* every aggregate FAIL.  It is not an admission classification.
+MutationAbort ==
+  admission = MutationScenario ⇒
+    ∧ ∀ c ∈ ExecCheckSet : At(oc, c) = "FAIL"
+    ∧ OutcomeDomain(admission, CleanupCheck) = {"FAIL"}
+    ∧ Step7Literal(oc, admission) = "FAIL"
+    ∧ Step7D7A2(oc, admission) = "FAIL"
+    ∧ S110(oc, admission) = "FAIL"
+    ∧ CleanupMap("FAIL") = "failed"
 
 \* D7-A2 can only PASS a complete admitted inventory whose non-PASS outcome,
 \* if any, is the O-01 N/A on output-digest/1.
@@ -391,6 +417,7 @@ SafetyCore ==
   ∧ NoVacuousPass
   ∧ FailDominance
   ∧ NoPassOutsideAdmitted
+  ∧ MutationAbort
   ∧ D7A2PassShape
   ∧ D7A2NeutralityScope
   ∧ LiteralUndefinedShape

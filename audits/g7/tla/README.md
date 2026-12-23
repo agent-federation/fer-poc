@@ -40,11 +40,14 @@ version may change log formatting but not the checked state counts.
 | `G7TLC-literal.cfg` | literal semantics: safety invariants + W1-O01 rejection |
 | `G7TLC-literal-counterexample.cfg` | literal semantics: the `VerdictDefined` property expected to fail |
 | `G7TLC-d7a2.cfg` | D7-A2 semantics: safety invariants + no UNDEFINED + W1-O01 serializes |
-| `run.sh` | reproducible driver (three runs, expected outcomes enforced) |
+| `run.sh` | reproducible driver (three runs, expected exit codes and outcomes enforced) |
 | `summarize.py` | extracts stable fields into `results/summary.json` and checks agreement with G7 |
 | `results/*.out` | raw TLC logs |
-| `results/runs.tsv` | one stable line per run (exit code, expected/observed result) |
+| `results/runs.tsv` | one stable line per run (exit code, expected exit code, expected/observed result) |
 | `results/summary.json` | machine-readable result summary and comparison |
+| `HANDOFF.md` | short review brief for an external auditor |
+| `CORRECTIONS.md` | corrective notes from the PR #36 review |
+| `SHA256SUMS` | checksums of the deterministic files |
 
 ## Reproduction
 
@@ -54,7 +57,9 @@ cd audits/g7/tla
 ```
 
 `run.sh` needs `tlc` (Java 21+ and `tla2tools.jar`), or set `TLC` to a launcher
-command. It writes `results/` in place. The three runs can also be started by
+path. `TLC` is a **single executable** (a path or command name), not a command
+line with arguments; to pass arguments, wrap them in a script and point `TLC`
+at it. It writes `results/` in place. The three runs can also be started by
 hand:
 
 ```bash
@@ -62,6 +67,11 @@ tlc -config G7TLC-literal.cfg G7TLC.tla                 # expect exit 0
 tlc -config G7TLC-d7a2.cfg G7TLC.tla                    # expect exit 0
 tlc -config G7TLC-literal-counterexample.cfg G7TLC.tla  # expect exit 12 (invariant violation)
 ```
+
+`run.sh` asserts both the exit code and the log outcome of each run, and
+`summarize.py` fails if `runs.tsv` records an exit code different from the
+expected one. Exit code 12 is TLC's invariant-violation code for the recorded
+TLC version.
 
 The counterexample run is *supposed* to fail: it is the W1-O01 witness. State
 counts are deterministic; timestamps, seeds, pids and fingerprint estimates in
@@ -73,14 +83,19 @@ the deterministic local entrypoint.
 ## What the model is
 
 A state is `<<admission, oc>>`, where `oc` is the full 11-check execution
-inventory in §11 order. `cleanup/1` is kept out of the state and appended only
-for the cleanup-separation checks. `Next` is the stuttering transition, so TLC
-enumerates exactly the finite snapshot set.
+inventory in §11 order and `admission` is an **internal scenario label**, not
+the wire admission enum: it is one of the three context admission
+classifications (`ADMITTED`, `ADMISSION_INCOMPLETE`, `ADMISSION_FAIL`) or the
+separate mid-verification **mutation abort** (`MutationScenario`). Mutation is
+not a fourth admission status; `MutationAbort` keeps its all-checks-FAIL /
+cleanup-FAIL / verdict-FAIL behavior. `cleanup/1` is kept out of the state and
+appended only for the cleanup-separation checks. `Next` is the stuttering
+transition, so TLC enumerates exactly the finite snapshot set.
 
 Per-admission outcome domains (the over-approximation documented in
 `docs/g7-traceability.md`):
 
-| Check | ADMITTED | ADMISSION_INCOMPLETE | ADMISSION_FAIL | MUTATION |
+| Check | ADMITTED | ADMISSION_INCOMPLETE | ADMISSION_FAIL | MUTATION (abort) |
 |---|---|---|---|---|
 | 8 fully independent checks | PASS/FAIL | PASS/FAIL | PASS/FAIL | FAIL |
 | `output-digest/1` | PASS/FAIL/INCOMPLETE/NOT_EVALUATED/N/A | FAIL/INCOMPLETE/N/A | PASS/FAIL/INCOMPLETE/NOT_EVALUATED/N/A | FAIL |
@@ -89,7 +104,7 @@ Per-admission outcome domains (the over-approximation documented in
 | `cleanup/1` (separate) | PASS/INCOMPLETE/FAIL | INCOMPLETE/FAIL | FAIL | FAIL |
 
 Product sizes: `ADMITTED` 11,520 · `ADMISSION_INCOMPLETE` 3,072 ·
-`ADMISSION_FAIL` 1,280 · `MUTATION` 1 → **15,873**.
+`ADMISSION_FAIL` 1,280 · mutation abort 1 → **15,873**.
 
 ## Correspondence with the pinned source and the Python model
 
@@ -190,10 +205,18 @@ No disagreement was found, so neither model was changed.
   trusted-source-context derivation is not modeled. The state space treats the
   N/A outcome as possible, and `ReportValid` accepts it only when O-01 is
   established.
-- **Wire array.** `ExecSeqs` models an exact 11-entry inventory in §11 order.
-  Duplicate IDs, unknown IDs, missing IDs and scope-metadata rejection are
-  abstracted; the G7 Python ADV cases (`G7-C3-13`–`G7-C3-18`) cover the concrete
-  array shape.
+- **Serialization boundary.** `ReportValid` is an **abstract consistency
+  predicate, not a complete implementation of §10.1 step 8**. It models
+  verdict/pipeline consistency (so `UNDEFINED` is rejected), the cleanup
+  mapping, no `PASS`/`confirmed` without admitted context, N/A confinement to
+  `output-digest/1`, and O-01 for an N/A `output-digest/1`. It does **not**
+  model the 12-element serialized inventory array (11 execution checks +
+  `cleanup/1`), per-check scope metadata, duplicate/unknown check IDs, mandatory
+  limitations, canonicalization, or `reportDigest`. Those remain covered by the
+  G7 Python ADV cases (`G7-C2` F-01/F-03, `G7-C3-13`–`G7-C3-18`), not by TLC.
+- **Mutation.** Mid-verification mutation is modeled as a separate abort
+  scenario in the internal state label, not as a fourth admission
+  classification and not as a wire report.
 - **Cleanup.** `cleanup/1` is not a state variable; `CleanupSeparation`
   quantifies over its source-derived domain at every state, mirroring the Python
   cleanup-invariance loop.
