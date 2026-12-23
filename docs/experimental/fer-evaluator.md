@@ -151,9 +151,11 @@ report/semantics pair whose verdict does not follow from that semantics.
 
 This slice does **not** implement, and makes no claim about:
 
-- strict v0.2 schemas/parsers for `ExecutionRequest`, `ExecutionReceipt`,
-  `VerificationInput`, `VerifierContext`, registry snapshots or evidence
-  payloads;
+- strict v0.2 schemas/parsers for `ExecutionReceipt`, `VerificationInput`,
+  `VerifierContext`, registry snapshots or evidence payloads. (`ExecutionRequest`
+  ingress is implemented separately by E1a in
+  [`fer-wire-ingress.md`](fer-wire-ingress.md); it is not part of this evaluator
+  slice and does not change its behavior.)
 - digest computation (`requestDigest`, `receiptDigest`, `reportDigest`,
   `entryDigest`, `registryDigest`, `contextDigest`, `policyDigest`,
   `responseShapeDigest`, `artifactDigest`, `responseDigest`,
