@@ -20,7 +20,7 @@ import {
   type ReceiptProblemCode,
   type StrictJsonProblemCode,
 } from '../../src/experimental/index.ts'
-import { encodeJson, encodeText } from './wire-fixtures.ts'
+import { clone, encodeJson, encodeText } from './wire-fixtures.ts'
 import {
   EVIDENCE_KIND_LIST,
   LEGAL_EVIDENCE_BY_CLEANUP,
@@ -30,7 +30,7 @@ import {
   SUBJECT_LOOKUP,
   SUBJECT_PROVIDER,
   cleanupOf,
-  clone,
+  evidenceFamilyOf,
   evidenceOfKind,
   fullReceipt,
   minimalReceipt,
@@ -100,6 +100,18 @@ function receiptWithOutputLimitField(field: string, value: unknown): Record<stri
   limits[field] = value
   receipt.outputLimits = limits
   return receipt
+}
+
+function receiptWithClaims(claims: unknown): Record<string, unknown> {
+  return receiptWith({ producerClaims: { checkerId: 'c', checkerVersion: '1', claims } })
+}
+
+function receiptWithEvidencePatch(
+  kind: EvidenceKindFixture,
+  patch: Record<string, unknown>,
+  cleanup = 'confirmed',
+): Record<string, unknown> {
+  return receiptWith({ cleanup: { cleanup, evidence: { ...evidenceOfKind(kind), ...patch } } })
 }
 
 // ---------------------------------------------------------------------------
@@ -335,13 +347,7 @@ describe('cleanup branch/evidence legality', () => {
     for (const cleanup of cleanupValues) {
       for (const kind of EVIDENCE_KIND_LIST) {
         const receipt = receiptWith({ cleanup: cleanupOf(kind, cleanup) })
-        const family = kind === 'teardown_failed'
-          ? 'failed'
-          : kind === 'preflight_validation' || kind === 'not_created'
-            ? 'not_attempted'
-            : (LEGAL_EVIDENCE_BY_CLEANUP.confirmed as readonly string[]).includes(kind)
-              ? 'confirmed'
-              : 'unknown'
+        const family = evidenceFamilyOf(kind)
         const legal = cleanup !== 'not_attempted' && family === cleanup
 
         if (legal) {
@@ -414,71 +420,52 @@ describe('cleanup evidence shape', () => {
   })
 
   test('rejects an extra field on an evidence variant and on the cleanup branch', () => {
-    expectRejectedCode(receiptWith({
-      cleanup: { cleanup: 'failed', evidence: { ...evidenceOfKind('teardown_failed'), extra: 1 } },
-    }), 'unknown-field')
+    expectRejectedCode(receiptWithEvidencePatch('teardown_failed', { extra: 1 }, 'failed'), 'unknown-field')
     expectRejectedCode(receiptWith({
       cleanup: { ...cleanupOf('teardown_failed'), reason: 'not-a-branch-field' },
     }), 'unknown-field')
   })
 
   test('rejects unknown enum values and wrong field types', () => {
-    expectRejectedCode(receiptWith({
-      cleanup: { cleanup: 'unknown', evidence: { ...evidenceOfKind('ambiguous_404'), operation: 'delete2' } },
-    }), 'invalid-discriminant')
-    expectRejectedCode(receiptWith({
-      cleanup: { cleanup: 'not_attempted', evidence: { ...evidenceOfKind('not_created'), reason: 'something-else' } },
-    }), 'invalid-discriminant')
-    expectRejectedCode(receiptWith({
-      cleanup: { cleanup: 'confirmed', evidence: { ...evidenceOfKind('provider_confirmed_absent'), policyDigest: 'not-a-digest' } },
-    }), 'digest-invalid')
-    expectRejectedCode(receiptWith({
-      cleanup: { cleanup: 'unknown', evidence: { ...evidenceOfKind('teardown_unknown'), providerExecutionId: null } },
-    }), 'null-not-allowed')
+    expectRejectedCode(receiptWithEvidencePatch('ambiguous_404', { operation: 'delete2' }, 'unknown'), 'invalid-discriminant')
+    expectRejectedCode(receiptWithEvidencePatch('not_created', { reason: 'something-else' }, 'not_attempted'), 'invalid-discriminant')
+    expectRejectedCode(receiptWithEvidencePatch('provider_confirmed_absent', { policyDigest: 'not-a-digest' }), 'digest-invalid')
+    expectRejectedCode(receiptWithEvidencePatch('teardown_unknown', { providerExecutionId: null }, 'unknown'), 'null-not-allowed')
+  })
+
+  test('rejects prototype-named evidence kinds instead of throwing', () => {
+    for (const kind of ['toString', 'constructor', '__proto__']) {
+      expect(() => expectRejectedCode(
+        receiptWith({ cleanup: { cleanup: 'confirmed', evidence: { kind } } }),
+        'invalid-discriminant',
+      )).not.toThrow()
+    }
+    // A prototype-named kind must not pollute later validations.
+    expectAccepted(minimalReceipt())
   })
 
   test('rejects malformed observations', () => {
-    expectRejectedCode(receiptWith({
-      cleanup: { cleanup: 'confirmed', evidence: { ...evidenceOfKind('observed_absent_after_termination'), observations: {} } },
-    }), 'type-mismatch')
-    expectRejectedCode(receiptWith({
-      cleanup: { cleanup: 'confirmed', evidence: { ...evidenceOfKind('observed_absent_after_termination'), observations: [{ observedAt: '2026-01-01T00:00:01Z' }] } },
-    }), 'missing-field')
-    expectRejectedCode(receiptWith({
-      cleanup: { cleanup: 'confirmed', evidence: { ...evidenceOfKind('observed_absent_after_termination'), observations: [{ observedAt: '2026-01-01T00:00:01Z', responseDigest: 'sha256:ABC' }] } },
-    }), 'digest-invalid')
+    expectRejectedCode(receiptWithEvidencePatch('observed_absent_after_termination', { observations: {} }), 'type-mismatch')
+    expectRejectedCode(receiptWithEvidencePatch('observed_absent_after_termination', { observations: [{ observedAt: '2026-01-01T00:00:01Z' }] }), 'missing-field')
+    expectRejectedCode(receiptWithEvidencePatch('observed_absent_after_termination', { observations: [{ observedAt: '2026-01-01T00:00:01Z', responseDigest: 'sha256:ABC' }] }), 'digest-invalid')
   })
 
   test('rejects malformed subjects and registry references', () => {
-    expectRejectedCode(receiptWith({
-      cleanup: { cleanup: 'unknown', evidence: { ...evidenceOfKind('insufficient_absence'), subject: { kind: 'mystery', id: 'x' } } },
-    }), 'invalid-discriminant')
-    expectRejectedCode(receiptWith({
-      cleanup: { cleanup: 'unknown', evidence: { ...evidenceOfKind('insufficient_absence'), subject: { kind: 'provider_resource' } } },
-    }), 'missing-field')
-    expectRejectedCode(receiptWith({
-      cleanup: { cleanup: 'unknown', evidence: { ...evidenceOfKind('insufficient_absence'), subject: { ...SUBJECT_PROVIDER, extra: true } } },
-    }), 'unknown-field')
-    expectRejectedCode(receiptWith({
-      cleanup: { cleanup: 'confirmed', evidence: { ...evidenceOfKind('provider_confirmed_absent'), registryRef: { ...REGISTRY_REF, entryType: 'not-a-type' } } },
-    }), 'invalid-discriminant')
+    expectRejectedCode(receiptWithEvidencePatch('insufficient_absence', { subject: { kind: 'mystery', id: 'x' } }, 'unknown'), 'invalid-discriminant')
+    expectRejectedCode(receiptWithEvidencePatch('insufficient_absence', { subject: { kind: 'provider_resource' } }, 'unknown'), 'missing-field')
+    expectRejectedCode(receiptWithEvidencePatch('insufficient_absence', { subject: { ...SUBJECT_PROVIDER, extra: true } }, 'unknown'), 'unknown-field')
+    expectRejectedCode(receiptWithEvidencePatch('provider_confirmed_absent', { registryRef: { ...REGISTRY_REF, entryType: 'not-a-type' } }), 'invalid-discriminant')
     const missingDigest = { ...REGISTRY_REF } as Record<string, unknown>
     delete missingDigest.entryDigest
-    expectRejectedCode(receiptWith({
-      cleanup: { cleanup: 'confirmed', evidence: { ...evidenceOfKind('provider_confirmed_absent'), registryRef: missingDigest } },
-    }), 'missing-field')
+    expectRejectedCode(receiptWithEvidencePatch('provider_confirmed_absent', { registryRef: missingDigest }), 'missing-field')
   })
 
   test('accepts a confirmed absence whose subject is execution_lookup (B boundary)', () => {
-    expectAccepted(receiptWith({
-      cleanup: { cleanup: 'confirmed', evidence: { ...evidenceOfKind('provider_confirmed_absent'), subject: SUBJECT_LOOKUP } },
-    }))
+    expectAccepted(receiptWithEvidencePatch('provider_confirmed_absent', { subject: SUBJECT_LOOKUP }))
   })
 
   test('accepts a non-absence_policy registry entryType (N-6 remains unresolved)', () => {
-    expectAccepted(receiptWith({
-      cleanup: { cleanup: 'confirmed', evidence: { ...evidenceOfKind('provider_confirmed_absent'), registryRef: { ...REGISTRY_REF, entryType: 'policy_status' } } },
-    }))
+    expectAccepted(receiptWithEvidencePatch('provider_confirmed_absent', { registryRef: { ...REGISTRY_REF, entryType: 'policy_status' } }))
   })
 })
 
@@ -570,49 +557,25 @@ describe('ExecutionReceipt: remaining structural checks', () => {
   })
 
   test('rejects malformed producerClaims', () => {
-    expectRejectedCode(receiptWith({ producerClaims: { checkerId: 'c', checkerVersion: '1', claims: [] } }), 'type-mismatch')
-    expectRejectedCode(receiptWith({ producerClaims: { checkerId: 'c', checkerVersion: '1', claims: [{ checkId: 'fer.claim.exit-code', outcome: 'PASS' }] } }), 'type-mismatch')
-    expectRejectedCode(receiptWith({
-      producerClaims: {
-        checkerId: 'c',
-        checkerVersion: '1',
-        claims: [
-          { checkId: 'fer.claim.exit-code', outcome: 'PASS' },
-          { checkId: 'fer.claim.exit-code', outcome: 'PASS' },
-          { checkId: 'fer.claim.egress-policy', outcome: 'PASS' },
-        ],
-      },
-    }), 'type-mismatch')
-    expectRejectedCode(receiptWith({
-      producerClaims: {
-        checkerId: 'c',
-        checkerVersion: '1',
-        claims: [
-          { checkId: 'fer.claim.exit-code', outcome: 'PASS' },
-          { checkId: 'fer.claim.unknown', outcome: 'PASS' },
-        ],
-      },
-    }), 'invalid-discriminant')
-    expectRejectedCode(receiptWith({
-      producerClaims: {
-        checkerId: 'c',
-        checkerVersion: '1',
-        claims: [
-          { checkId: 'fer.claim.exit-code', outcome: 'PASS' },
-          { checkId: 'fer.claim.egress-policy', outcome: 'MAYBE' },
-        ],
-      },
-    }), 'invalid-discriminant')
-    expectRejectedCode(receiptWith({
-      producerClaims: {
-        checkerId: 'c',
-        checkerVersion: '1',
-        claims: [
-          { checkId: 'fer.claim.exit-code', outcome: 'PASS', extra: 1 },
-          { checkId: 'fer.claim.egress-policy', outcome: 'PASS' },
-        ],
-      },
-    }), 'unknown-field')
+    expectRejectedCode(receiptWithClaims([]), 'type-mismatch')
+    expectRejectedCode(receiptWithClaims([{ checkId: 'fer.claim.exit-code', outcome: 'PASS' }]), 'type-mismatch')
+    expectRejectedCode(receiptWithClaims([
+      { checkId: 'fer.claim.exit-code', outcome: 'PASS' },
+      { checkId: 'fer.claim.exit-code', outcome: 'PASS' },
+      { checkId: 'fer.claim.egress-policy', outcome: 'PASS' },
+    ]), 'type-mismatch')
+    expectRejectedCode(receiptWithClaims([
+      { checkId: 'fer.claim.exit-code', outcome: 'PASS' },
+      { checkId: 'fer.claim.unknown', outcome: 'PASS' },
+    ]), 'invalid-discriminant')
+    expectRejectedCode(receiptWithClaims([
+      { checkId: 'fer.claim.exit-code', outcome: 'PASS' },
+      { checkId: 'fer.claim.egress-policy', outcome: 'MAYBE' },
+    ]), 'invalid-discriminant')
+    expectRejectedCode(receiptWithClaims([
+      { checkId: 'fer.claim.exit-code', outcome: 'PASS', extra: 1 },
+      { checkId: 'fer.claim.egress-policy', outcome: 'PASS' },
+    ]), 'unknown-field')
   })
 
   test('rejects malformed limitations', () => {
@@ -646,8 +609,12 @@ describe('ExecutionReceipt: remaining structural checks', () => {
 // ---------------------------------------------------------------------------
 
 describe('parseExecutionReceipt byte ingress', () => {
-  function expectJsonFailure(bytes: Uint8Array, code: StrictJsonProblemCode): void {
-    const result = parseExecutionReceipt(bytes)
+  function expectJsonFailure(
+    bytes: Uint8Array,
+    code: StrictJsonProblemCode,
+    options?: { maxBytes?: number; maxDepth?: number },
+  ): void {
+    const result = parseExecutionReceipt(bytes, options)
     expect(result.ok).toBe(false)
     if (result.ok || result.disposition !== 'json') throw new Error('expected a JSON-stage failure')
     expect(result.problem.code).toBe(code)
@@ -670,10 +637,7 @@ describe('parseExecutionReceipt byte ingress', () => {
 
   test('enforces the explicit byte cap before parsing', () => {
     const document = encodeJson(minimalReceipt())
-    const result = parseExecutionReceipt(document, { maxBytes: document.byteLength - 1 })
-    expect(result.ok).toBe(false)
-    if (result.ok || result.disposition !== 'json') throw new Error('expected a JSON-stage failure')
-    expect(result.problem.code).toBe('input-too-large')
+    expectJsonFailure(document, 'input-too-large', { maxBytes: document.byteLength - 1 })
     expect(MAX_EXECUTION_RECEIPT_BYTES).toBeGreaterThan(document.byteLength)
   })
 })

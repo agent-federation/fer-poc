@@ -24,6 +24,15 @@ import {
   type JsonValue,
   type StrictJsonProblem,
 } from './strict-json.ts'
+import {
+  checkArray,
+  checkDigest,
+  checkExactKeys,
+  checkNumber,
+  checkObject,
+  checkString,
+  isRecord,
+} from './primitives.ts'
 import type { ArtifactRef, Digest, EgressPolicy } from './execution-request.ts'
 
 // ---------------------------------------------------------------------------
@@ -388,66 +397,74 @@ const UNKNOWN_COMPLETENESS_KEYS: ReadonlySet<string> = new Set(['kind', 'reason'
 const UNKNOWN_COMPLETENESS_REQUIRED = ['kind', 'reason']
 
 const CLEANUP_SUBJECT_PROVIDER_KEYS: ReadonlySet<string> = new Set(['kind', 'providerExecutionId'])
-const CLEANUP_SUBJECT_PROVIDER_REQUIRED = ['kind', 'providerExecutionId']
+const CLEANUP_SUBJECT_PROVIDER_REQUIRED = [...CLEANUP_SUBJECT_PROVIDER_KEYS]
 const CLEANUP_SUBJECT_LOOKUP_KEYS: ReadonlySet<string> = new Set(['kind', 'executionId'])
-const CLEANUP_SUBJECT_LOOKUP_REQUIRED = ['kind', 'executionId']
+const CLEANUP_SUBJECT_LOOKUP_REQUIRED = [...CLEANUP_SUBJECT_LOOKUP_KEYS]
 
 const REGISTRY_REF_KEYS: ReadonlySet<string> = new Set(['registryId', 'registryVersion', 'entryType', 'entryId', 'entryDigest'])
 const REGISTRY_REF_REQUIRED = [...REGISTRY_REF_KEYS]
 
 const ABSENCE_OBSERVATION_KEYS: ReadonlySet<string> = new Set(['observedAt', 'responseDigest'])
-const ABSENCE_OBSERVATION_REQUIRED = ['observedAt', 'responseDigest']
+const ABSENCE_OBSERVATION_REQUIRED = [...ABSENCE_OBSERVATION_KEYS]
 
-const EVIDENCE_KEY_SETS: Readonly<Record<EvidenceKind, { keys: ReadonlySet<string>; required: readonly string[] }>> = {
+type EvidenceSpec = {
+  keys: readonly string[]
+  /** Keys that are allowed but not required. */
+  optional?: readonly string[]
+}
+
+const EVIDENCE_SPECS: Readonly<Record<EvidenceKind, EvidenceSpec>> = {
   provider_confirmed_destruction: {
-    keys: new Set(['kind', 'providerExecutionId', 'bindingDigest', 'providerApiVersion', 'destructionObservationId', 'destructionObservationDigest', 'observedAt']),
-    required: ['kind', 'providerExecutionId', 'bindingDigest', 'providerApiVersion', 'destructionObservationId', 'destructionObservationDigest', 'observedAt'],
+    keys: ['kind', 'providerExecutionId', 'bindingDigest', 'providerApiVersion', 'destructionObservationId', 'destructionObservationDigest', 'observedAt'],
   },
   provider_confirmed_absent: {
-    keys: new Set(['kind', 'subject', 'registryRef', 'policyRef', 'policyDigest', 'providerApiVersion', 'responseDigest', 'observedAt']),
-    required: ['kind', 'subject', 'registryRef', 'policyRef', 'policyDigest', 'providerApiVersion', 'responseDigest', 'observedAt'],
+    keys: ['kind', 'subject', 'registryRef', 'policyRef', 'policyDigest', 'providerApiVersion', 'responseDigest', 'observedAt'],
   },
   documented_synchronous_deletion: {
-    keys: new Set(['kind', 'providerExecutionId', 'registryRef', 'policyRef', 'policyDigest', 'providerApiVersion', 'responseDigest', 'observedAt']),
-    required: ['kind', 'providerExecutionId', 'registryRef', 'policyRef', 'policyDigest', 'providerApiVersion', 'responseDigest', 'observedAt'],
+    keys: ['kind', 'providerExecutionId', 'registryRef', 'policyRef', 'policyDigest', 'providerApiVersion', 'responseDigest', 'observedAt'],
   },
   documented_absent: {
-    keys: new Set(['kind', 'subject', 'registryRef', 'policyRef', 'policyDigest', 'providerApiVersion', 'responseDigest', 'observedAt']),
-    required: ['kind', 'subject', 'registryRef', 'policyRef', 'policyDigest', 'providerApiVersion', 'responseDigest', 'observedAt'],
+    keys: ['kind', 'subject', 'registryRef', 'policyRef', 'policyDigest', 'providerApiVersion', 'responseDigest', 'observedAt'],
   },
   observed_absent_after_termination: {
-    keys: new Set(['kind', 'providerExecutionId', 'registryRef', 'policyRef', 'policyDigest', 'providerApiVersion', 'observations']),
-    required: ['kind', 'providerExecutionId', 'registryRef', 'policyRef', 'policyDigest', 'providerApiVersion', 'observations'],
+    keys: ['kind', 'providerExecutionId', 'registryRef', 'policyRef', 'policyDigest', 'providerApiVersion', 'observations'],
   },
   ambiguous_404: {
-    keys: new Set(['kind', 'subject', 'observedAt', 'operation', 'detail']),
-    required: ['kind', 'subject', 'observedAt', 'operation', 'detail'],
+    keys: ['kind', 'subject', 'observedAt', 'operation', 'detail'],
   },
   insufficient_absence: {
-    keys: new Set(['kind', 'subject', 'observedAt', 'detail']),
-    required: ['kind', 'subject', 'observedAt', 'detail'],
+    keys: ['kind', 'subject', 'observedAt', 'detail'],
   },
   teardown_unknown: {
-    keys: new Set(['kind', 'providerExecutionId', 'observedAt', 'detail']),
-    required: ['kind', 'observedAt', 'detail'],
+    keys: ['kind', 'providerExecutionId', 'observedAt', 'detail'],
+    optional: ['providerExecutionId'],
   },
   ownership_unverified: {
-    keys: new Set(['kind', 'subject', 'observedAt', 'detail']),
-    required: ['kind', 'subject', 'observedAt', 'detail'],
+    keys: ['kind', 'subject', 'observedAt', 'detail'],
   },
   teardown_failed: {
-    keys: new Set(['kind', 'providerExecutionId', 'observedAt', 'detail']),
-    required: ['kind', 'providerExecutionId', 'observedAt', 'detail'],
+    keys: ['kind', 'providerExecutionId', 'observedAt', 'detail'],
   },
   preflight_validation: {
-    keys: new Set(['kind', 'detail']),
-    required: ['kind', 'detail'],
+    keys: ['kind', 'detail'],
   },
   not_created: {
-    keys: new Set(['kind', 'reason', 'policyRef']),
-    required: ['kind', 'reason'],
+    keys: ['kind', 'reason', 'policyRef'],
+    optional: ['policyRef'],
   },
 }
+
+/**
+ * Prototype-free lookup for an untrusted evidence discriminant, with the
+ * required-key list derived from the allowed keys.
+ */
+const EVIDENCE_KEY_SETS: ReadonlyMap<EvidenceKind, { keys: ReadonlySet<string>; required: readonly string[] }> = new Map(
+  (Object.keys(EVIDENCE_SPECS) as EvidenceKind[]).map(kind => {
+    const spec = EVIDENCE_SPECS[kind]
+    const optional = new Set(spec.optional ?? [])
+    return [kind, { keys: new Set(spec.keys), required: spec.keys.filter(key => !optional.has(key)) }]
+  }),
+)
 
 // ---------------------------------------------------------------------------
 // Shared structural helpers
@@ -463,93 +480,6 @@ function addProblem(
   detail: string,
 ): void {
   problems.push({ phase, code, path, detail })
-}
-
-function isRecord(value: unknown): value is JsonObject {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
-function checkExactKeys(
-  object: JsonObject,
-  allowed: ReadonlySet<string>,
-  required: readonly string[],
-  path: string,
-  problems: Problems,
-): void {
-  for (const key of Object.keys(object)) {
-    if (allowed.has(key)) continue
-    addProblem(problems, 'strict-schema', 'unknown-field', `${path}.${key}`, `unknown field ${JSON.stringify(key)}`)
-  }
-  for (const key of required) {
-    if (!Object.hasOwn(object, key)) {
-      addProblem(problems, 'strict-schema', 'missing-field', `${path}.${key}`, 'required field is missing')
-    }
-  }
-}
-
-function checkString(value: JsonValue, path: string, problems: Problems): string | undefined {
-  if (value === null) {
-    addProblem(problems, 'strict-schema', 'null-not-allowed', path, 'explicit null is not a valid string')
-    return undefined
-  }
-  if (typeof value !== 'string') {
-    addProblem(problems, 'strict-schema', 'type-mismatch', path, `expected a string, got ${typeof value}`)
-    return undefined
-  }
-  if (!isWellFormedUnicode(value)) {
-    addProblem(problems, 'strict-schema', 'unicode-invalid', path, 'string is not a valid Unicode scalar sequence')
-    return undefined
-  }
-  return value
-}
-
-function checkNumber(value: JsonValue, path: string, problems: Problems): number | undefined {
-  if (value === null) {
-    addProblem(problems, 'strict-schema', 'null-not-allowed', path, 'explicit null is not a valid number')
-    return undefined
-  }
-  if (typeof value !== 'number') {
-    addProblem(problems, 'strict-schema', 'type-mismatch', path, `expected a number, got ${typeof value}`)
-    return undefined
-  }
-  if (!Number.isFinite(value)) {
-    addProblem(problems, 'strict-schema', 'type-mismatch', path, 'number must be finite')
-    return undefined
-  }
-  return value
-}
-
-function checkArray(value: JsonValue, path: string, problems: Problems): JsonValue[] | undefined {
-  if (value === null) {
-    addProblem(problems, 'strict-schema', 'null-not-allowed', path, 'explicit null is not a valid array')
-    return undefined
-  }
-  if (!Array.isArray(value)) {
-    addProblem(problems, 'strict-schema', 'type-mismatch', path, 'expected an array')
-    return undefined
-  }
-  return value
-}
-
-function checkObject(value: JsonValue, path: string, problems: Problems): JsonObject | undefined {
-  if (value === null) {
-    addProblem(problems, 'strict-schema', 'null-not-allowed', path, 'explicit null is not a valid object')
-    return undefined
-  }
-  if (!isRecord(value)) {
-    addProblem(problems, 'strict-schema', 'type-mismatch', path, 'expected an object')
-    return undefined
-  }
-  return value
-}
-
-const DIGEST_PATTERN = /^sha256:[0-9a-f]{64}$/
-
-function checkDigest(value: JsonValue, path: string, problems: Problems): void {
-  const digest = checkString(value, path, problems)
-  if (digest !== undefined && !DIGEST_PATTERN.test(digest)) {
-    addProblem(problems, 'strict-schema', 'digest-invalid', path, 'expected sha256: followed by 64 lowercase hex characters')
-  }
 }
 
 function checkEnum(
@@ -596,9 +526,10 @@ function fieldArray(
   problems: Problems,
   validate: (value: JsonValue, path: string, problems: Problems) => void,
 ): void {
-  if (!Object.hasOwn(object, key)) return
-  const array = checkArray(object[key]!, `${path}.${key}`, problems)
-  array?.forEach((entry, index) => validate(entry, `${path}.${key}[${index}]`, problems))
+  fieldValue(object, key, path, problems, (value, entryPath, entryProblems) => {
+    const array = checkArray(value, entryPath, entryProblems)
+    array?.forEach((entry, index) => validate(entry, `${entryPath}[${index}]`, entryProblems))
+  })
 }
 
 /**
@@ -764,6 +695,14 @@ function checkAbsenceObservation(value: JsonValue, path: string, problems: Probl
   fieldDigest(observation, 'responseDigest', path, problems)
 }
 
+/** Fields shared by every registry-backed absence/destruction evidence kind. */
+function checkRegistryBackedEvidence(evidence: JsonObject, path: string, problems: Problems): void {
+  fieldValue(evidence, 'registryRef', path, problems, checkRegistryRef)
+  fieldString(evidence, 'policyRef', path, problems)
+  fieldDigest(evidence, 'policyDigest', path, problems)
+  fieldString(evidence, 'providerApiVersion', path, problems)
+}
+
 /**
  * Validate one cleanup evidence variant. Returns the evidence kind when it is a
  * well-formed string, so the caller can check the branch/evidence pairing.
@@ -778,11 +717,11 @@ function checkEvidence(value: JsonValue, path: string, problems: Problems): stri
   const kind = checkString(evidence.kind!, `${path}.kind`, problems)
   if (kind === undefined) return undefined
 
-  if (!(kind in EVIDENCE_KEY_SETS)) {
+  const spec = EVIDENCE_KEY_SETS.get(kind as EvidenceKind)
+  if (!spec) {
     addProblem(problems, 'strict-schema', 'invalid-discriminant', `${path}.kind`, `unknown cleanup evidence kind ${JSON.stringify(kind)}`)
     return kind
   }
-  const spec = EVIDENCE_KEY_SETS[kind as EvidenceKind]
   checkExactKeys(evidence, spec.keys, spec.required, path, problems)
 
   switch (kind) {
@@ -797,28 +736,19 @@ function checkEvidence(value: JsonValue, path: string, problems: Problems): stri
     case 'provider_confirmed_absent':
     case 'documented_absent':
       fieldValue(evidence, 'subject', path, problems, checkCleanupSubject)
-      fieldValue(evidence, 'registryRef', path, problems, checkRegistryRef)
-      fieldString(evidence, 'policyRef', path, problems)
-      fieldDigest(evidence, 'policyDigest', path, problems)
-      fieldString(evidence, 'providerApiVersion', path, problems)
+      checkRegistryBackedEvidence(evidence, path, problems)
       fieldDigest(evidence, 'responseDigest', path, problems)
       fieldString(evidence, 'observedAt', path, problems)
       break
     case 'documented_synchronous_deletion':
       fieldString(evidence, 'providerExecutionId', path, problems)
-      fieldValue(evidence, 'registryRef', path, problems, checkRegistryRef)
-      fieldString(evidence, 'policyRef', path, problems)
-      fieldDigest(evidence, 'policyDigest', path, problems)
-      fieldString(evidence, 'providerApiVersion', path, problems)
+      checkRegistryBackedEvidence(evidence, path, problems)
       fieldDigest(evidence, 'responseDigest', path, problems)
       fieldString(evidence, 'observedAt', path, problems)
       break
     case 'observed_absent_after_termination':
       fieldString(evidence, 'providerExecutionId', path, problems)
-      fieldValue(evidence, 'registryRef', path, problems, checkRegistryRef)
-      fieldString(evidence, 'policyRef', path, problems)
-      fieldDigest(evidence, 'policyDigest', path, problems)
-      fieldString(evidence, 'providerApiVersion', path, problems)
+      checkRegistryBackedEvidence(evidence, path, problems)
       fieldArray(evidence, 'observations', path, problems, checkAbsenceObservation)
       break
     case 'ambiguous_404':
@@ -873,25 +803,17 @@ function checkReceiptCleanupSchema(value: JsonValue, path: string, problems: Pro
  */
 type CleanupLegalityInput = { cleanup: string; evidence: { kind: string } }
 
+function addCleanupProblem(problems: Problems, code: ReceiptProblemCode, path: string, detail: string): void {
+  addProblem(problems, 'cleanup-legality', code, path, detail)
+}
+
 function checkCleanupLegality(cleanup: CleanupLegalityInput, problems: Problems): void {
   if (cleanup.cleanup === 'not_attempted') {
-    addProblem(
-      problems,
-      'cleanup-legality',
-      'cleanup-not-attempted',
-      '$.cleanup.cleanup',
-      'a v0.2 ExecutionReceipt must not carry cleanup=not_attempted (§3.1, §8.1, §10.1 step 1)',
-    )
+    addCleanupProblem(problems, 'cleanup-not-attempted', '$.cleanup.cleanup', 'a v0.2 ExecutionReceipt must not carry cleanup=not_attempted (§3.1, §8.1, §10.1 step 1)')
   }
   const family = EVIDENCE_FAMILY[cleanup.evidence.kind as EvidenceKind]
   if (family !== cleanup.cleanup) {
-    addProblem(
-      problems,
-      'cleanup-legality',
-      'cleanup-evidence-mismatch',
-      '$.cleanup.evidence.kind',
-      `evidence ${JSON.stringify(cleanup.evidence.kind)} is not legal for cleanup ${JSON.stringify(cleanup.cleanup)} (§8, §8.1)`,
-    )
+    addCleanupProblem(problems, 'cleanup-evidence-mismatch', '$.cleanup.evidence.kind', `evidence ${JSON.stringify(cleanup.evidence.kind)} is not legal for cleanup ${JSON.stringify(cleanup.cleanup)} (§8, §8.1)`)
   }
 }
 

@@ -4,7 +4,9 @@
  * These are IMPLEMENTATION-GENERATED wire fixtures, not normative FER vectors.
  * Digests are the pinned §5.1 example digests reused by the E1a fixtures.
  */
-import { DIGEST_A, DIGEST_B } from './wire-fixtures.ts'
+import { DIGEST_A, DIGEST_B, clone } from './wire-fixtures.ts'
+
+export { clone }
 
 export const RECEIPT_DIGEST = DIGEST_A
 export const OTHER_DIGEST = DIGEST_B
@@ -134,15 +136,15 @@ export function outputLimits(overrides: Record<string, unknown> = {}): Record<st
   }
 }
 
+/** The §8.1 evidence family for one fixture kind. */
+export function evidenceFamilyOf(kind: EvidenceKindFixture): 'confirmed' | 'unknown' | 'failed' | 'not_attempted' {
+  if (kind === 'teardown_failed') return 'failed'
+  if (kind === 'preflight_validation' || kind === 'not_created') return 'not_attempted'
+  return (LEGAL_EVIDENCE_BY_CLEANUP.confirmed as readonly string[]).includes(kind) ? 'confirmed' : 'unknown'
+}
+
 export function cleanupOf(kind: EvidenceKindFixture, cleanup?: string): Record<string, unknown> {
-  const family = kind === 'teardown_failed'
-    ? 'failed'
-    : kind === 'preflight_validation' || kind === 'not_created'
-      ? 'not_attempted'
-      : (LEGAL_EVIDENCE_BY_CLEANUP.confirmed as readonly string[]).includes(kind)
-        ? 'confirmed'
-        : 'unknown'
-  return { cleanup: cleanup ?? family, evidence: evidenceOfKind(kind) }
+  return { cleanup: cleanup ?? evidenceFamilyOf(kind), evidence: evidenceOfKind(kind) }
 }
 
 /** A complete, structurally valid v0.2 receipt with a confirmed cleanup. */
@@ -222,9 +224,4 @@ export function fullReceipt(): Record<string, unknown> {
     cost: { estimatedMicroUsd: 10 },
     attempts: [{ opaque: { anything: ['goes', 1, null] } }, 'even-a-string'],
   }
-}
-
-/** Deep clone via JSON so each test can mutate independently. */
-export function clone<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T
 }
