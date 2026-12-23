@@ -15,8 +15,9 @@
 | How many context-independent predicate obligations were identified? | **69** (55 in the proposed B1 slice, 9 needing a `VerificationInput` ingress, 5 needing digest computation). 16 context-dependent rows are listed only to keep the A/B/C boundary explicit. |
 | Can B1 be implemented without changing M0 aggregation, admission semantics, `VerificationReport`, or context-dependent interfaces? | **Yes, mechanically.** B1 feeds the existing `ExecutionCheckInput.independent` / `CleanupEvaluationInput.independent` slots and nothing else. Implementation GO is a separate question: Q1/Q2 (§12.2) are unresolved. |
 | Does B1 make M0 fully preserve every §11.0 limitation? | **No.** Three pre-existing M0 aggregation gaps (M0-G1…G3, §7) drop some non-FAIL independent limitations under non-admitted admission. B1 can be implemented without fixing them, but no full §11.0 limitation-preservation claim is possible until a separate M0 change is authorized. |
+| Remaining M0 representation gap | `PredicateEvaluation` cannot represent "applicability undetermined". For `capabilities/1` with unconfirmed cleanup, B1 rejects the M0 projection rather than choosing `not-applicable` or `required-unavailable`; see §7.3 and Q9. |
 | Are IC-2 and N-6 decided here? | **No.** Both stay explicitly unresolved (§12). |
-| Recommendation | **B1 is bounded, but no implementation GO:** Q1/Q2 (§12.2) must be accepted or answered by the owner first. **HOLD B2** until a `VerificationInput`/capability-descriptor ingress is designed, and **HOLD B3** until a digest/JCS slice is authorized. |
+| Recommendation | **B1 is bounded, but no implementation GO:** Q1/Q2 (§12.2) must be accepted or answered by the owner first, and Q9 before any M0 projection of `capabilities/1`. **HOLD B2** until a `VerificationInput`/capability-descriptor ingress is designed, and **HOLD B3** until a digest/JCS slice is authorized. |
 
 ---
 
@@ -442,7 +443,7 @@ Each row is a case where the same value could plausibly be judged at two levels.
 | `.independent` | combined predicate outcome | FAIL > INCOMPLETE > UNSUPPORTED > NOT_EVALUATED > PASS; deferred ⇒ INCOMPLETE. |
 | `.independentLimitations` | predicate limitations | Deduplicated by code+detail, deterministic order. |
 | `capabilities/1` independent limitations | `fer.integrity.capability-descriptor-unbound` when descriptor ingress is deferred (§14) | Carried in `ExecutionCheckInput.independentLimitations` for `fer.check.capabilities/1`; M0-G1 drops it under `ADMISSION_INCOMPLETE` because the check is mixed and the outcome is not FAIL. |
-| `.context` | **derived applicability, never evaluated** | `required-unavailable` only when a C predicate is identified as applicable from B1 inputs; `not-applicable` otherwise. Derivation in §7.3. A C stage may later replace it with `evaluated`. |
+| `.context` | **derived applicability, never evaluated** | `required-unavailable` only when a C predicate is identified as applicable; `not-applicable` only when no C predicate can apply. For `capabilities/1` with unconfirmed cleanup the state is undetermined and the projection rejects (no value). Derivation in §7.3. A C stage may later replace it with `evaluated`. |
 | `CleanupEvaluationInput.structural` | `'valid'` | E1b guarantees it; E1c never receives an invalid receipt. |
 | `.independent` | combined cleanup predicates | CL-01/CL-02 → `FAIL`; CL-03 → `PASS`; confirmed evidence → `INCOMPLETE`. |
 | `.independentLimitations` | predicate limitations | M0 adds `cleanup-failed`/`cleanup-unconfirmed`. |
@@ -467,22 +468,38 @@ they are fixed.
 ### 7.3 Context applicability derived from B1 inputs
 
 `required-unavailable` is not a default. It is set only when the available
-`request`/`receipt`/`artifacts` fields identify a context-dependent predicate that applies:
+`request`/`receipt`/`artifacts` fields identify a context-dependent predicate that applies. The
+`capabilities/1` C predicates are **conditional**, not unconditional: attestation predicates depend
+on a descriptor attestation being present, and termination/assurance compatibility depends on
+confirmed cleanup evidence.
 
 | Check | Applicable C predicate | Derived from | `required-unavailable` when | `not-applicable` when |
 | --- | --- | --- | --- | --- |
 | `output-digest/1` | O-05a–f, O-13 schema refs, O-14/O-15/O-16 (§11.3/§11.4) | `request.expectedOutput.schema` | schema is present and O-01 does not match | no schema, or O-01 matches |
 | `output-limit/1` | Trusted `ProviderStreamEvidence` resolution, digest/subject/provenance/payload binding (§9) | `receipt.outputLimits.stdout/stderr.completeness.kind` | either stream is `provider_reported` | both streams are `adapter_enforced` or `unknown` |
-| `capabilities/1` | Attestation normalization; termination/cleanup assurance compatibility (§7) | Descriptor (B2), receipt cleanup evidence | cleanup evidence is `documented_synchronous_deletion` or `documented_absent`; in B2 also when an attestation is present | otherwise |
+| `capabilities/1` | Termination/cleanup assurance compatibility (§7, §11.1): confirmed evidence needs a compatible termination value and normalized assurance at or above `documented` | `receipt.cleanup.evidence.kind` (no descriptor needed) | receipt cleanup is `confirmed` (any `ConfirmedEvidence` kind) | receipt cleanup is `unknown` or `failed` |
+| `capabilities/1` | Attestation validity/time/subject/scope and normalized assurance/`capabilityDigest` (§7, §11.0) | `ProviderCapabilities` descriptor | **B2 only:** a claim carries an attestation whose validity uses `verificationTime` | **B2 only:** no such attestation |
 
-For `capabilities/1` in B1 the descriptor is absent, so attestation applicability cannot be
-derived. The adapter uses `not-applicable` there only because the independent result is already
-`INCOMPLETE` and the context slot cannot change the check outcome; this is an explicit
-outcome-neutral placeholder, not a claim that no attestation predicate applies. B2 must derive it
-from the descriptor.
+**B1 capability knowledge state.** When cleanup is not confirmed, B1 cannot determine whether an
+attestation is present, because there is no descriptor ingress. It therefore cannot truthfully say
+either `not-applicable` or `required-unavailable` for the check as a whole. `PredicateEvaluation`
+has no "applicability undetermined" state, so B1 does not fabricate one:
 
-No M0 function is changed by this derivation: the adapter only fills the existing
-`PredicateEvaluation` field with `not-applicable` or `required-unavailable`, never `evaluated`.
+- confirmed cleanup → `required-unavailable` (the termination/assurance C predicate definitely applies);
+- otherwise → the **M0 projection is not produced**: the adapter returns the input problem
+  `capability-context-applicability-undetermined`. The E1c check result itself is still produced:
+  `capabilities/1 INCOMPLETE` with `fer.integrity.capability-descriptor-unbound`.
+
+`not-applicable` is never used as an outcome-neutral placeholder. The smallest prerequisite is an
+owner decision on the missing state: either accept a documented conservative mapping for
+undetermined applicability (the fail-closed candidate is `required-unavailable`, explicitly
+labelled as an approximation), or authorize a small M0 extension adding an explicit
+"applicability-undetermined" variant to `PredicateEvaluation`. B1 chooses neither; until the
+decision, the projection rejects rather than misstates.
+
+No M0 function is changed by this derivation: where it does project, the adapter only fills the
+existing `PredicateEvaluation` field with `not-applicable` or `required-unavailable`, never
+`evaluated`.
 
 ---
 
@@ -626,8 +643,9 @@ Hard API properties:
 
 - no `VerificationReport`, `verdict`, `cleanupVerdict`, ledger or provider type in the result;
 - no context outcome is fabricated or evaluated; `toExecutionCheckInputs` derives applicability
-  from the available request/receipt fields per §7.3 and sets `required-unavailable` only when a
-  context-dependent predicate is identified as applicable;
+  from the available request/receipt fields per §7.3, sets `required-unavailable` only when a
+  context-dependent predicate is identified as applicable, and rejects the projection
+  (`capability-context-applicability-undetermined`) rather than assigning a value it cannot justify;
 - `ok/evaluated` means "B predicates evaluated", never "verified" or "conformant";
 - deterministic: no clock, randomness, I/O, mutation of input; repeated calls return equal values;
 - deferred predicates are visible as `DEFERRED`, never silently `PASS`.
@@ -765,13 +783,14 @@ These cases call the existing `aggregateExecutionCheck`/`aggregateCleanup`/`eval
 | E1C-M10 | ADMISSION_FAIL | output-digest O-01 | not-applicable | check `NOT_APPLICABLE` (D8-B2 narrow exception) |
 | E1C-M11 | ADMISSION_FAIL | output-digest schema present, independent `INCOMPLETE` | required-unavailable | check `FAIL` (context-dependent part forced) |
 | E1C-M12 | ADMISSION_FAIL | output-limit `adapter_enforced`, local `PASS` + `stream-truncated` | not-applicable | check `FAIL`; independent/context/admission limitations retained |
-| E1C-M13 | ADMITTED | full B1 result (contract/request-binding/output-digest/capabilities/cleanup `INCOMPLETE`) | per §7.3 | report `INCOMPLETE`; `cleanupVerdict:'unknown'` |
-| E1C-M14 | ADMISSION_INCOMPLETE | full B1 result with one independent `FAIL` (e.g. task-binding) | per §7.3 | report `FAIL` |
-| E1C-M15 | ADMISSION_FAIL | full B1 result | per §7.3 | report `FAIL`; `cleanupVerdict:'failed'` |
+| E1C-M13 | ADMITTED | full B1 result with confirmed cleanup evidence (contract/request-binding/output-digest/capabilities/cleanup `INCOMPLETE`) | per §7.3 | report `INCOMPLETE`; `cleanupVerdict:'unknown'` |
+| E1C-M14 | ADMISSION_INCOMPLETE | full B1 result with confirmed cleanup and one independent `FAIL` (e.g. task-binding) | per §7.3 | report `FAIL` |
+| E1C-M15 | ADMISSION_FAIL | full B1 result with confirmed cleanup | per §7.3 | report `FAIL`; `cleanupVerdict:'failed'` |
 | E1C-M16 | ADMITTED | cleanup confirmed evidence, independent `INCOMPLETE` | n/a (cleanup has no `PredicateEvaluation`) | `cleanup/1 INCOMPLETE`, `cleanupVerdict:'unknown'`, never `confirmed` |
 | E1C-M17 | any | cleanup independent `FAIL` | n/a | `cleanupVerdict:'failed'` |
-| E1C-M18 | ADMITTED | capabilities `INCOMPLETE` + `capability-descriptor-unbound` | not-applicable | report limitations contains `fer.integrity.capability-descriptor-unbound` |
-| E1C-M19 | ADMISSION_INCOMPLETE | capabilities `INCOMPLETE` + `capability-descriptor-unbound` | not-applicable | report drops the limitation (M0-G1), documented gap |
+| E1C-M18 | ADMITTED | cleanup confirmed; capabilities `INCOMPLETE` + `capability-descriptor-unbound` | required-unavailable | check `INCOMPLETE`; report limitations contains `fer.integrity.capability-descriptor-unbound` |
+| E1C-M19 | ADMISSION_INCOMPLETE | cleanup confirmed; capabilities `INCOMPLETE` + `capability-descriptor-unbound` | required-unavailable | check `INCOMPLETE` + admission limitation; descriptor-unbound dropped (M0-G1), documented gap |
+| E1C-M20 | ADMITTED | cleanup unknown; capabilities `INCOMPLETE` + `capability-descriptor-unbound` | undetermined | projection rejected: `capability-context-applicability-undetermined`; no M0 call and no fabricated `not-applicable` |
 
 ### 10.5 Determinism and boundary tests
 
@@ -811,7 +830,7 @@ These cases call the existing `aggregateExecutionCheck`/`aggregateCleanup`/`eval
 | **N-6** | `registryRef.entryType` must be `absence_policy` for absence evidence: A or B? | §8.1 | **Unresolved and outside this implementation.** E1c never reads `entryType`. A separate owner decision is required. |
 | **N-7** | `policyRef` grammar `registryId@version#entryId` | §8.1 | **Unresolved.** E1c never parses `policyRef` (CL-09). |
 
-### 12.2 Design-local questions (unresolved; Q1/Q2 require owner acceptance before B1 GO)
+### 12.2 Design-local questions (unresolved; Q1/Q2 gate B1 GO, Q9 gates M0 projection)
 
 These need a documented reading to implement, but do not change a contract-level A/B/C boundary. **Status: all UNRESOLVED.** A proposed reading is not an implementation rule until the owner accepts it; nothing below is applied as contract text.
 
@@ -825,6 +844,7 @@ These need a documented reading to implement, but do not change a contract-level
 | E1C-Q6 | `parseStrictJson` hard depth ceiling 256 for O-13 parser checks. | Reuse the parser unchanged with the hard ceilings; a depth-exceeded document yields `INCOMPLETE` (no O-13 limitation), not a false `FAIL`. Extending the parser is a separate change. | No | Worst case is `INCOMPLETE`, never a false `PASS`. |
 | E1C-Q7 | Egress claim `UNSUPPORTED`/`NOT_EVALUATED` semantics (§11.1 defines only `PASS` iff equality). | Any non-`PASS` outcome fails the claim-consistency predicate. | No | Conservative: cannot produce `PASS`. |
 | E1C-Q8 | `task-binding/1` "actualPlacement complete" beyond provider/slug non-empty. | Do not invent a rule for `providerApiVersion` non-emptiness; presence is A. | No | No rule is invented. |
+| E1C-Q9 | `PredicateEvaluation` cannot represent "capabilities applicability undetermined" (no descriptor ingress, cleanup not confirmed). | Owner decision: accept a documented conservative mapping (candidate: `required-unavailable`, labelled an approximation) or authorize a small M0 extension with an explicit variant. | **Blocks M0 projection** | B1 must not fabricate either value; §7.3 rejects instead. |
 
 ---
 
@@ -871,6 +891,7 @@ No I/O, no environment, no filesystem, no secrets, no network.
 13. `capabilities/1` `INCOMPLETE` carries `fer.integrity.capability-descriptor-unbound` in `ExecutionCheckInput.independentLimitations`.
 14. Context applicability is derived per §7.3; no mixed check receives `required-unavailable` by default, and E1C-M02–M19 pass with M0 unchanged.
 15. Q1/Q2 are accepted by the owner before any B1 implementation GO; until then no code is written.
+16. `capabilities/1` context is never `not-applicable` as a placeholder: confirmed cleanup → `required-unavailable`; unconfirmed cleanup → projection rejection `capability-context-applicability-undetermined` until Q9 is decided.
 
 ---
 
@@ -880,6 +901,7 @@ No I/O, no environment, no filesystem, no secrets, no network.
 | --- | --- | --- |
 | **B1** | **NO IMPLEMENTATION GO YET.** B1 is bounded and ready for owner review, but Q1/Q2 (§12.2) must be accepted or answered first. | It is 55 predicates over already-validated `request`/`receipt`/`artifacts`, needs no M0, admission, report or context-interface change, and is independently testable; two O-08/O-12 readings are still undefined. |
 | **Q1/Q2** | **Owner decision required before B1 code.** | They change `output-digest/1` outcomes and cannot be silently chosen. |
+| **Q9 / capabilities context** | **Prerequisite:** owner decision or small M0 extension. | `PredicateEvaluation` has no "undetermined" state; B1 cannot derive attestation applicability without descriptor ingress. |
 | **B2** | **HOLD.** | It needs `ProviderCapabilities` and `VerificationInput` structural ingress, which is a separate A design and would otherwise blur the A/B boundary. |
 | **B3** | **HOLD.** | It needs §5 canonicalization, JCS and SHA-256; that is a separately authorized digest slice. |
 | **C (E2+)** | **HOLD.** | It needs the admitted `VerifierContext` and trusted evidence. |
