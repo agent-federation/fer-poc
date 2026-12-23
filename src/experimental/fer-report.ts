@@ -9,6 +9,7 @@
 import {
   CHECK_IDS,
   CHECK_SCOPES,
+  EXPERIMENTAL_LABEL,
   CLEANUP_CHECK_ID,
   isCheckOutcome,
   isCleanupVerdict,
@@ -266,4 +267,62 @@ export function canonicalJson(value: unknown): string {
 
 export function serializeReport(report: VerificationReport): string {
   return canonicalJson(canonicalizeReport(report))
+}
+
+// ---------------------------------------------------------------------------
+// Experimental envelope
+// ---------------------------------------------------------------------------
+
+/**
+ * Baseline metadata that must travel with an experimental report. A bare
+ * `VerificationReport` with `verdict:'PASS'` is indistinguishable from a
+ * normative FER v0.2 report, so external consumers serialize this envelope.
+ */
+export type ExperimentalBaseline = {
+  contractRevision: string
+  contractCommit: string
+  contractSha256: string
+}
+
+/** Pinned FER contract baseline used by this prototype. */
+export const FER_V023311_BASELINE: ExperimentalBaseline = Object.freeze({
+  contractRevision: '0.2.3.3.11',
+  contractCommit: 'c10f0fecdd56429ae84ae3a724f8871326f4a00f',
+  contractSha256: '97c5bca75f5f18cef00961c5111c2922bb47ec24d2a2ddcc2c4dd87b890ef0f6',
+})
+
+/**
+ * EXPERIMENTAL / NON-NORMATIVE wrapper. It is not a FER wire object: it nests
+ * the FER report and records which aggregation semantics (source-derived
+ * `literal` or owner-selected `owner-d7a2`) produced it.
+ */
+export type ExperimentalEnvelope = {
+  experimental: true
+  label: typeof EXPERIMENTAL_LABEL
+  baseline: ExperimentalBaseline
+  aggregationSemantics: D7A2Semantics
+  report: VerificationReport
+}
+
+export function createExperimentalEnvelope(
+  report: VerificationReport,
+  aggregationSemantics: D7A2Semantics,
+  baseline: ExperimentalBaseline = FER_V023311_BASELINE,
+): ExperimentalEnvelope {
+  return {
+    experimental: true,
+    label: EXPERIMENTAL_LABEL,
+    baseline: { ...baseline },
+    aggregationSemantics,
+    report,
+  }
+}
+
+/** Serialize the envelope, never the bare report, for external consumers. */
+export function serializeExperimentalEnvelope(envelope: ExperimentalEnvelope): string {
+  return canonicalJson({
+    ...envelope,
+    baseline: { ...envelope.baseline },
+    report: canonicalizeReport(envelope.report),
+  })
 }

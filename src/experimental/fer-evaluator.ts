@@ -209,6 +209,17 @@ function isCleanupEvidenceOutcome(value: string): value is CleanupEvidenceOutcom
   return value === 'confirmed' || value === 'unknown' || value === 'failed'
 }
 
+/**
+ * Runtime discriminant guard for the context-dependent predicate slot. The
+ * static type is closed, but producer-controlled data must still be checked at
+ * runtime: an unknown discriminant is a rejection, never a silent PASS.
+ */
+export function isPredicateEvaluation(value: unknown): value is PredicateEvaluation {
+  if (value === null || typeof value !== 'object') return false
+  const kind = (value as { kind?: unknown }).kind
+  return kind === 'not-applicable' || kind === 'required-unavailable' || kind === 'evaluated'
+}
+
 /** Validate the predicate-level input before any aggregation. */
 export function validateEvaluationInput(input: EvaluationInput): EvaluationProblem[] {
   const problems: EvaluationProblem[] = []
@@ -236,6 +247,13 @@ export function validateEvaluationInput(input: EvaluationInput): EvaluationProbl
         code: 'inventory-not-applicable',
         detail: `${check.id}: NOT_APPLICABLE is permitted only for output-digest/1 under O-01`,
       })
+    }
+    if (!isPredicateEvaluation(check.context)) {
+      problems.push({
+        code: 'inventory-context-invalid',
+        detail: `${check.id}: context discriminant must be not-applicable, required-unavailable or evaluated`,
+      })
+      continue
     }
     if (!isMixedCheck(check.id) && check.context.kind !== 'not-applicable') {
       problems.push({
@@ -299,8 +317,8 @@ type AggregatedCheck = { check: VerificationCheck; limitations: Limitation[] }
 const passOrFailLimitations = (input: ExecutionCheckInput): Limitation[] =>
   input.independentLimitations ? [...input.independentLimitations] : []
 
-const contextLimitations = (input: ExecutionCheckInput): Limitation[] =>
-  input.context.kind === 'evaluated' && input.context.limitations ? [...input.context.limitations] : []
+const contextLimitations = (context: PredicateEvaluation): Limitation[] =>
+  context.kind === 'evaluated' && context.limitations ? [...context.limitations] : []
 
 function executionCheck(
   id: ExecutionCheckId,
@@ -327,19 +345,25 @@ export function aggregateExecutionCheck(
 ): AggregatedCheck {
   const mixed = isMixedCheck(input.id)
   const admitted = admission.status === 'ADMITTED'
+  // Defensive normalization for direct callers: an unrecognized discriminant
+  // behaves like an unavailable context predicate (INCOMPLETE / forced FAIL),
+  // never like a passing one.
+  const context: PredicateEvaluation = isPredicateEvaluation(input.context)
+    ? input.context
+    : { kind: 'required-unavailable' }
 
   if (admitted) {
     if (input.independent === 'NOT_APPLICABLE') {
       // O-01 is the first matching §11.3 row; it stays NOT_APPLICABLE.
       return executionCheck(input.id, 'NOT_APPLICABLE', [])
     }
-    if (input.context.kind === 'required-unavailable') {
+    if (context.kind === 'required-unavailable') {
       const outcome: CheckOutcome = input.independent === 'FAIL' ? 'FAIL' : 'INCOMPLETE'
-      return executionCheck(input.id, outcome, [...passOrFailLimitations(input), ...contextLimitations(input)], 'context-dependent predicate requires admitted context')
+      return executionCheck(input.id, outcome, [...passOrFailLimitations(input), ...contextLimitations(context)], 'context-dependent predicate requires admitted context')
     }
     const outcomes: CheckOutcome[] = [input.independent]
-    if (input.context.kind === 'evaluated') outcomes.push(input.context.outcome)
-    const limitations = [...passOrFailLimitations(input), ...contextLimitations(input)]
+    if (context.kind === 'evaluated') outcomes.push(context.outcome)
+    const limitations = [...passOrFailLimitations(input), ...contextLimitations(context)]
     return executionCheck(input.id, combineOutcomes(outcomes), limitations)
   }
 
@@ -359,13 +383,13 @@ export function aggregateExecutionCheck(
   // context-dependent predicate applies at all: the independent outcome is
   // retained. It is confined to output-digest/1 and never generalized.
   if (!mixed) return executionCheck(input.id, input.independent, passOrFailLimitations(input))
-  if (input.id === 'fer.check.output-digest/1' && input.context.kind === 'not-applicable') {
+  if (input.id === 'fer.check.output-digest/1' && context.kind === 'not-applicable') {
     return executionCheck(input.id, input.independent, passOrFailLimitations(input), 'D8-B2: no context-dependent predicate applies')
   }
   return executionCheck(
     input.id,
     'FAIL',
-    [...passOrFailLimitations(input), ...contextLimitations(input), ...admission.limitations],
+    [...passOrFailLimitations(input), ...contextLimitations(context), ...admission.limitations],
     'context-dependent predicates forced FAIL under ADMISSION_FAIL',
   )
 }

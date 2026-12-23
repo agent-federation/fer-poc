@@ -6,8 +6,13 @@ import { describe, expect, test } from 'bun:test'
 import {
   CHECK_IDS,
   EXECUTION_CHECK_IDS,
+  EXPERIMENTAL_LABEL,
+  FER_V023311_BASELINE,
+  aggregateExecutionCheck,
   aggregateExecutionVerdict,
   canonicalizeReport,
+  createExperimentalEnvelope,
+  serializeExperimentalEnvelope,
   classifyAdmission,
   contextMutationReport,
   evaluate,
@@ -64,6 +69,17 @@ describe('inventory', () => {
     const unknownCheck = { id: 'fer.check.unknown/1', independent: 'PASS', context: { kind: 'not-applicable' } } as unknown as ExecutionCheckInput
     const unknown = expectRejected(evaluate(evaluationInput({ checks: [...all, unknownCheck] })))
     expect(unknown.problems.map(problem => problem.code)).toContain('inventory-unknown-check')
+  })
+
+  test('rejects an unknown context predicate discriminant at runtime', () => {
+    const all = checkInputs()
+    const malformed = { ...all[0]!, context: { kind: 'bogus' } } as unknown as ExecutionCheckInput
+    const result = expectRejected(evaluate(evaluationInput({ checks: [malformed, ...all.slice(1)] })))
+    expect(result.problems.map(problem => problem.code)).toContain('inventory-context-invalid')
+
+    // Direct aggregation of malformed input is fail-closed too, never PASS.
+    const aggregated = aggregateExecutionCheck(malformed, classifyAdmission([]))
+    expect(aggregated.check.outcome).toBe('INCOMPLETE')
   })
 
   test('rejects a NOT_APPLICABLE outcome outside output-digest/1', () => {
@@ -376,5 +392,46 @@ describe('serialization subset', () => {
       limitations: [...report.limitations].reverse(),
     }
     expect(serializeReport(permuted)).toBe(serializeReport(report))
+  })
+
+  test('the experimental envelope carries the baseline and the D7-A2 semantics', () => {
+    const result = expectReport(evaluate(evaluationInput({
+      checks: checkInputs({
+        'fer.check.output-digest/1': O01,
+        'fer.check.output-limit/1': { context: { kind: 'evaluated', outcome: 'PASS' } },
+        'fer.check.capabilities/1': { context: { kind: 'evaluated', outcome: 'PASS' } },
+      }),
+    })))
+    const envelope = createExperimentalEnvelope(result.report, result.step7.semantics)
+
+    expect(envelope.experimental).toBe(true)
+    expect(envelope.label).toBe(EXPERIMENTAL_LABEL)
+    expect(envelope.baseline).toEqual(FER_V023311_BASELINE)
+    expect(envelope.baseline.contractRevision).toBe('0.2.3.3.11')
+    expect(envelope.baseline.contractCommit).toBe('c10f0fecdd56429ae84ae3a724f8871326f4a00f')
+    expect(envelope.aggregationSemantics).toBe('owner-d7a2')
+    expect(envelope.report.verdict).toBe('PASS')
+
+    const parsed = JSON.parse(serializeExperimentalEnvelope(envelope)) as Record<string, unknown>
+    expect(parsed.aggregationSemantics).toBe('owner-d7a2')
+    expect((parsed.baseline as Record<string, unknown>).contractRevision).toBe('0.2.3.3.11')
+    expect((parsed.report as Record<string, unknown>).verdict).toBe('PASS')
+  })
+
+  test('the envelope serializes literal semantics without rewriting them', () => {
+    const envelope = createExperimentalEnvelope(o01Report(), 'literal')
+    const parsed = JSON.parse(serializeExperimentalEnvelope(envelope)) as Record<string, unknown>
+    expect(parsed.aggregationSemantics).toBe('literal')
+  })
+
+  test('the envelope serialization is deterministic for permuted report arrays', () => {
+    const report = o01Report()
+    const permuted: VerificationReport = {
+      ...report,
+      checks: [...report.checks].reverse(),
+      limitations: [...report.limitations].reverse(),
+    }
+    expect(serializeExperimentalEnvelope(createExperimentalEnvelope(permuted, 'owner-d7a2')))
+      .toBe(serializeExperimentalEnvelope(createExperimentalEnvelope(report, 'owner-d7a2')))
   })
 })

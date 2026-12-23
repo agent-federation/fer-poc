@@ -28,8 +28,9 @@ The prototype implements the §10.1 aggregation and report-consistency slice:
    (`PASS → confirmed`, `INCOMPLETE → unknown`, `FAIL → failed`) with the
    §10.1 step-6 receipt-claim consistency table;
 6. mid-verification context-mutation abort;
-7. report validation for the implemented subset (§10.1 step 8) and canonical
-   array ordering (§3.1.1).
+7. report validation for the implemented subset (§10.1 step 8), canonical
+   array ordering (§3.1.1) and an experimental envelope that keeps the baseline
+   and the applied aggregation semantics attached to every serialized report.
 
 The evaluator consumes **predicate outcomes**, not wire bytes. Computing the
 individual check predicates from a v0.2 `ExecutionRequest`, `ExecutionReceipt`
@@ -77,7 +78,7 @@ reports.
 | --- | --- |
 | `src/experimental/fer-types.ts` | check inventory, scopes, outcome/verdict/admission vocabularies, report subset |
 | `src/experimental/fer-evaluator.ts` | admission classification, §11.0 check aggregation, `cleanup/1` evaluation, step-7 computation, D7-A2 overlay, mutation abort, `evaluate()` |
-| `src/experimental/fer-report.ts` | report validation (step-8 subset), §3.1.1 canonical ordering, deterministic serialization subset |
+| `src/experimental/fer-report.ts` | report validation (step-8 subset), §3.1.1 canonical ordering, deterministic serialization subset, experimental envelope |
 | `src/experimental/index.ts` | experimental surface |
 | `tests/experimental/cp-scenarios.spec.ts` | CP-01–CP-10 |
 | `tests/experimental/fer-report.spec.ts` | inventory, admission, aggregation, cleanup, mutation, validation, serialization |
@@ -111,6 +112,8 @@ No provider, network, credential or deployment code is involved.
 | Report consistency, no PASS/confirmed under non-admitted context | §10.1 step 8; §11 verdict rules | `validateReport` | "rejects PASS/confirmed under non-admitted context"; "rejects a report claiming PASS after a mutation" |
 | Canonical array ordering | §3.1.1 | `canonicalizeReport` | "canonicalizes checks by id..."; "produces the same bytes for permuted report arrays" |
 | Limitation codes | §14 | string literals in `fer-evaluator.ts`, `validateReport` code-shape check | CP/validation assertions |
+| Runtime context-discriminant guard | §11.0 predicate classification (fail-closed input handling) | `isPredicateEvaluation`, `validateEvaluationInput`, defensive normalization in `aggregateExecutionCheck` | "rejects an unknown context predicate discriminant at runtime" |
+| Baseline and aggregation semantics travel with the report | prototype safety boundary (not a FER clause) | `ExperimentalEnvelope`, `createExperimentalEnvelope`, `serializeExperimentalEnvelope` | "the experimental envelope carries the baseline and the D7-A2 semantics" |
 
 ### Owner-selected overlay (not source)
 
@@ -130,7 +133,8 @@ aggregate treats it as neutral.
 
 - the execution inventory is empty, missing a check, duplicated or unknown;
 - a check declares an outcome or context shape it cannot have (for example
-  `NOT_APPLICABLE` outside `output-digest/1`);
+  `NOT_APPLICABLE` outside `output-digest/1`, or a context discriminant other
+  than `not-applicable`, `required-unavailable` or `evaluated`);
 - receipt cleanup input is structurally invalid (`not_attempted` in a v0.2
   receipt, forbidden cleanup/evidence pair) — mirroring §10.1 step 1, no report;
 - no report verdict is defined (`step7-no-branch`) under the selected
@@ -160,7 +164,8 @@ This slice does **not** implement, and makes no claim about:
   outcomes;
 - provider-response authentication (deferred in the contract itself);
 - full §10.1 step-8 conformance: the report subset omits `ferVersion`,
-  `requestDigest`, `receiptDigest` and `reportDigest`;
+  `requestDigest`, `receiptDigest` and `reportDigest`; the envelope is an
+  experimental wrapper, not a FER wire object;
 - full RFC 8785 JCS: `canonicalJson` is a deterministic subset (sorted keys,
   canonical report arrays, no number canonicalization or Unicode
   normalization);
