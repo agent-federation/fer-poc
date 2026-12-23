@@ -101,43 +101,6 @@ export function evaluateOutputDigest(input: IndependentEvaluationInput): Indepen
     }
   }
 
-  // O-13 parser sub-predicate: only supplied schema-target artifact paths.
-  // It runs before the deferred O-09 return so a determinable independent FAIL
-  // is not suppressed by an unevaluated earlier row (independent FAIL
-  // dominance, §11.0). Strict §11.3 first-match order is kept whenever O-09 is
-  // actually evaluable.
-  let implementationLimit = false
-  if (request.expectedOutput?.schema !== undefined && artifacts !== null) {
-    const targetPaths = new Set(request.expectedOutput.paths ?? [])
-    const parserLimitations = new Set<string>()
-    for (const artifact of artifacts) {
-      if (!targetPaths.has(artifact.path)) continue
-      const parsed = parseStrictJson(artifact.data, {
-        maxBytes: MAX_JSON_BYTES_HARD_CEILING,
-        maxDepth: MAX_JSON_DEPTH_HARD_CEILING,
-      })
-      if (parsed.ok) continue
-      switch (parsed.problem.code) {
-        case 'invalid-utf8':
-          parserLimitations.add('fer.integrity.invalid-utf8')
-          break
-        case 'duplicate-key':
-          parserLimitations.add('fer.integrity.duplicate-json-key')
-          break
-        case 'invalid-json':
-        case 'non-finite-number':
-        case 'invalid-unicode-scalar':
-          parserLimitations.add('fer.integrity.invalid-json')
-          break
-        default:
-          implementationLimit = true
-      }
-    }
-    if (parserLimitations.size > 0) {
-      return result([predicate(OUTPUT_DIGEST, 'OD-20', 'FAIL', [...parserLimitations].map(code => ({ code })), 'schema-target artifact failed strict parsing')])
-    }
-  }
-
   // O-04: schema present but no schema target paths.
   if (request.expectedOutput?.schema !== undefined && (request.expectedOutput.paths?.length ?? 0) === 0) {
     return result([predicate(OUTPUT_DIGEST, 'OD-14', 'INCOMPLETE', [{ code: 'fer.integrity.schema-target-undefined' }])])
@@ -172,12 +135,46 @@ export function evaluateOutputDigest(input: IndependentEvaluationInput): Indepen
     return result([predicate(OUTPUT_DIGEST, 'OD-19', 'INCOMPLETE', [{ code: 'fer.integrity.outputs-incomplete' }], 'artifact correspondence is a strict subset of the receipt outputs (Q2-A)')])
   }
 
+  // O-13 parser sub-predicate: only supplied schema-target artifact paths, in
+  // the recorded B1 selection order (O-12 before O-13). It still runs before
+  // the deferred O-09 return so a determinable FAIL is not suppressed by an
+  // unevaluated earlier row.
+  let implementationLimit = false
+  if (request.expectedOutput?.schema !== undefined) {
+    const targetPaths = new Set(request.expectedOutput.paths ?? [])
+    const parserLimitations = new Set<string>()
+    for (const artifact of artifacts) {
+      if (!targetPaths.has(artifact.path)) continue
+      const parsed = parseStrictJson(artifact.data, {
+        maxBytes: MAX_JSON_BYTES_HARD_CEILING,
+        maxDepth: MAX_JSON_DEPTH_HARD_CEILING,
+      })
+      if (parsed.ok) continue
+      switch (parsed.problem.code) {
+        case 'invalid-utf8':
+          parserLimitations.add('fer.integrity.invalid-utf8')
+          break
+        case 'duplicate-key':
+          parserLimitations.add('fer.integrity.duplicate-json-key')
+          break
+        case 'invalid-json':
+        case 'non-finite-number':
+        case 'invalid-unicode-scalar':
+          parserLimitations.add('fer.integrity.invalid-json')
+          break
+        default:
+          implementationLimit = true
+      }
+    }
+    if (parserLimitations.size > 0) {
+      return result([predicate(OUTPUT_DIGEST, 'OD-20', 'FAIL', [...parserLimitations].map(code => ({ code })), 'schema-target artifact failed strict parsing')])
+    }
+  }
+
   // O-09 is deferred (SHA-256 recomputation, B3). An unevaluated row is not a
-  // matched row, so it does not mask the determinate non-FAIL rows above
-  // (O-04/O-11/O-12). The check outcome can never be better than INCOMPLETE
-  // while O-09 applies.
-  const o09Applies = artifacts !== null
-    && artifacts.some(artifact => correspond(artifact, receipt.outputs).kind === 'unique')
+  // matched row, so it is returned after the determinate rows above. The check
+  // outcome can never be better than INCOMPLETE while O-09 applies.
+  const o09Applies = artifacts.some(artifact => correspond(artifact, receipt.outputs).kind === 'unique')
   if (o09Applies) {
     return result([], ['OD-13'])
   }

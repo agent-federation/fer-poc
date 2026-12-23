@@ -255,6 +255,20 @@ describe('B1 output-digest independent rows', () => {
     expect(codesOf(check.independentLimitations)).toEqual([])
   })
 
+  test('O-12 precedes the O-13 parser in the recorded B1 order', () => {
+    const item = receipt(r => {
+      r.outputs = [r.outputs[0]!, SECOND_OUTPUT]
+      r.outputLimits.artifactBytes = 7
+    })
+    const request = baseRequest()
+    request.expectedOutput = { schema: DIGEST_B, paths: [item.outputs[0]!.path] }
+    const artifacts: CollectedArtifact[] = [{ ...item.outputs[0]!, data: encoder.encode('{') }]
+    const check = checkOf(evaluate(request, item, artifacts), 'fer.check.output-digest/1')
+    expect(check.independent).toBe('INCOMPLETE')
+    expect(codesOf(check.independentLimitations)).toEqual(['fer.integrity.outputs-incomplete'])
+    expect(check.predicates.some(predicate => predicate.id === 'OD-20')).toBe(false)
+  })
+
   test('O-13 parser: invalid UTF-8, invalid JSON, duplicate key and non-finite', () => {
     const item = baseReceipt()
     const request = baseRequest()
