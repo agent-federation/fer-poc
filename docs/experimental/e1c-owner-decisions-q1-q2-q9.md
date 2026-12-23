@@ -13,7 +13,7 @@
 
 | ID | Topic | E1c proposed reading (NOT accepted) | Status | Gates |
 | --- | --- | --- | --- | --- |
-| **Q1** | Artifact ID matches one receipt output while its path matches another | O-08 `FAIL` / `fer.integrity.artifact-metadata-mismatch` | `PENDING` | B1 Implementation GO |
+| **Q1** | Artifact ID matches one receipt output while its path matches another | O-08 `FAIL` / `fer.integrity.artifact-metadata-mismatch` | `PENDING` | B1 Implementation GO (shared-model gate; §1.5) |
 | **Q2** | Meaning of O-12 "ID/path set": pairs or union | Bijective correspondence to a strict subset of receipt outputs | `PENDING` | B1 Implementation GO |
 | **Q9** | `capabilities/1` context applicability when it is undetermined | None chosen; the M0 projection currently rejects | `PENDING` | M0 projection of `capabilities/1` |
 
@@ -58,13 +58,37 @@ precedes and this ambiguity does not arise.
 
 ### 1.4 Consequences
 
-- **Predicate outcome:** O-08 is `FAIL` under Q1-A/Q1-B/Q1-C; Q1-D may differ.
+- **Predicate outcome:** O-08 is `FAIL` under Q1-A/Q1-B/Q1-C. Q1-D is constrained by O-08's
+  id/path/bytes/mediaType comparison and cannot faithfully produce `PASS` for this artifact.
 - **Implementation scope:** Q1-A needs no target selection; Q1-B/Q1-C add a deterministic target
   selector that B3 would reuse. No M0 change follows from any option.
-- **Blocking:** the E1c audit records Q1 as blocking B1 GO because the correspondence rule must be
-  fixed before code, even where the O-08 outcome is insensitive to the choice.
+- **Blocking:** see §1.5. The merged E1c audit records Q1 as a B1 gate; this record keeps the gate
+  and does not relax it.
 
-### 1.5 Owner decision
+### 1.5 B1 gate reconciliation
+
+Q1 has two different effects, and they must not be conflated:
+
+| Effect | B1 (`output-digest/1`, OD-12 / O-08) | Later B3 (O-09) / C (schema target) |
+| --- | --- | --- |
+| Winning outcome for the cross-matched artifact | `FAIL` under Q1-A, Q1-B and Q1-C | Not a B1 question |
+| Mandatory limitation | `fer.integrity.artifact-metadata-mismatch` under all three | O-09's `fer.integrity.output-digest-mismatch` may depend on the selected output |
+| Correspondence target | Not used by Q1-A; `X` by Q1-B; `Y` by Q1-C | Undefined by Q1-A; `X`/`Y` respectively otherwise |
+
+Why the merged audit still records Q1 as a B1 gate:
+
+1. **Acceptance criterion 15 is procedural.** Audit #43 item 15 requires Q1/Q2 to be accepted by the owner before any B1 Implementation GO. That gate does not depend on the O-08 outcome being undefined.
+2. **Shared model continuity.** Even where O-08 is `FAIL` under every option, an implementation must encode one correspondence rule. Choosing ID-first or path-first in B1 code would silently create the target that B3 and schema validation inherit.
+3. **Q1 × Q2 interaction.** The proposed Q2-A bijection falls back to Q1 for cross-matching. Without Q1, O-12's behaviour for that input is undefined.
+
+**Audit inconsistency for owner review.** §12.2 Q1 and acceptance criterion 15 describe the gate as blocking because "the O-08 outcome is undefined without a rule". Under the stated options the O-08 **outcome** is `FAIL`, not undefined; what is undefined is the correspondence **target**. Two owner readings are possible:
+
+- If the gate means "no B1-observable outcome may be undefined", Q1 does **not** block B1 GO and the audit's stated reason is too strong.
+- If the gate means "no shared correspondence model may be encoded before the owner decides", Q1 blocks B1 GO as recorded.
+
+This document does not choose between those readings, does not relax the gate and does not select an option. The gate remains as recorded until the owner decides.
+
+### 1.6 Owner decision
 
 | Field | Value |
 | --- | --- |
