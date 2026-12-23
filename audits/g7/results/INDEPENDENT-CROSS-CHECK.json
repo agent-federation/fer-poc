@@ -1,0 +1,11 @@
+{
+  "schema": "G7-INDEPENDENT-CROSS-CHECK/v2",
+  "method": "count-based step-7 table and separate report-validation predicate over independently re-declared inventory, domains and boundary rules; no import from g7_model",
+  "aggregation_states": 15873,
+  "aggregation_mismatches": [],
+  "literal_undefined_states": 1,
+  "d7a2_undefined_states": 0,
+  "witnesses_checked": 46,
+  "report_mismatches": [],
+  "note": "Model-internal cross-check only; it does not add source evidence."
+}
