@@ -217,6 +217,8 @@ All problems are collected deterministically in document order (`capabilities` �
 
 Sorting never rejects, never removes duplicates, and never changes set semantics. It is not an A validation rule and not a predicate. The descriptor's `scope` array is **not** normalized in B2; scope canonicalization belongs to the `capabilityDigest` work (B3/C).
 
+**JCS boundary.** [FACT] §3.1.1 uses the UTF-8 byte order of each element's JCS serialization as the final tie-break. [DESIGN RESOLUTION] B2 uses JCS **only** as that contract-defined ordering comparator for `providerResponses` and `destructionObservations`. It computes no JCS-based digest, defines no new digest scope and introduces no canonicalization mechanism of its own: the primary keys use the existing code-point comparator in the predicate layer (`src/experimental/predicates/combine.ts:compareCodePoints`), and the JCS tie-break is an ordering rule, not a hash preimage. The repository's existing canonical JSON serializer is `canonicalJson` in `src/experimental/fer-report.ts:265`; because the predicate layer may not import `fer-report.ts` at runtime (`e1c-independent-predicate-design.md` §13), how that pure serialization helper is shared without crossing the boundary is an implementation detail to settle under the existing boundary rules. It is not a new mechanism and it does not expand B2 scope.
+
 ### 4.9 `CT-05` / `CA-01` reconciliation
 
 [FACT] The E1c design records `CT-05` (`contract/1` capability-descriptor schema) and `CA-01` (`capabilities/1` descriptor schema) as "A-unimplemented (descriptor ingress)" (`e1c-independent-predicate-design.md:142`, `:310`), while contract §11.0 (`:2285`) lists capability-descriptor schema among `contract/1`'s context-independent predicates.
@@ -359,7 +361,7 @@ No new owner question is opened by these resolutions.
 | B2-B05 | A/C boundary | attestation scope with an unknown/duplicate token | **Not** rejected at A; no B2 predicate reads it; C marks the attestation invalid and downgrades with `fer.integrity.attestation-not-verified` |
 | B2-B06 | A/B boundary | duplicate `observationId` | **Not** rejected at A; `CL-04` `FAIL` |
 | B2-B07 | A boundary | malformed provider response entry | A rejection; duplicate response entries are not rejected (no rule) |
-| B2-B08 | Normalization | permuted `providerResponses` / `destructionObservations` | Identical B2 results (non-rejecting canonical sort) |
+| B2-B08 | Normalization | permuted `providerResponses` / `destructionObservations` | Identical B2 results (non-rejecting canonical sort per §3.1.1; ordering only, no digest) |
 | B2-B09 | M0 projection | capabilities, cleanup unconfirmed | Rejection `capability-context-applicability-undetermined` unchanged |
 | B2-B10 | M0 projection | capabilities, cleanup confirmed | Context `required-unavailable`; never `not-applicable` as a placeholder |
 | B2-B11 | M0 / M0-G1 | `CA-07` `INCOMPLETE` under `ADMITTED` | `egress-not-enforced` preserved |
@@ -387,7 +389,7 @@ No new owner question is opened by these resolutions.
 | Criterion | Status | Evidence |
 | --- | --- | --- |
 | R6 M0 compatibility | **CONFIRMED** | No M0 change is proposed. `capability-context-applicability-undetermined` is preserved (§5.3). M0-G1/M0-G3 are accepted, not fixed (D8; §5.5). Q9-B is not implemented. |
-| R7 Contract compatibility | **CONFIRMED** | Pinned contract unchanged and non-normative. No digest/JCS, no registry/trust/provenance/validator/`verificationTime` resolution, no IC-2/N-6/N-7 resolution (§4.6; §7.2). |
+| R7 Contract compatibility | **CONFIRMED** | Pinned contract unchanged and non-normative. No JCS-based digest computation and no new digest scope (the §3.1.1 JCS tie-break is ordering only, §4.8); no registry/trust/provenance/validator/`verificationTime` resolution, no IC-2/N-6/N-7 resolution (§4.6; §7.2). |
 | R8 Test coverage | **DESIGN-COMPLETE, EXECUTION PENDING** | The matrix is §7. B2 fixtures cannot pass before B2 code exists; a literal R8 GO request remains premature. |
 | R9 Explicit exclusions | **CONFIRMED** | B3 (`CA-06`, `CL-05`, `CL-08`, `RB-01`, `OD-13`), C (`CA-10`–`CA-12`, `CL-07`, `CL-11`, `OL-15`, `OD-05`–`OD-08`, `OD-15`–`OD-16`, `OD-21`–`OD-24`), unresolved (`LC-05`, `CL-09`, `CL-10`) and all A rows not assigned in §4 remain outside B2. |
 
