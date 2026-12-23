@@ -13,10 +13,10 @@
 | --- | --- |
 | What is E1c? | The **B** layer: context-independent semantic predicates over already-validated producer input, producing per-check predicate outcomes for the existing M0 evaluator. |
 | How many context-independent predicate obligations were identified? | **69** (55 in the proposed B1 slice, 9 needing a `VerificationInput` ingress, 5 needing digest computation). 16 context-dependent rows are listed only to keep the A/B/C boundary explicit. |
-| Can B1 be implemented without changing M0 aggregation, admission semantics, `VerificationReport`, or context-dependent interfaces? | **Yes.** B1 feeds the existing `ExecutionCheckInput.independent` / `CleanupEvaluationInput.independent` slots and nothing else. |
+| Can B1 be implemented without changing M0 aggregation, admission semantics, `VerificationReport`, or context-dependent interfaces? | **Yes, mechanically.** B1 feeds the existing `ExecutionCheckInput.independent` / `CleanupEvaluationInput.independent` slots and nothing else. Implementation GO is a separate question: Q1/Q2 (§12.2) are unresolved. |
 | Does B1 make M0 fully preserve every §11.0 limitation? | **No.** Three pre-existing M0 aggregation gaps (M0-G1…G3, §7) drop some non-FAIL independent limitations under non-admitted admission. B1 can be implemented without fixing them, but no full §11.0 limitation-preservation claim is possible until a separate M0 change is authorized. |
 | Are IC-2 and N-6 decided here? | **No.** Both stay explicitly unresolved (§12). |
-| Recommendation | **GO for B1 as an experimental, non-normative slice** after review of this document. **HOLD B2** until a `VerificationInput`/capability-descriptor ingress is designed, and **HOLD B3** until a digest/JCS slice is authorized. |
+| Recommendation | **B1 is bounded, but no implementation GO:** Q1/Q2 (§12.2) must be accepted or answered by the owner first. **HOLD B2** until a `VerificationInput`/capability-descriptor ingress is designed, and **HOLD B3** until a digest/JCS slice is authorized. |
 
 ---
 
@@ -247,7 +247,7 @@ Consequences recorded, not hidden:
 | OL-03 | `outputLimits.maxStderrBytes === request.limits.maxStderrBytes` (resolved default) | R, K | `FAIL` | — | none | B1 |
 | OL-04 | `outputLimits.enforcement !== 'unsupported'` (§9) | K | `FAIL` | — | none | B1 |
 | OL-05 | Duplicate receipt output IDs/paths fail before summation (§9) | K | `FAIL` | `fer.integrity.output-duplicate-id` / `output-duplicate-path` | none | B1 |
-| OL-06 | `artifactBytes === sum(unique receipt.outputs[].bytes)` (§9) | K | `FAIL` | — | none | B1 |
+| OL-06 | `artifactBytes` is a safe non-negative integer and equals the checked sum of unique `receipt.outputs[].bytes` (§9) | K | `FAIL` | — | none | B1 |
 | OL-07 | `artifactBytes <= request.limits.maxOutputBytes` (§9) | R, K | `FAIL` | — | none | B1 |
 | OL-08 | Every receipt output `bytes` is a non-negative safe integer (§9) | K | `FAIL` | — | none | B1 |
 | OL-09 | When an artifact corresponds to an output, `bytes === data.length` (§9, §3.1) | V, K | `FAIL` | — | none | B1 |
@@ -263,6 +263,7 @@ Boundary notes:
 
 - The **safe-integer/non-negative domain** of `retainedBytes`, `observedBytes` and `providerTotalBytes` is A: E1b's `checkByteCount` rejects explicit `null`, non-numbers, negative, fractional and unsafe values. E1c does not re-own that domain (B-3 decision, §5).
 - Range relations (`OL-10`–`OL-12`) and arithmetic (`OL-06`–`OL-08`) remain B under both contract readings and are implemented here.
+- `OL-06` is a **checked accumulation**, not a plain `reduce`: after `OL-08` establishes every output `bytes` as a non-negative safe integer, accumulate with `next > Number.MAX_SAFE_INTEGER - sum → FAIL` before adding. `artifactBytes` itself must be a non-negative safe integer. Any overflow, non-safe intermediate sum or non-safe `artifactBytes` yields `output-limit/1 FAIL`; no comparison is made against a rounded float. This implements the §9 "overflowed/unsafe-integer values are `FAIL`" rule.
 - `OL-05` is contract-faithful but overlaps O-02: §9 says duplicates are `FAIL` before summation, §11.3 assigns the mandatory codes to O-02. Both checks may be `FAIL`; M0 dedupes identical limitation code+detail. Recorded as E1C-Q5.
 - `OL-13`/`OL-14` are local receipt evidence. Provider-reported completeness (`OL-15`) is C. `OL-13`'s `PASS + stream-truncated` is one of the non-FAIL limitations M0 drops under non-admitted admission (M0-G1).
 
@@ -318,7 +319,7 @@ one-of-each. The exit claim is never execution proof: PC-04 marks it consistency
 | CA-11 | Normalized assurance and `capabilityDigest` when an attestation is present (§7, §11.1) | D, C | per §7 | per §7 | digest+trusted | C |
 | CA-12 | Termination/cleanup assurance compatibility with trusted evidence (§7, §11.1) | D, K, C | `FAIL` / unknown | per §7 | trusted | C |
 
-B2 requires a `ProviderCapabilities` ingress first (CA-01). E1c does not parse the raw descriptor: that is producer structural validation (§10.1 step 1). If B2 is deferred, `capabilities/1` independent is `INCOMPLETE` in B1.
+B2 requires a `ProviderCapabilities` ingress first (CA-01). E1c does not parse the raw descriptor: that is producer structural validation (§10.1 step 1). If B2 is deferred, `capabilities/1` independent is `INCOMPLETE` in B1 with the §14 mandatory limitation `fer.integrity.capability-descriptor-unbound`: an unbound descriptor cannot establish capability success.
 
 ### 3.12 `cleanup/1`
 
@@ -440,7 +441,8 @@ Each row is a case where the same value could plausibly be judged at two levels.
 | `ExecutionCheckInput.id` | check ID | Exactly the 11 §11 execution IDs, in contract order. |
 | `.independent` | combined predicate outcome | FAIL > INCOMPLETE > UNSUPPORTED > NOT_EVALUATED > PASS; deferred ⇒ INCOMPLETE. |
 | `.independentLimitations` | predicate limitations | Deduplicated by code+detail, deterministic order. |
-| `.context` | **not produced** | Adapter sets `not-applicable` for non-mixed checks and for O-01; `required-unavailable` for every other mixed check. This default is deliberately conservative: a mixed check with no applicable context predicate still becomes INCOMPLETE under `ADMITTED`, which is a B-only-stage property, not a contract claim. A C stage may later replace it with `evaluated`. |
+| `capabilities/1` independent limitations | `fer.integrity.capability-descriptor-unbound` when descriptor ingress is deferred (§14) | Carried in `ExecutionCheckInput.independentLimitations` for `fer.check.capabilities/1`; M0-G1 drops it under `ADMISSION_INCOMPLETE` because the check is mixed and the outcome is not FAIL. |
+| `.context` | **derived applicability, never evaluated** | `required-unavailable` only when a C predicate is identified as applicable from B1 inputs; `not-applicable` otherwise. Derivation in §7.3. A C stage may later replace it with `evaluated`. |
 | `CleanupEvaluationInput.structural` | `'valid'` | E1b guarantees it; E1c never receives an invalid receipt. |
 | `.independent` | combined cleanup predicates | CL-01/CL-02 → `FAIL`; CL-03 → `PASS`; confirmed evidence → `INCOMPLETE`. |
 | `.independentLimitations` | predicate limitations | M0 adds `cleanup-failed`/`cleanup-unconfirmed`. |
@@ -461,6 +463,26 @@ Each row is a case where the same value could plausibly be judged at two levels.
 
 M0-G1–G3 are pre-existing prototype gaps. E1c does not change M0, and this document does not claim
 they are fixed.
+
+### 7.3 Context applicability derived from B1 inputs
+
+`required-unavailable` is not a default. It is set only when the available
+`request`/`receipt`/`artifacts` fields identify a context-dependent predicate that applies:
+
+| Check | Applicable C predicate | Derived from | `required-unavailable` when | `not-applicable` when |
+| --- | --- | --- | --- | --- |
+| `output-digest/1` | O-05a–f, O-13 schema refs, O-14/O-15/O-16 (§11.3/§11.4) | `request.expectedOutput.schema` | schema is present and O-01 does not match | no schema, or O-01 matches |
+| `output-limit/1` | Trusted `ProviderStreamEvidence` resolution, digest/subject/provenance/payload binding (§9) | `receipt.outputLimits.stdout/stderr.completeness.kind` | either stream is `provider_reported` | both streams are `adapter_enforced` or `unknown` |
+| `capabilities/1` | Attestation normalization; termination/cleanup assurance compatibility (§7) | Descriptor (B2), receipt cleanup evidence | cleanup evidence is `documented_synchronous_deletion` or `documented_absent`; in B2 also when an attestation is present | otherwise |
+
+For `capabilities/1` in B1 the descriptor is absent, so attestation applicability cannot be
+derived. The adapter uses `not-applicable` there only because the independent result is already
+`INCOMPLETE` and the context slot cannot change the check outcome; this is an explicit
+outcome-neutral placeholder, not a claim that no attestation predicate applies. B2 must derive it
+from the descriptor.
+
+No M0 function is changed by this derivation: the adapter only fills the existing
+`PredicateEvaluation` field with `not-applicable` or `required-unavailable`, never `evaluated`.
 
 ---
 
@@ -484,11 +506,13 @@ Check-by-check:
 | `egress-policy/1` | EP-01, EP-02 | `PASS` or `FAIL` |
 | `lifecycle/1` | LC-01–LC-04 | `PASS` or `FAIL` |
 | `producer-claims/1` | PC-01–PC-04 | `PASS` (with consistency-only) or `FAIL` |
-| `capabilities/1` | none | `INCOMPLETE` (B2/C pending) |
+| `capabilities/1` | none | `INCOMPLETE` + `fer.integrity.capability-descriptor-unbound` (B2/C pending) |
 | `cleanup/1` | CL-01–CL-03 | `FAIL` (CL-01/CL-02), `PASS` + evidence `unknown` (CL-03), or `INCOMPLETE` for confirmed evidence (CL-05/C pending) |
 
 The slice is independently testable: every predicate is a pure function of three in-memory values,
-and the whole surface runs offline with no credentials.
+and the whole surface runs offline with no credentials. OD-12 and OD-19 are B1 predicates, but the
+correspondence and set readings they depend on are Q1/Q2: they are **not** implementation rules
+until the owner accepts them, and they block B1 implementation GO.
 
 ### 8.2 Explicitly deferred
 
@@ -601,8 +625,9 @@ export function toCleanupEvaluationInput(
 Hard API properties:
 
 - no `VerificationReport`, `verdict`, `cleanupVerdict`, ledger or provider type in the result;
-- no context outcome is fabricated; `toExecutionCheckInputs` sets `not-applicable` only where §11
-  permits it and `required-unavailable` otherwise;
+- no context outcome is fabricated or evaluated; `toExecutionCheckInputs` derives applicability
+  from the available request/receipt fields per §7.3 and sets `required-unavailable` only when a
+  context-dependent predicate is identified as applicable;
 - `ok/evaluated` means "B predicates evaluated", never "verified" or "conformant";
 - deterministic: no clock, randomness, I/O, mutation of input; repeated calls return equal values;
 - deferred predicates are visible as `DEFERRED`, never silently `PASS`.
@@ -645,6 +670,11 @@ are the §5.1 example digests or syntactically valid constants; no test computes
 | E1C-P15 | Unknown evidence `ambiguous_404` | cleanup independent `PASS`, evidence `unknown` |
 | E1C-P16 | `teardown_failed` | cleanup independent `FAIL` |
 | E1C-P17 | Confirmed evidence `documented_absent` (no provider responses) | cleanup independent `INCOMPLETE`, no evidence claimed |
+| E1C-P18 | Descriptor ingress deferred | `capabilities/1` independent `INCOMPLETE` + `fer.integrity.capability-descriptor-unbound` |
+| E1C-P19 | `output-limit/1` with `provider_reported` completeness, local predicates pass | independent `PASS`; derived context `required-unavailable` |
+| E1C-P20 | `output-limit/1` with both streams `adapter_enforced`/`unknown` | independent `PASS`/`INCOMPLETE`; derived context `not-applicable` |
+| E1C-P21 | `output-digest/1` no schema, full artifact set | independent `INCOMPLETE` (O-09); derived context `not-applicable` |
+| E1C-P22 | `output-digest/1` schema and paths present, full artifact set | independent `INCOMPLETE` (O-09); derived context `required-unavailable` |
 
 ### 10.2 Negative cases (one per predicate group)
 
@@ -686,6 +716,7 @@ are the §5.1 example digests or syntactically valid constants; no test computes
 | E1C-N-OL08 | OL-10 | `retainedBytes > maxStdoutBytes` | output-limit `FAIL` |
 | E1C-N-OL09 | OL-11 | `observedBytes < retainedBytes` | output-limit `FAIL` |
 | E1C-N-OL10 | OL-12 | `providerTotalBytes < observedBytes` | output-limit `FAIL` |
+| E1C-N-OL11 | OL-06 | two outputs with `bytes: Number.MAX_SAFE_INTEGER - 1` and `bytes: 2` (each a safe integer), `artifactBytes` set to the rounded float sum | output-limit `FAIL`; the checked accumulation never compares against a rounded sum |
 | E1C-N-EP01 | EP-01 | receipt egress mode differs | egress `FAIL` |
 | E1C-N-EP02 | EP-02 | allowlist destination differs | egress `FAIL` |
 | E1C-N-LC01 | LC-01 | terminal status without `endedAt` | lifecycle `FAIL` |
@@ -718,15 +749,29 @@ are the §5.1 example digests or syntactically valid constants; no test computes
 
 ### 10.4 M0 integration cases
 
-| Case | Asserts |
-| --- | --- |
-| E1C-M01 | `toExecutionCheckInputs` produces exactly 11 checks in §11 order with valid outcomes. |
-| E1C-M02 | Under `ADMISSION_INCOMPLETE`, an E1c independent `FAIL` dominates; an independent `PASS` on a mixed check becomes `INCOMPLETE`. |
-| E1C-M03 | Under `ADMISSION_FAIL`, mixed checks are forced `FAIL`; non-mixed independent outcomes are retained. |
-| E1C-M04 | `cleanup/1` independent `FAIL` yields `cleanupVerdict:'failed'` under every admission. |
-| E1C-M05 | `cleanup/1` confirmed evidence with independent `INCOMPLETE` never yields `confirmed`. |
-| E1C-M06 | `evaluate()` remains unchanged: E1c feeds it, it is not modified or bypassed. |
-| E1C-M07 | M0-G1 is reproduced on a mixed check with an independent non-FAIL limitation under `ADMISSION_INCOMPLETE` (documented gap, not a regression). |
+These cases call the existing `aggregateExecutionCheck`/`aggregateCleanup`/`evaluate` unchanged; no M0 function is modified.
+
+| Case | Admission | Check state (E1c result) | Derived context (§7.3) | Expected outcome |
+| --- | --- | --- | --- | --- |
+| E1C-M01 | any | `toExecutionCheckInputs` on a B1 result | per §7.3 | exactly 11 checks in §11 order, valid outcomes, context never `evaluated` |
+| E1C-M02 | ADMITTED | output-limit `provider_reported`, local `PASS` | required-unavailable | check `INCOMPLETE` |
+| E1C-M03 | ADMITTED | output-limit `adapter_enforced`, local `PASS` + `stream-truncated` | not-applicable | check `PASS` + `stream-truncated` |
+| E1C-M04 | ADMITTED | output-limit `unknown` completeness, independent `INCOMPLETE` + `stream-completeness-unknown` | not-applicable | check `INCOMPLETE` + limitation |
+| E1C-M05 | ADMITTED | output-digest schema present, independent `INCOMPLETE` (O-09) | required-unavailable | check `INCOMPLETE` |
+| E1C-M06 | ADMITTED | output-digest no schema, independent `INCOMPLETE` (O-09) | not-applicable | check `INCOMPLETE`, no context limitation |
+| E1C-M07 | ADMISSION_INCOMPLETE | output-limit `adapter_enforced`, local `PASS` + `stream-truncated` | not-applicable | check `INCOMPLETE` + admission limitation; `stream-truncated` dropped by M0-G1 (documented gap) |
+| E1C-M08 | ADMISSION_INCOMPLETE | output-limit `provider_reported`, local `PASS` | required-unavailable | check `INCOMPLETE` + admission limitation |
+| E1C-M09 | ADMISSION_INCOMPLETE | output-limit independent `FAIL` | either | check `FAIL` + independent FAIL limitation + admission limitation |
+| E1C-M10 | ADMISSION_FAIL | output-digest O-01 | not-applicable | check `NOT_APPLICABLE` (D8-B2 narrow exception) |
+| E1C-M11 | ADMISSION_FAIL | output-digest schema present, independent `INCOMPLETE` | required-unavailable | check `FAIL` (context-dependent part forced) |
+| E1C-M12 | ADMISSION_FAIL | output-limit `adapter_enforced`, local `PASS` + `stream-truncated` | not-applicable | check `FAIL`; independent/context/admission limitations retained |
+| E1C-M13 | ADMITTED | full B1 result (contract/request-binding/output-digest/capabilities/cleanup `INCOMPLETE`) | per §7.3 | report `INCOMPLETE`; `cleanupVerdict:'unknown'` |
+| E1C-M14 | ADMISSION_INCOMPLETE | full B1 result with one independent `FAIL` (e.g. task-binding) | per §7.3 | report `FAIL` |
+| E1C-M15 | ADMISSION_FAIL | full B1 result | per §7.3 | report `FAIL`; `cleanupVerdict:'failed'` |
+| E1C-M16 | ADMITTED | cleanup confirmed evidence, independent `INCOMPLETE` | n/a (cleanup has no `PredicateEvaluation`) | `cleanup/1 INCOMPLETE`, `cleanupVerdict:'unknown'`, never `confirmed` |
+| E1C-M17 | any | cleanup independent `FAIL` | n/a | `cleanupVerdict:'failed'` |
+| E1C-M18 | ADMITTED | capabilities `INCOMPLETE` + `capability-descriptor-unbound` | not-applicable | report limitations contains `fer.integrity.capability-descriptor-unbound` |
+| E1C-M19 | ADMISSION_INCOMPLETE | capabilities `INCOMPLETE` + `capability-descriptor-unbound` | not-applicable | report drops the limitation (M0-G1), documented gap |
 
 ### 10.5 Determinism and boundary tests
 
@@ -766,20 +811,20 @@ are the §5.1 example digests or syntactically valid constants; no test computes
 | **N-6** | `registryRef.entryType` must be `absence_policy` for absence evidence: A or B? | §8.1 | **Unresolved and outside this implementation.** E1c never reads `entryType`. A separate owner decision is required. |
 | **N-7** | `policyRef` grammar `registryId@version#entryId` | §8.1 | **Unresolved.** E1c never parses `policyRef` (CL-09). |
 
-### 12.2 Design-local questions (not owner decisions)
+### 12.2 Design-local questions (unresolved; Q1/Q2 require owner acceptance before B1 GO)
 
-These need a documented reading to implement, but do not change a contract-level A/B/C boundary. Each is recorded with a conservative recommendation; the owner may override.
+These need a documented reading to implement, but do not change a contract-level A/B/C boundary. **Status: all UNRESOLVED.** A proposed reading is not an implementation rule until the owner accepts it; nothing below is applied as contract text.
 
-| ID | Question | Recommended reading |
-| --- | --- | --- |
-| E1C-Q1 | Artifact correspondence is non-unique: an artifact's ID matches output X and its path matches output Y (§11.3 "corresponds when its ID or its path matches"). | Never `PASS`: treat it as O-08 `FAIL` (`artifact-metadata-mismatch`) because no single receipt output is the correspondence target. |
-| E1C-Q2 | O-12 "ID/path set" is a set of pairs or a union of IDs and paths. | Require a bijective correspondence to a strict subset of receipt outputs (the only reading that makes "partial artifacts" meaningful). Cross-matching falls back to Q1. |
-| E1C-Q3 | `createdAt` ISO-8601 validity: §11.1 names only `startedAt`/`endedAt`; the §11 table says "timestamps valid". | Validate all three; record that `createdAt` is an interpretation. |
-| E1C-Q4 | `endReason` predicate: §11.0 names it, §11.1 defines no rule. | Do not implement (LC-05); E1b's string type is the only rule. |
-| E1C-Q5 | Duplicate receipt outputs: O-02 owns the §11.3 codes, §9 says `FAIL` before summation. | Both `output-digest/1` and `output-limit/1` `FAIL` with the same code; M0 dedupes identical code+detail. |
-| E1C-Q6 | `parseStrictJson` hard depth ceiling 256 for O-13 parser checks. | Reuse the parser unchanged with the hard ceilings; a depth-exceeded document yields `INCOMPLETE` (no O-13 limitation), not a false `FAIL`. Extending the parser is a separate change. |
-| E1C-Q7 | Egress claim `UNSUPPORTED`/`NOT_EVALUATED` semantics (§11.1 defines only `PASS` iff equality). | Any non-`PASS` outcome fails the claim-consistency predicate. |
-| E1C-Q8 | `task-binding/1` "actualPlacement complete" beyond provider/slug non-empty. | Do not invent a rule for `providerApiVersion` non-emptiness; presence is A. |
+| ID | Question | Proposed reading (NOT accepted) | Blocks B1 GO? | Reason |
+| --- | --- | --- | --- | --- |
+| E1C-Q1 | Artifact correspondence is non-unique: an artifact's ID matches output X and its path matches output Y (§11.3 "corresponds when its ID or its path matches"). | Never `PASS`: treat it as O-08 `FAIL` (`artifact-metadata-mismatch`) because no single receipt output is the correspondence target. | **Yes** | O-08 outcome is undefined without a rule. |
+| E1C-Q2 | O-12 "ID/path set" is a set of pairs or a union of IDs and paths. | Require a bijective correspondence to a strict subset of receipt outputs (the only reading that makes "partial artifacts" meaningful). Cross-matching falls back to Q1. | **Yes** | O-12 outcome is undefined without a rule. |
+| E1C-Q3 | `createdAt` ISO-8601 validity: §11.1 names only `startedAt`/`endedAt`; the §11 table says "timestamps valid". | B1 validates only the two contract-named fields; `createdAt` stays unvalidated until the owner decides. | No | The stated contract rule is fully covered by LC-04 on `startedAt`/`endedAt`; validating `createdAt` would be an invention. |
+| E1C-Q4 | `endReason` predicate: §11.0 names it, §11.1 defines no rule. | Do not implement (LC-05); E1b's string type is the only rule. | No | Nothing is invented. |
+| E1C-Q5 | Duplicate receipt outputs: O-02 owns the §11.3 codes, §9 says `FAIL` before summation. | Both `output-digest/1` and `output-limit/1` `FAIL` with the same code; M0 dedupes identical code+detail. | No | Every reading yields `FAIL`. |
+| E1C-Q6 | `parseStrictJson` hard depth ceiling 256 for O-13 parser checks. | Reuse the parser unchanged with the hard ceilings; a depth-exceeded document yields `INCOMPLETE` (no O-13 limitation), not a false `FAIL`. Extending the parser is a separate change. | No | Worst case is `INCOMPLETE`, never a false `PASS`. |
+| E1C-Q7 | Egress claim `UNSUPPORTED`/`NOT_EVALUATED` semantics (§11.1 defines only `PASS` iff equality). | Any non-`PASS` outcome fails the claim-consistency predicate. | No | Conservative: cannot produce `PASS`. |
+| E1C-Q8 | `task-binding/1` "actualPlacement complete" beyond provider/slug non-empty. | Do not invent a rule for `providerApiVersion` non-emptiness; presence is A. | No | No rule is invented. |
 
 ---
 
@@ -822,6 +867,10 @@ No I/O, no environment, no filesystem, no secrets, no network.
 9. IC-2 and N-6 have no asserted behavior; B-1/B-2/B-3 boundary tests agree with E1b.
 10. The import-boundary test (§10.5 E1C-D05/D06) passes.
 11. `bun run check` passes and the new tests are deterministic and offline.
+12. `OL-06` uses checked accumulation; the `MAX_SAFE_INTEGER` overflow fixture (E1C-N-OL11) yields `output-limit/1 FAIL`.
+13. `capabilities/1` `INCOMPLETE` carries `fer.integrity.capability-descriptor-unbound` in `ExecutionCheckInput.independentLimitations`.
+14. Context applicability is derived per §7.3; no mixed check receives `required-unavailable` by default, and E1C-M02–M19 pass with M0 unchanged.
+15. Q1/Q2 are accepted by the owner before any B1 implementation GO; until then no code is written.
 
 ---
 
@@ -829,13 +878,15 @@ No I/O, no environment, no filesystem, no secrets, no network.
 
 | Item | Recommendation | Reason |
 | --- | --- | --- |
-| **B1** | **GO** as an experimental, non-normative slice after design review. | It is 55 predicates over already-validated `request`/`receipt`/`artifacts`, needs no M0, admission, report or context-interface change, and is independently testable. |
+| **B1** | **NO IMPLEMENTATION GO YET.** B1 is bounded and ready for owner review, but Q1/Q2 (§12.2) must be accepted or answered first. | It is 55 predicates over already-validated `request`/`receipt`/`artifacts`, needs no M0, admission, report or context-interface change, and is independently testable; two O-08/O-12 readings are still undefined. |
+| **Q1/Q2** | **Owner decision required before B1 code.** | They change `output-digest/1` outcomes and cannot be silently chosen. |
 | **B2** | **HOLD.** | It needs `ProviderCapabilities` and `VerificationInput` structural ingress, which is a separate A design and would otherwise blur the A/B boundary. |
 | **B3** | **HOLD.** | It needs §5 canonicalization, JCS and SHA-256; that is a separately authorized digest slice. |
 | **C (E2+)** | **HOLD.** | It needs the admitted `VerifierContext` and trusted evidence. |
 | **IC-2 / N-6 / N-7** | **Keep unresolved.** | Only the owner can decide them; E1c asserts no behavior. |
 | **M0-G1–G3** | **Record, do not fix here.** | They are pre-existing prototype gaps; fixing them changes M0 aggregation and is outside E1c. |
 
-Net: E1c-B1 is the smallest coherent B slice that can be implemented and tested without touching
-the existing evaluator's behavior. It does not close any C-level gap, does not decide IC-2 or N-6,
+Net: E1c-B1 is the smallest coherent B slice that can be designed without touching the existing
+evaluator's behavior, but **no implementation GO is granted**: Q1/Q2 are unresolved readings that
+change `output-digest/1` outcomes. It does not close any C-level gap, does not decide IC-2 or N-6,
 and does not by itself establish a normative conformance claim.
