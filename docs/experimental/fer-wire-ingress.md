@@ -112,9 +112,14 @@ made, kept visible rather than silently normalized:
    range and does not invent an integer restriction. Fractional byte budgets
    therefore remain an open contract question.
 6. **Maximum wire size.** §4 defines no document-size cap. The implementation
-   cap is 4 MiB (`MAX_EXECUTION_REQUEST_BYTES`), configurable at the call site.
-7. **Nesting depth.** §4 defines no depth cap. The implementation cap is 128
-   (`DEFAULT_MAX_JSON_DEPTH`), configurable at the call site.
+   default is 4 MiB (`MAX_EXECUTION_REQUEST_BYTES`), configurable at the call
+   site down or up to the absolute 64 MiB ceiling
+   (`MAX_JSON_BYTES_HARD_CEILING`). The ceiling cannot be raised by call-site
+   configuration.
+7. **Nesting depth.** §4 defines no depth cap. The implementation default is
+   128 (`DEFAULT_MAX_JSON_DEPTH`), configurable at the call site down or up to
+   the absolute 256 ceiling (`MAX_JSON_DEPTH_HARD_CEILING`). The ceiling cannot
+   be raised by call-site configuration.
 8. **Byte-order mark.** JSON RFC 8259 permits parsers to ignore a BOM; this
    implementation rejects it rather than silently stripping it.
 9. **JSON number precision.** Numbers are parsed as IEEE-754 doubles; values
@@ -122,7 +127,21 @@ made, kept visible rather than silently normalized:
    rejected, because every numeric field in this request has a bounded range
    that rejects them in phase 3.
 
-## 6. Tests
+## 6. Static-analysis dispositions
+
+SonarCloud reported `D Security Rating on New Code` (required ≥ A) on PR #40.
+Its issue API is not accessible without a token, but the GitHub check-run
+annotations expose 13 findings. All were addressed in the code, none was
+suppressed or marked false-positive:
+
+| Count | Finding | Location | Disposition |
+| --- | --- | --- | --- |
+| 7 | "Make sure publicly writable directories are used safely here." | `tests/experimental/wire-fixtures.ts` L30, L45, L46, L49, L65 (×2), L80 | The fixtures only carry path strings and never touch the filesystem. The fixture root was changed from `/tmp/fer` to the non-world-writable `/srv/fer` (`FIXTURE_ROOT`), so the hardcoded public-directory literals are gone. |
+| 6 | "Add at least one assertion to this test case." | `tests/experimental/wire-execution-request.spec.ts` L160, L273, L290, L300, L352, L360 | Each test now contains a direct `expect(...)` assertion on the value under test (rejection code, accepted environment count, egress value or resolved limit) instead of relying only on assertion helpers. |
+
+The Sonar issue keys for the annotations above were `AaKjdY0P-M9U2pWyg79i`, `…79j`, `…79k`, `…79l`, `…79m`, `…79n`, `…79o` (fixtures) and `AaKjdYzQ-M9U2pWyg79c`, `…79d`, `…79e`, `…79f`, `…79g`, `…79h` (tests). No Quality Gate condition was edited.
+
+## 7. Tests
 
 ```bash
 bun test tests/experimental/wire-strict-json.spec.ts tests/experimental/wire-execution-request.spec.ts

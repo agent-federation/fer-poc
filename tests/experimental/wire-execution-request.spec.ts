@@ -13,10 +13,13 @@ import {
   validateExecutionRequest,
   type ExecutionRequestRejection,
   type ExecutionRequestValidationResult,
+  type EgressPolicy,
+  type PreflightErrorCode,
   type ValidatedExecutionRequest,
 } from '../../src/experimental/index.ts'
 import {
   DIGEST_A,
+  FIXTURE_ROOT,
   clone,
   encodeJson,
   encodeText,
@@ -50,7 +53,7 @@ function expectRejectedCode(value: unknown, code: ExecutionRequestRejection['cod
 function input(index: number, overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     id: `input:${index}`,
-    path: `/tmp/fer/input-${index}.txt`,
+    path: `${FIXTURE_ROOT}/input-${index}.txt`,
     digest: DIGEST_A,
     bytes: 1,
     mediaType: 'text/plain',
@@ -82,11 +85,11 @@ describe('ExecutionRequest: valid inputs', () => {
 
   test('accepts a request with every optional field present', () => {
     const request = expectOk(fullRequest())
-    expect(request.cwd).toBe('/tmp/fer')
+    expect(request.cwd).toBe(FIXTURE_ROOT)
     expect(request.image).toBe('e2b/2x4')
     expect(request.environment).toHaveLength(3)
     expect(request.placement).toEqual({ slug: 'e2b/2x4', providers: ['e2b', 'sandcovery'], configurationDigest: DIGEST_A })
-    expect(request.expectedOutput).toEqual({ paths: ['/tmp/fer/log.txt', '/tmp/fer/out.txt'], schema: expect.stringMatching(/^sha256:/) })
+    expect(request.expectedOutput).toEqual({ paths: [`${FIXTURE_ROOT}/log.txt`, `${FIXTURE_ROOT}/out.txt`], schema: expect.stringMatching(/^sha256:/) })
     expect(request.limits.maxStdoutBytes).toBe(65_536)
   })
 
@@ -161,7 +164,7 @@ describe('ExecutionRequest: strict schema', () => {
     for (const field of ['contractVersion', 'executionId', 'taskId', 'policyVersion', 'inputs', 'command', 'limits', 'egress']) {
       const request = minimalRequest()
       request[field] = null
-      expectRejected(request)
+      expect(expectRejected(request).code).toBe('invalid_request')
     }
   })
 
@@ -194,11 +197,11 @@ describe('ExecutionRequest: paths, identifiers and lengths', () => {
     const invalidPaths = [
       '',
       'relative/path',
-      '/tmp/../etc/passwd',
-      '/tmp/./x',
-      '/tmp//x',
-      '/tmp/x/',
-      '/tmp/x\u0000y',
+      `${FIXTURE_ROOT}/../etc/passwd`,
+      `${FIXTURE_ROOT}/./x`,
+      `${FIXTURE_ROOT}//x`,
+      `${FIXTURE_ROOT}/x/`,
+      `${FIXTURE_ROOT}/x\u0000y`,
     ]
     for (const path of invalidPaths) {
       const request = minimalRequest()
@@ -211,7 +214,7 @@ describe('ExecutionRequest: paths, identifiers and lengths', () => {
     expectRejectedCode(badCwd, 'path_invariant')
 
     const badExpected = minimalRequest()
-    badExpected.expectedOutput = { paths: ['/tmp/../out.txt'] }
+    badExpected.expectedOutput = { paths: [`${FIXTURE_ROOT}/../out.txt`] }
     expectRejectedCode(badExpected, 'path_invariant')
   })
 
@@ -266,7 +269,7 @@ describe('ExecutionRequest: duplicates and allowlist combinations', () => {
     expectRejectedCode(duplicateId, 'duplicate_input')
 
     const duplicatePath = minimalRequest()
-    duplicatePath.inputs = [input(0), input(1, { path: '/tmp/fer/input-0.txt' })]
+    duplicatePath.inputs = [input(0), input(1, { path: `${FIXTURE_ROOT}/input-0.txt` })]
     expectRejectedCode(duplicatePath, 'duplicate_input')
   })
 
@@ -276,7 +279,7 @@ describe('ExecutionRequest: duplicates and allowlist combinations', () => {
       { name: 'MODE', source: 'literal', value: 'a' },
       { name: 'MODE', source: 'secret_ref', ref: 'secret://x' },
     ]
-    expectRejected(duplicate)
+    expect(expectRejected(duplicate).code).toBe('invalid_request')
 
     // Case-sensitive: PATH and Path are distinct, not merged.
     const distinct = fullRequest()
@@ -284,33 +287,36 @@ describe('ExecutionRequest: duplicates and allowlist combinations', () => {
       { name: 'PATH', source: 'literal', value: 'a' },
       { name: 'Path', source: 'literal', value: 'b' },
     ]
-    expectOk(distinct)
+    expect(expectOk(distinct).environment).toHaveLength(2)
   })
 
   test('rejects duplicate placement providers and expected-output paths', () => {
     const providers = fullRequest()
     providers.placement = { providers: ['e2b', 'e2b'] }
-    expectRejected(providers)
+    expect(expectRejected(providers).code).toBe('invalid_request')
 
     const paths = fullRequest()
-    paths.expectedOutput = { paths: ['/tmp/fer/out.txt', '/tmp/fer/out.txt'] }
-    expectRejected(paths)
+    paths.expectedOutput = { paths: [`${FIXTURE_ROOT}/out.txt`, `${FIXTURE_ROOT}/out.txt`] }
+    expect(expectRejected(paths).code).toBe('invalid_request')
   })
 
   test('rejects invalid allowlist combinations', () => {
-    const cases: Array<[unknown, boolean]> = [
-      [{ mode: 'allowlist', destinations: [] }, false],
-      [{ mode: 'allowlist', destinations: [''] }, false],
-      [{ mode: 'allowlist', destinations: ['a.example', 'a.example'] }, false],
-      [{ mode: 'allowlist', destinations: ['a.example'] }, true],
-      [{ mode: 'allowlist' }, false],
-      [{ mode: 'allow_all', destinations: ['a.example'] }, false],
+    const cases: Array<[unknown, PreflightErrorCode | null]> = [
+      [{ mode: 'allowlist', destinations: [] }, 'invalid_request'],
+      [{ mode: 'allowlist', destinations: [''] }, 'invalid_request'],
+      [{ mode: 'allowlist', destinations: ['a.example', 'a.example'] }, 'invalid_request'],
+      [{ mode: 'allowlist', destinations: ['a.example'] }, null],
+      [{ mode: 'allowlist' }, 'invalid_request'],
+      [{ mode: 'allow_all', destinations: ['a.example'] }, 'unknown_field'],
     ]
-    for (const [egress, ok] of cases) {
+    for (const [egress, expectedCode] of cases) {
       const request = minimalRequest()
       request.egress = egress
-      if (ok) expectOk(request)
-      else expectRejected(request)
+      if (expectedCode === null) {
+        expect(expectOk(request).egress).toEqual(egress as EgressPolicy)
+      } else {
+        expect(expectRejected(request).code).toBe(expectedCode)
+      }
     }
   })
 })
@@ -353,13 +359,14 @@ describe('ExecutionRequest: limits and boundaries', () => {
     for (const key of ['ttlSeconds', 'commandTimeoutSeconds', 'maxOutputBytes']) {
       const request = minimalRequest()
       delete (request.limits as Record<string, unknown>)[key]
-      expectRejected(request)
+      expect(expectRejected(request).code).toBe('invalid_request')
     }
   })
 
   test('does not invent integer restrictions §4 does not state', () => {
     // §4 specifies ranges only for limits; it never says these are integers.
-    expectOk(requestWithLimits({ ttlSeconds: 60.5 }))
+    const request = expectOk(requestWithLimits({ ttlSeconds: 60.5 }))
+    expect(request.limits.ttlSeconds).toBe(60.5)
   })
 
   test('enforces input count, per-input bytes and total input bytes', () => {
@@ -415,11 +422,11 @@ describe('ExecutionRequest: limits and boundaries', () => {
     expectRejectedCode(slug65, 'invalid_request')
 
     const paths16 = fullRequest()
-    paths16.expectedOutput = { paths: Array.from({ length: 16 }, (_, index) => `/tmp/fer/out-${index}.txt`) }
+    paths16.expectedOutput = { paths: Array.from({ length: 16 }, (_, index) => `${FIXTURE_ROOT}/out-${index}.txt`) }
     expectOk(paths16)
 
     const paths17 = fullRequest()
-    paths17.expectedOutput = { paths: Array.from({ length: 17 }, (_, index) => `/tmp/fer/out-${index}.txt`) }
+    paths17.expectedOutput = { paths: Array.from({ length: 17 }, (_, index) => `${FIXTURE_ROOT}/out-${index}.txt`) }
     expectRejectedCode(paths17, 'limit_invalid')
   })
 })
@@ -471,7 +478,7 @@ describe('ExecutionRequest: byte ingress and preflight construction', () => {
 
   test('rejects an invalid request at the request stage without returning a request', () => {
     const request = minimalRequest()
-    ;(request.inputs as Array<Record<string, unknown>>)[0]!.path = '/tmp/../etc/passwd'
+    ;(request.inputs as Array<Record<string, unknown>>)[0]!.path = `${FIXTURE_ROOT}/../etc/passwd`
     const result = parseExecutionRequest(encodeJson(request))
     expect(result.ok).toBe(false)
     if (result.ok || result.stage !== 'request') throw new Error('unreachable')

@@ -11,8 +11,14 @@
 /** Default ingress cap for one ExecutionRequest document (4 MiB). */
 export const DEFAULT_MAX_JSON_BYTES = 4 * 1024 * 1024
 
+/** Absolute byte ceiling: call-site configuration cannot raise the cap above this. */
+export const MAX_JSON_BYTES_HARD_CEILING = 64 * 1024 * 1024
+
 /** Default maximum container nesting depth. */
 export const DEFAULT_MAX_JSON_DEPTH = 128
+
+/** Absolute depth ceiling: call-site configuration cannot raise the cap above this. */
+export const MAX_JSON_DEPTH_HARD_CEILING = 256
 
 export type JsonObject = { [key: string]: JsonValue }
 export type JsonValue = null | boolean | number | string | JsonValue[] | JsonObject
@@ -25,6 +31,7 @@ export type StrictJsonProblemCode =
   | 'invalid-unicode-scalar'
   | 'non-finite-number'
   | 'depth-exceeded'
+  | 'invalid-option'
 
 export type StrictJsonProblem = {
   code: StrictJsonProblemCode
@@ -50,6 +57,28 @@ class JsonParseFailure extends Error {
     this.name = 'JsonParseFailure'
     this.problem = problem
   }
+}
+
+function resolvePositiveIntegerOption(
+  value: number | undefined,
+  fallback: number,
+  ceiling: number,
+  name: string,
+): { ok: true; value: number } | { ok: false; problem: StrictJsonProblem } {
+  if (value === undefined) return { ok: true, value: fallback }
+  if (!Number.isFinite(value) || !Number.isInteger(value) || value <= 0) {
+    return {
+      ok: false,
+      problem: { code: 'invalid-option', detail: `${name} must be a finite positive integer, got ${String(value)}` },
+    }
+  }
+  if (value > ceiling) {
+    return {
+      ok: false,
+      problem: { code: 'invalid-option', detail: `${name} ${value} exceeds the hard ceiling ${ceiling}` },
+    }
+  }
+  return { ok: true, value }
 }
 
 const isHexDigit = (code: number): boolean =>
@@ -299,8 +328,13 @@ class StrictJsonParser {
  * - explicit byte and nesting caps.
  */
 export function parseStrictJson(bytes: Uint8Array, options: StrictJsonOptions = {}): StrictJsonParseResult {
-  const maxBytes = options.maxBytes ?? DEFAULT_MAX_JSON_BYTES
-  const maxDepth = options.maxDepth ?? DEFAULT_MAX_JSON_DEPTH
+  const maxBytesOption = resolvePositiveIntegerOption(options.maxBytes, DEFAULT_MAX_JSON_BYTES, MAX_JSON_BYTES_HARD_CEILING, 'maxBytes')
+  if (!maxBytesOption.ok) return maxBytesOption
+  const maxDepthOption = resolvePositiveIntegerOption(options.maxDepth, DEFAULT_MAX_JSON_DEPTH, MAX_JSON_DEPTH_HARD_CEILING, 'maxDepth')
+  if (!maxDepthOption.ok) return maxDepthOption
+  const maxBytes = maxBytesOption.value
+  const maxDepth = maxDepthOption.value
+
   if (bytes.byteLength > maxBytes) {
     return {
       ok: false,

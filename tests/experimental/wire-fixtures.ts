@@ -10,6 +10,12 @@
 export const DIGEST_A = 'sha256:5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03'
 export const DIGEST_B = 'sha256:2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae'
 
+/**
+ * Absolute fixture root. It is deliberately not a world-writable directory:
+ * these are path strings for validation only and nothing is ever written.
+ */
+export const FIXTURE_ROOT = '/srv/fer'
+
 const UTF8_ENCODER = new TextEncoder()
 
 export function encodeText(text: string): Uint8Array {
@@ -27,9 +33,9 @@ export function minimalRequest(): Record<string, unknown> {
     taskId: 'task-e1a',
     policyVersion: 'fer-poc-0',
     inputs: [
-      { id: 'input:a', path: '/tmp/fer/input.txt', digest: DIGEST_A, bytes: 6, mediaType: 'text/plain' },
+      { id: 'input:a', path: `${FIXTURE_ROOT}/input.txt`, digest: DIGEST_A, bytes: 6, mediaType: 'text/plain' },
     ],
-    command: 'cat /tmp/fer/input.txt',
+    command: `cat ${FIXTURE_ROOT}/input.txt`,
     limits: { ttlSeconds: 300, commandTimeoutSeconds: 60, maxOutputBytes: 65_536 },
     egress: { mode: 'deny_all' },
   }
@@ -42,11 +48,11 @@ export function fullRequest(): Record<string, unknown> {
     taskId: 'task-a',
     policyVersion: 'fer-poc-0',
     inputs: [
-      { id: 'input:a', path: '/tmp/fer/input.txt', digest: DIGEST_A, bytes: 6, mediaType: 'text/plain' },
-      { id: 'input:b', path: '/tmp/fer/other.txt', digest: DIGEST_B, bytes: 3, mediaType: 'text/plain' },
+      { id: 'input:a', path: `${FIXTURE_ROOT}/input.txt`, digest: DIGEST_A, bytes: 6, mediaType: 'text/plain' },
+      { id: 'input:b', path: `${FIXTURE_ROOT}/other.txt`, digest: DIGEST_B, bytes: 3, mediaType: 'text/plain' },
     ],
-    command: 'cat /tmp/fer/input.txt',
-    cwd: '/tmp/fer',
+    command: `cat ${FIXTURE_ROOT}/input.txt`,
+    cwd: FIXTURE_ROOT,
     environment: [
       { name: 'MODE', source: 'literal', value: 'test' },
       { name: 'TOKEN', source: 'secret_ref', ref: 'secret://task/token/v3' },
@@ -62,7 +68,7 @@ export function fullRequest(): Record<string, unknown> {
     },
     egress: { mode: 'allowlist', destinations: ['a.example', 'b.example'] },
     placement: { slug: 'e2b/2x4', providers: ['e2b', 'sandcovery'], configurationDigest: DIGEST_A },
-    expectedOutput: { paths: ['/tmp/fer/log.txt', '/tmp/fer/out.txt'], schema: DIGEST_B },
+    expectedOutput: { paths: [`${FIXTURE_ROOT}/log.txt`, `${FIXTURE_ROOT}/out.txt`], schema: DIGEST_B },
   }
 }
 
@@ -77,7 +83,7 @@ export function vectorBWireRequest(): Record<string, unknown> {
     taskId: 'task-b',
     policyVersion: 'fer-poc-0',
     inputs: [
-      { id: 'input:a', path: '/tmp/fer/a.txt', digest: DIGEST_A, bytes: 6, mediaType: 'text/plain' },
+      { id: 'input:a', path: `${FIXTURE_ROOT}/a.txt`, digest: DIGEST_A, bytes: 6, mediaType: 'text/plain' },
     ],
     command: 'true',
     environment: [],

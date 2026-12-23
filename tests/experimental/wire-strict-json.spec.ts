@@ -5,6 +5,8 @@
 import { describe, expect, test } from 'bun:test'
 import {
   DEFAULT_MAX_JSON_BYTES,
+  MAX_JSON_BYTES_HARD_CEILING,
+  MAX_JSON_DEPTH_HARD_CEILING,
   isWellFormedUnicode,
   parseStrictJson,
   type StrictJsonProblemCode,
@@ -100,6 +102,23 @@ describe('strict JSON ingress', () => {
   test('enforces the nesting-depth cap', () => {
     expectProblem(encodeText('[[[1]]]'), 'depth-exceeded', { maxDepth: 2 })
     expect(parseStrictJson(encodeText('[[[1]]]'), { maxDepth: 3 }).ok).toBe(true)
+  })
+
+  test('rejects invalid parser options and cannot be configured past the hard ceilings', () => {
+    const bytes = encodeText('{}')
+    for (const maxBytes of [NaN, Infinity, -Infinity, -1, 0, 1.5]) {
+      expectProblem(bytes, 'invalid-option', { maxBytes })
+    }
+    for (const maxDepth of [NaN, Infinity, -Infinity, -1, 0, 1.5]) {
+      expectProblem(bytes, 'invalid-option', { maxDepth })
+    }
+    expectProblem(bytes, 'invalid-option', { maxBytes: MAX_JSON_BYTES_HARD_CEILING + 1 })
+    expectProblem(bytes, 'invalid-option', { maxDepth: MAX_JSON_DEPTH_HARD_CEILING + 1 })
+
+    // Lower limits stay configurable; the hard ceilings themselves are accepted.
+    expectProblem(bytes, 'input-too-large', { maxBytes: 1 })
+    expect(parseStrictJson(bytes, { maxBytes: MAX_JSON_BYTES_HARD_CEILING }).ok).toBe(true)
+    expect(parseStrictJson(bytes, { maxDepth: MAX_JSON_DEPTH_HARD_CEILING }).ok).toBe(true)
   })
 
   test('rejects a byte-order mark instead of silently stripping it', () => {
