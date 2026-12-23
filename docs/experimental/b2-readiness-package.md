@@ -1,9 +1,9 @@
 # B2 implementation readiness package
 
-**Status:** READINESS PACKAGE ONLY · **no B2 Implementation GO** · no code, test, schema, contract, M0 or runtime change.
-**Repository:** `agent-federation/fer-poc`, `main` @ `e0c58e9` (B2 pre-GO reconciliation merged, PR #50; B2 design audit merged in PR #48).
+**Status:** READINESS PACKAGE · **B2 Implementation GO GRANTED (R10)** · **R8-pre ACCEPTED** · **R8-post PENDING** · no schema, contract, M0 or runtime change in this document.
+**Repository:** `agent-federation/fer-poc`, `main` @ `71b7e7c` (B2-R8 accepted merged in PR #51; B2 design audit merged in PR #48).
 **Pinned contract:** FER execution contract `v0.2.3.3.11`, `c10f0fecdd56429ae84ae3a724f8871326f4a00f`, `DRAFT / NOT NORMATIVE` (unchanged; local copy sha256 `97c5bca75f5f18cef00961c5111c2922bb47ec24d2a2ddcc2c4dd87b890ef0f6`).
-**Owner decisions:** `docs/experimental/b2-owner-decisions.md` (D1–D9, reproduced verbatim from PR #48 comment `8009488164`); **B2-R8 sequencing amendment accepted** (PR #50 comment `8012391247`).
+**Owner decisions:** `docs/experimental/b2-owner-decisions.md` (D1–D9, reproduced verbatim from PR #48 comment `8009488164`); **B2-R8 sequencing amendment accepted** (PR #50 comment `8012391247`); **B2-R8-pre accepted with B2-B08 clarification** (PR #51 comment `8012696920`); **B2-R10 Implementation GO granted** (PR #51 comment `8012697618`).
 **Design audit:** `docs/experimental/b2-design-audit.md`.
 **Reconciliation memo:** `docs/experimental/b2-pre-go-gate-reconciliation.md`.
 **Evidence tags:** **[FACT]** verified against the repository or the pinned contract copy; **[DESIGN RESOLUTION]** a choice made by this package to close a readiness criterion (not an owner decision and not contract text); **[ANALYSIS]** the author's reading; **[OPEN]** not closable by documentation.
@@ -14,7 +14,7 @@
 
 This document converts the accepted owner decisions D1–D9 into the design detail the B2 design audit left open: the A-level ingress boundary (R3), the per-predicate semantics (R5), the remaining design questions U5/U6/U8, the R8 test matrix, and the R6–R9 constraint confirmation.
 
-[ANALYSIS] **Verdict: READY FOR REVIEW; NO IMPLEMENTATION GO REQUESTED.** R1–R7 and R9 are addressed by this package. R8 is now split by the accepted owner decision **B2-R8** into **R8-pre** (required before requesting B2 Implementation GO) and **R8-post** (required before merging the B2 implementation PR); see §8.1. R8-pre remains **OPEN**: the §7 matrix is prepared, but its explicit owner approval as the implementation and acceptance test plan has not been recorded. R10 (owner GO) remains OPEN and is by definition the owner's decision. Nothing in this package authorizes implementation.
+[ANALYSIS] **Verdict: IMPLEMENTATION AUTHORIZED (R10); R8-POST PENDING BEFORE MERGE.** R1–R7 and R9 are addressed by this package. R8 is split by the accepted owner decision **B2-R8** into **R8-pre** (accepted by the owner with the B2-B08 clarification, PR #51 comment `8012696920`) and **R8-post** (required before merging the B2 implementation PR). R10 Implementation GO was granted separately by the owner (PR #51 comment `8012697618`); it authorizes implementation only and does not authorize a merge before R8-post evidence is complete and reviewed.
 
 ---
 
@@ -22,14 +22,16 @@ This document converts the accepted owner decisions D1–D9 into the design deta
 
 | Artifact | Revision / state | Role |
 | --- | --- | --- |
-| `agent-federation/fer-poc` `main` | `e0c58e9` | Baseline |
+| `agent-federation/fer-poc` `main` | `71b7e7c` | Baseline |
 | `docs/experimental/b2-design-audit.md` | merged in PR #48 | Inventory, R1–R10 criteria, open questions |
 | PR #48 owner comment `8009488164` | created `2026-12-23T21:27:51Z` by `it-start` | D1–D9 decisions |
 | `docs/experimental/b2-owner-decisions.md` | merged in PR #49 | Canonical verbatim record of D1–D9 |
 | PR #50 owner comment `8012391247` | created `2026-12-23T23:07:40Z`; `B2-R8` accepted (PR #50 merged in `e0c58e9`) | Authority for the R8 split (§8.1) |
+| PR #51 owner comment `8012696920` | `B2-R8-pre` ACCEPT WITH CLARIFICATION (PR #51 merged in `71b7e7c`) | Owner approval of the §7 matrix; mandatory B2-B08 canonical-ordering clarification |
+| PR #51 owner comment `8012697618` | `B2-R10` Implementation GO GRANTED (PR #51 merged in `71b7e7c`) | Authority for B2 implementation; implementation only, not merge |
 | `docs/experimental/b2-pre-go-gate-reconciliation.md` | merged in PR #50 | R6/G2 scope conclusion and proposed R8 sequencing text (§2.3) |
 | `audits/g7/baseline/fer-execution-contract-v0.2.3.3.11.md` | pinned copy, sha256 verified | Contract text for every §/line citation |
-| `src/experimental/predicates/**`, `src/experimental/fer-evaluator.ts` | at `8ca781a` | Current B1/M0 behaviour the B2 design must respect |
+| `src/experimental/predicates/**`, `src/experimental/fer-evaluator.ts` | B1/M0 baseline at `8ca781a`; unchanged through `71b7e7c` | Current B1/M0 behaviour the B2 design must respect |
 
 ---
 
@@ -364,7 +366,7 @@ No new owner question is opened by these resolutions.
 | B2-B05 | A/C boundary | attestation scope with an unknown/duplicate token | **Not** rejected at A; no B2 predicate reads it; C marks the attestation invalid and downgrades with `fer.integrity.attestation-not-verified` |
 | B2-B06 | A/B boundary | duplicate `observationId` | **Not** rejected at A; `CL-04` `FAIL` |
 | B2-B07 | A boundary | malformed provider response entry | A rejection; duplicate response entries are not rejected (no rule) |
-| B2-B08 | Normalization | permuted `providerResponses` / `destructionObservations` | Identical B2 results (non-rejecting canonical sort per §3.1.1; ordering only, no digest) |
+| B2-B08 | Normalization / B2-R8-pre clarification | permuted `providerResponses` / `destructionObservations`, equal primary sort keys with distinct remaining fields | Identical B2 results **and** actual canonical ordering per §3.1.1 for both arrays: equal primary keys are tie-broken by the UTF-8 byte order of each element's JCS serialization; ordering only, no digest. The existing `canonicalJson` helper is not assumed to be full RFC 8785; equivalence for the restricted B2 input domain is demonstrated or a boundary-compliant pure helper is used |
 | B2-B09 | M0 projection | capabilities, cleanup unconfirmed | Rejection `capability-context-applicability-undetermined` unchanged |
 | B2-B10 | M0 projection | capabilities, cleanup confirmed | Context `required-unavailable`; never `not-applicable` as a placeholder |
 | B2-B11 | M0 / M0-G1 | `CA-07` `INCOMPLETE` under `ADMITTED` | `egress-not-enforced` preserved |
@@ -393,25 +395,25 @@ No new owner question is opened by these resolutions.
 | --- | --- | --- |
 | R6 M0 compatibility | **CONFIRMED** | No M0 change is proposed. `capability-context-applicability-undetermined` is preserved (§5.3). M0-G1/M0-G3 are accepted, not fixed (D8; §5.5). Q9-B is not implemented. |
 | R7 Contract compatibility | **CONFIRMED** | Pinned contract unchanged and non-normative. No JCS-based digest computation and no new digest scope (the §3.1.1 JCS tie-break is ordering only, §4.8); no registry/trust/provenance/validator/`verificationTime` resolution, no IC-2/N-6/N-7 resolution (§4.6; §7.2). |
-| R8 Test coverage | **SPLIT — R8-PRE OPEN / R8-POST PENDING (owner decision `B2-R8`)** | See §8.1. **R8-pre** is required before requesting B2 Implementation GO; its owner approval of the §7 matrix is still pending. **R8-post** is required before merging the B2 implementation PR. The §7 matrix is unchanged. |
+| R8 Test coverage | **SPLIT — R8-PRE ACCEPTED / R8-POST PENDING (owner decisions `B2-R8`, `B2-R8-pre`)** | See §8.1. **R8-pre** is accepted (owner comment `8012696920`, including the B2-B08 canonical-ordering clarification). **R8-post** is required before merging the B2 implementation PR and remains pending. |
 | R9 Explicit exclusions | **CONFIRMED** | B3 (`CA-06`, `CL-05`, `CL-08`, `RB-01`, `OD-13`), C (`CA-10`–`CA-12`, `CL-07`, `CL-11`, `OL-15`, `OD-05`–`OD-08`, `OD-15`–`OD-16`, `OD-21`–`OD-24`), unresolved (`LC-05`, `CL-09`, `CL-10`) and all A rows not assigned in §4 remain outside B2. |
 
 ### 8.1 R8 split — accepted owner decision `B2-R8`
 
-**Authority:** [FACT] `B2-R8 — ACCEPT`, owner decision comment on PR #50 (`https://github.com/agent-federation/fer-poc/pull/50#issuecomment-8012391247`), accepting the sequencing amendment in `docs/experimental/b2-pre-go-gate-reconciliation.md` §2.3. This records sequencing only: it does not amend R1–R7, R9 or R10, does not authorize M0, contract or runtime changes, does not expand the nine-predicate inventory, and does **not** grant B2 Implementation GO.
+**Authority:** [FACT] `B2-R8 — ACCEPT`, owner decision comment on PR #50 (`https://github.com/agent-federation/fer-poc/pull/50#issuecomment-8012391247`), accepting the sequencing amendment in `docs/experimental/b2-pre-go-gate-reconciliation.md` §2.3; `B2-R8-pre — ACCEPT WITH CLARIFICATION`, owner decision comment on PR #51 (`https://github.com/agent-federation/fer-poc/pull/51#issuecomment-8012696920`), approving §7 as the B2 implementation and acceptance test plan; `B2-R10 — GRANT B2 IMPLEMENTATION GO`, owner decision comment on PR #51 (`https://github.com/agent-federation/fer-poc/pull/51#issuecomment-8012697618`). The R8 decision changes sequencing only: it does not amend R1–R7, R9 or R10, does not authorize M0, contract or runtime changes, does not expand the nine-predicate inventory, and does not itself grant Implementation GO. The separate `B2-R10` GO authorizes implementation only; implementation acceptance and merge still require R8-post.
 
-**R8-pre — OPEN; required before requesting B2 Implementation GO**
+**B2-B08 canonical-ordering clarification (mandatory for implementation acceptance).** [FACT] Owner decision `B2-R8-pre` (`8012696920`): `B2-B08` must verify not only permutation-invariant B2 results but also the actual canonical ordering required by §3.1.1 for both `providerResponses` and `destructionObservations`. Tests must exercise equal primary sort keys with distinct remaining fields and verify the final tie-break by the UTF-8 byte order of each element's JCS serialization. The implementation must not treat the existing `canonicalJson` helper as a full RFC 8785 implementation without demonstrating equivalence for the restricted B2 input domain, or must implement a boundary-compliant pure helper. This is ordering only: no digest computation, new digest scopes or B3 work.
 
-The §7 matrix is prepared but **not yet owner-approved**; the `B2-R8` decision requires that explicit approval as a separate action before GO.
+**R8-pre — ACCEPTED (owner decision `B2-R8-pre`, comment `8012696920`)**
 
 | Requirement | Evidence in this package |
 | --- | --- |
-| Explicit owner approval of the predicate-to-test matrix as the B2 implementation and acceptance test plan | **PENDING.** §7 matrix (`B2-T01`–`B2-T27`, `B2-B01`–`B2-B27`) is prepared and unchanged; `B2-R8` requires the owner to approve it explicitly, and no such approval is recorded |
+| Explicit owner approval of the predicate-to-test matrix as the B2 implementation and acceptance test plan | **ACCEPTED** (PR #51 comment `8012696920`), with the mandatory B2-B08 canonical-ordering clarification recorded above |
 | Baseline suite state recorded | 519 passed / 2 opt-in skipped / 0 failed on a clean tree at the documented baseline commit (`b2-design-audit.md` §2 reconciliation) |
 | Pre-existing M2A-08 diff-scope limitation preserved | Recorded in §2 and `b2-design-audit.md` §2; must not be misrepresented as a B2 regression or as a green result on a modified branch |
 | B2 scope, import-boundary and exclusion locks confirmed | §4, §5, §8 (`B2-B20`–`B2-B22`, `B2-B25`; R9), `b2-owner-decisions.md` D1–D9 |
 
-**R8-post — required before merging the B2 implementation PR**
+**R8-post — PENDING; required before merging the B2 implementation PR**
 
 | Requirement | Planned evidence |
 | --- | --- |
@@ -435,18 +437,18 @@ The §7 matrix is prepared but **not yet owner-approved**; the `B2-R8` decision 
 | R5 | Per-predicate semantics | **CLOSED** | §5 | none |
 | R6 | M0 compatibility | **CONFIRMED** | §8; no M0 change | none (M0-G1/G3 accepted by D8) |
 | R7 | Contract compatibility | **CONFIRMED** | §8; pinned contract unchanged | none |
-| R8 | Regression and boundary coverage | **SPLIT — R8-PRE OPEN; R8-POST PENDING AFTER GO** | §8.1; §7 matrix unchanged; baseline recorded; M2A-08 preserved | R8-pre: explicit owner approval of the §7 matrix is pending; R8-post: execution awaits implementation after a separate GO |
+| R8 | Regression and boundary coverage | **SPLIT — R8-PRE ACCEPTED; R8-POST PENDING** | §8.1; §7 matrix approved with B2-B08 clarification; baseline recorded; M2A-08 preserved | R8-post: executed fixtures, M0 integration, regression, determinism/mutation and import-boundary evidence must be completed and reviewed before merge |
 | R9 | Explicit exclusions | **CONFIRMED** | §8 | none |
-| R10 | Owner GO | **OPEN** | no GO granted by `B2-R8` or this package | Owner authorization |
+| R10 | Owner GO | **GRANTED (implementation only)** | `B2-R10` (PR #51 comment `8012697618`); implementation subject to R8-post acceptance | No merge authorization until R8-post is complete |
 
-[ANALYSIS] No Implementation GO is requested. R8-pre is open pending the owner's explicit approval of the §7 matrix; R8-post is a post-GO implementation acceptance requirement. R10 remains OPEN, and accepting `B2-R8` does not grant it.
+[ANALYSIS] B2 Implementation GO is granted by the separate `B2-R10` decision. R8-pre is accepted; R8-post remains a post-GO implementation acceptance requirement before the implementation PR may be merged.
 
 ---
 
 ## 10. Unresolved owner questions
 
-- **R8-pre:** explicit owner approval of the §7 predicate-to-test matrix as the B2 implementation and acceptance test plan (`B2-R8`). Without it, R8-pre remains open.
-- **R10:** whether to grant B2 Implementation GO. This remains OPEN after `B2-R8`.
+- **R8-pre and R10:** resolved — `B2-R8-pre` accepted (PR #51 comment `8012696920`, with the B2-B08 clarification) and `B2-R10` Implementation GO granted (PR #51 comment `8012697618`). No owner decision is currently required to complete implementation.
+- **R8-post:** not an owner decision; executed fixtures, M0 integration, regression, determinism/mutation and import-boundary evidence must be completed and reviewed before the implementation PR is merged. Until then, merge is not authorized.
 - **Optional, not required:** whether to add a non-emptiness rule for `CA-04`/`providerApiVersion` (U8) or an `egressMode` consistency predicate. Both would be new rules beyond the pinned contract and the nine-predicate inventory; this package does not propose them.
 - **Recorded C/M0 interface question, not a B2 blocker:** if a later C stage establishes independently authenticated evidence for an absence confirmation, how it overrides B2's conservative `providerResponsesOnly`/`unknown` record is a C/M0 decision (D6's caveat). B2 does not assume authentication is impossible; it only declines to assume it is established.
 
@@ -456,7 +458,7 @@ No other owner input is required by U5, U6 or U8.
 
 ## 11. Non-goals
 
-- No B2 implementation, and no Implementation GO.
+- No implementation implied by this package alone; B2 implementation is authorized separately by `B2-R10` and remains subject to R8-post before merge.
 - No contract, schema, M0 or runtime change.
 - No B3 or C implementation.
 - No IC-2, N-6 or N-7 resolution.

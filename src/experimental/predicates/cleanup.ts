@@ -1,26 +1,51 @@
 /**
- * EXPERIMENTAL / NON-NORMATIVE: B1 `cleanup/1` independent predicates CL-01..CL-03.
+ * EXPERIMENTAL / NON-NORMATIVE: `cleanup/1` independent predicates.
+ *
+ * B1 evaluates CL-01..CL-03 over the receipt. With the B2 ingress it also
+ * evaluates CL-04 (unconditional full-array observationId uniqueness, D5) and
+ * CL-06 (conservative providerResponses-only absence handling, D6). CL-05/CL-08
+ * (B3) and CL-07/CL-11 (C) remain deferred.
  *
  * SOURCE: §8.1 (evidence inventory, SA-03, R7-05), §10.1 steps 5-6, §11.0
- * cleanup row, §11.1 cleanup/1. Only predicates determinable from the receipt
- * are evaluated. Trusted registry resolution (CL-07) and digest recomputation
- * (CL-05/CL-08) are not evaluated here.
+ * cleanup row, §11.1 cleanup/1; readiness package §5.2/§5.4.
  */
+import type { Limitation } from '../fer-types.ts'
 import type { CleanupEvidenceOutcome } from '../fer-evaluator.ts'
 import { EVIDENCE_FAMILY } from '../wire/receipt.ts'
-import { combinePredicates, predicate } from './combine.ts'
+import { duplicates } from './artifacts.ts'
+import type { B2Ingress } from './b2-ingress.ts'
+import { combinePredicates, dedupeLimitations, predicate } from './combine.ts'
 import type { IndependentCleanupResult, IndependentEvaluationInput, PredicateResult } from './types.ts'
 
 const CLEANUP = 'fer.check.cleanup/1'
 
-export function evaluateCleanup(input: IndependentEvaluationInput): IndependentCleanupResult {
+export function evaluateCleanup(input: IndependentEvaluationInput, b2?: B2Ingress): IndependentCleanupResult {
   const { receipt } = input
   const claim = receipt.cleanup.cleanup
   const evidence = receipt.cleanup.evidence
   const family = EVIDENCE_FAMILY[evidence.kind]
   const predicates: PredicateResult[] = []
   const deferred: string[] = []
+  const extraLimitations: Limitation[] = []
   let evidenceOutcome: CleanupEvidenceOutcome | undefined
+  let providerResponsesOnly: boolean | undefined
+
+  if (b2 !== undefined) {
+    // CL-04: D5 — uniqueness applies to the full observations array,
+    // independent of whether a cited observation is used by this evidence kind.
+    const duplicateIds = duplicates(b2.destructionObservations.map(item => item.observationId))
+    if (duplicateIds.length > 0) {
+      predicates.push(predicate(
+        CLEANUP,
+        'CL-04',
+        'FAIL',
+        [{ code: 'fer.integrity.destruction-observation-invalid' }],
+        `duplicate destruction observationId: ${duplicateIds.join(', ')}`,
+      ))
+    } else {
+      predicates.push(predicate(CLEANUP, 'CL-04', 'PASS', []))
+    }
+  }
 
   if (family === 'confirmed') {
     // CL-01: a confirmed absence subject must be provider_resource in a receipt.
@@ -31,8 +56,18 @@ export function evaluateCleanup(input: IndependentEvaluationInput): IndependentC
       // CL-05: carried destructionObservationDigest recomputation is B3.
       deferred.push('CL-05')
     } else {
-      // CL-06 (providerResponsesOnly) is B2; CL-08 responseDigest integrity is B3.
-      deferred.push('CL-06', 'CL-08')
+      if (b2 === undefined) {
+        // CL-06 (providerResponsesOnly) is B2; CL-08 responseDigest integrity is B3.
+        deferred.push('CL-06', 'CL-08')
+      } else {
+        // D6: B2 has no admitted context and cannot observe an independently
+        // authenticated evidence source. Absence-kind confirmation remains
+        // unknown with the mandatory trust limitation, and B3 CL-08 remains deferred.
+        deferred.push('CL-08')
+        providerResponsesOnly = true
+        evidenceOutcome = 'unknown'
+        extraLimitations.push({ code: 'fer.trust.provider-response-unauthenticated' })
+      }
     }
   } else if (family === 'unknown') {
     // CL-03: a valid UnknownEvidence is non-confirmation.
@@ -47,8 +82,9 @@ export function evaluateCleanup(input: IndependentEvaluationInput): IndependentC
   const combined = combinePredicates(predicates, deferred)
   return {
     independent: combined.outcome,
-    independentLimitations: combined.limitations,
+    independentLimitations: dedupeLimitations([...combined.limitations, ...extraLimitations]),
     ...(evidenceOutcome !== undefined ? { evidence: evidenceOutcome } : {}),
+    ...(providerResponsesOnly !== undefined ? { providerResponsesOnly } : {}),
     receiptClaim: claim,
     predicates,
     deferred,

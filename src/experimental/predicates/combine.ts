@@ -115,6 +115,7 @@ export function combinePredicates(
 ): { outcome: CheckOutcome; limitations: Limitation[] } {
   let outcome: CheckOutcome = 'PASS'
   let notApplicable = false
+  let hasDeferred = deferred.length > 0
   const limitations: Limitation[] = []
   for (const item of predicates) {
     limitations.push(...item.limitations)
@@ -122,12 +123,15 @@ export function combinePredicates(
       notApplicable = true
       continue
     }
-    if (item.outcome === 'DEFERRED') continue
+    if (item.outcome === 'DEFERRED') {
+      hasDeferred = true
+      continue
+    }
     if (OUTCOME_RANK[item.outcome] > OUTCOME_RANK[outcome as Exclude<CheckOutcome, 'NOT_APPLICABLE'>]) {
       outcome = item.outcome
     }
   }
-  if (outcome === 'PASS' && deferred.length > 0) outcome = 'INCOMPLETE'
+  if (outcome === 'PASS' && hasDeferred) outcome = 'INCOMPLETE'
   if (outcome === 'PASS' && notApplicable) outcome = 'NOT_APPLICABLE'
   return { outcome, limitations: dedupeLimitations(limitations) }
 }

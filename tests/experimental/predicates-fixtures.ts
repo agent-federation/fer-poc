@@ -12,6 +12,7 @@ import {
   type CollectedArtifact,
   type EvaluatedIndependentResult,
   type ExecutionCheckId,
+  type B2Ingress,
   type ExecutionReceipt,
   type IndependentEvaluationResult,
   type ValidatedExecutionRequest,
@@ -134,16 +135,18 @@ export function evaluateRaw(
   request: ValidatedExecutionRequest,
   receipt: ExecutionReceipt,
   artifacts: VerificationArtifacts,
+  b2?: B2Ingress,
 ): IndependentEvaluationResult {
-  return evaluateIndependentPredicates({ request, receipt, artifacts })
+  return evaluateIndependentPredicates({ request, receipt, artifacts }, b2)
 }
 
 export function evaluate(
   request: ValidatedExecutionRequest = baseRequest(),
   receipt: ExecutionReceipt = baseReceipt(),
   artifacts: VerificationArtifacts = matchingArtifacts(receipt),
+  b2?: B2Ingress,
 ): EvaluatedIndependentResult {
-  const result = evaluateRaw(request, receipt, artifacts)
+  const result = evaluateRaw(request, receipt, artifacts, b2)
   if (result.kind !== 'evaluated') throw new Error(`expected evaluated result, got rejection: ${JSON.stringify(result.problems)}`)
   return result
 }
