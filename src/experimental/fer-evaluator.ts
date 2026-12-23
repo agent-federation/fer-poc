@@ -209,15 +209,32 @@ function isCleanupEvidenceOutcome(value: string): value is CleanupEvidenceOutcom
   return value === 'confirmed' || value === 'unknown' || value === 'failed'
 }
 
+function isLimitation(value: unknown): value is Limitation {
+  if (value === null || typeof value !== 'object') return false
+  const limitation = value as { code?: unknown; detail?: unknown }
+  return typeof limitation.code === 'string'
+    && /^fer\.[a-z0-9.-]+$/.test(limitation.code)
+    && (limitation.detail === undefined || typeof limitation.detail === 'string')
+}
+
 /**
- * Runtime discriminant guard for the context-dependent predicate slot. The
- * static type is closed, but producer-controlled data must still be checked at
- * runtime: an unknown discriminant is a rejection, never a silent PASS.
+ * Runtime guard for the complete context-dependent predicate union. The static
+ * type is closed, but input must still be checked at runtime: not only the
+ * discriminant but also the payload (`evaluated.outcome` and `limitations`).
+ * An unknown shape is a rejection, never a silent PASS.
  */
 export function isPredicateEvaluation(value: unknown): value is PredicateEvaluation {
-  if (value === null || typeof value !== 'object') return false
-  const kind = (value as { kind?: unknown }).kind
-  return kind === 'not-applicable' || kind === 'required-unavailable' || kind === 'evaluated'
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const candidate = value as { kind?: unknown; outcome?: unknown; limitations?: unknown }
+  const keys = Object.keys(candidate)
+  if (candidate.kind === 'not-applicable' || candidate.kind === 'required-unavailable') {
+    return keys.length === 1 && keys[0] === 'kind'
+  }
+  if (candidate.kind !== 'evaluated') return false
+  if (!keys.every(key => key === 'kind' || key === 'outcome' || key === 'limitations')) return false
+  if (!isCheckOutcome(candidate.outcome) || candidate.outcome === 'NOT_APPLICABLE') return false
+  if (candidate.limitations === undefined) return true
+  return Array.isArray(candidate.limitations) && candidate.limitations.every(isLimitation)
 }
 
 /** Validate the predicate-level input before any aggregation. */
@@ -263,12 +280,6 @@ export function validateEvaluationInput(input: EvaluationInput): EvaluationProbl
     }
     if (check.context.kind === 'evaluated' && !isCheckOutcome(check.context.outcome)) {
       problems.push({ code: 'inventory-invalid-outcome', detail: `${check.id}: invalid context outcome` })
-    }
-    if (check.context.kind === 'evaluated' && check.context.outcome === 'NOT_APPLICABLE') {
-      problems.push({
-        code: 'inventory-context-mismatch',
-        detail: `${check.id}: a context-dependent predicate cannot produce NOT_APPLICABLE`,
-      })
     }
     if (check.id === 'fer.check.output-digest/1' && check.independent === 'NOT_APPLICABLE' && check.context.kind !== 'not-applicable') {
       problems.push({

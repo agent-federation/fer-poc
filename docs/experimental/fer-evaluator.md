@@ -112,8 +112,8 @@ No provider, network, credential or deployment code is involved.
 | Report consistency, no PASS/confirmed under non-admitted context | §10.1 step 8; §11 verdict rules | `validateReport` | "rejects PASS/confirmed under non-admitted context"; "rejects a report claiming PASS after a mutation" |
 | Canonical array ordering | §3.1.1 | `canonicalizeReport` | "canonicalizes checks by id..."; "produces the same bytes for permuted report arrays" |
 | Limitation codes | §14 | string literals in `fer-evaluator.ts`, `validateReport` code-shape check | CP/validation assertions |
-| Runtime context-discriminant guard | §11.0 predicate classification (fail-closed input handling) | `isPredicateEvaluation`, `validateEvaluationInput`, defensive normalization in `aggregateExecutionCheck` | "rejects an unknown context predicate discriminant at runtime" |
-| Baseline and aggregation semantics travel with the report | prototype safety boundary (not a FER clause) | `ExperimentalEnvelope`, `createExperimentalEnvelope`, `serializeExperimentalEnvelope` | "the experimental envelope carries the baseline and the D7-A2 semantics" |
+| Runtime context-predicate union guard | §11.0 predicate classification (fail-closed input handling) | `isPredicateEvaluation` (discriminant plus `evaluated.outcome`/`limitations`), `validateEvaluationInput`, defensive normalization in `aggregateExecutionCheck` | "rejects an unknown context predicate discriminant at runtime"; "rejects malformed evaluated payloads, not just the discriminant" |
+| Baseline and aggregation semantics travel with the report | prototype safety boundary (not a FER clause) | `ExperimentalEnvelope`, `createExperimentalEnvelope` (semantics derived from `step7`), `createExperimentalEnvelopeForReport` (rejects inconsistent combinations), `serializeExperimentalEnvelope` | "the experimental envelope carries the baseline and the D7-A2 semantics"; "rejects an inconsistent report/semantics combination" |
 
 ### Owner-selected overlay (not source)
 
@@ -133,8 +133,9 @@ aggregate treats it as neutral.
 
 - the execution inventory is empty, missing a check, duplicated or unknown;
 - a check declares an outcome or context shape it cannot have (for example
-  `NOT_APPLICABLE` outside `output-digest/1`, or a context discriminant other
-  than `not-applicable`, `required-unavailable` or `evaluated`);
+  `NOT_APPLICABLE` outside `output-digest/1`, an unknown context discriminant,
+  or an `evaluated` context without a valid non-N/A outcome or with malformed
+  limitations);
 - receipt cleanup input is structurally invalid (`not_attempted` in a v0.2
   receipt, forbidden cleanup/evidence pair) — mirroring §10.1 step 1, no report;
 - no report verdict is defined (`step7-no-branch`) under the selected
@@ -143,7 +144,8 @@ aggregate treats it as neutral.
 
 `validateReport()` independently rejects reports whose inventory, scopes,
 applicability, verdict, `cleanupVerdict`, limitations or mutation shape disagree
-with the pipeline.
+with the pipeline. `createExperimentalEnvelopeForReport()` also rejects a
+report/semantics pair whose verdict does not follow from that semantics.
 
 ## 7. Intentionally unimplemented
 

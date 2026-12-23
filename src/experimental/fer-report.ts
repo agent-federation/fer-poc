@@ -24,6 +24,7 @@ import {
   classifyAdmission,
   type AdmissionCondition,
   type D7A2Semantics,
+  type EvaluationResult,
 } from './fer-evaluator.ts'
 
 export type ReportValidationProblemCode =
@@ -304,11 +305,47 @@ export type ExperimentalEnvelope = {
   report: VerificationReport
 }
 
-export function createExperimentalEnvelope(
+export type ExperimentalEvaluationResult = Extract<EvaluationResult, { kind: 'report' }>
+
+/**
+ * Derive the admission conditions a report already records. Used only to
+ * re-check envelope consistency; it is not an admission authority.
+ */
+function admissionConditionsFromReport(report: VerificationReport): AdmissionCondition[] {
+  const limitations = Array.isArray(report.limitations) ? report.limitations : []
+  const codes = new Set(limitations.map(limitation => limitation?.code))
+  const conditions: AdmissionCondition[] = []
+  if (codes.has('fer.trust.verifier-context-missing')) conditions.push('context-missing')
+  if (codes.has('fer.integrity.registry-snapshot-ambiguous')) conditions.push('snapshot-ambiguous')
+  if (codes.has('fer.trust.verifier-context-invalid')) conditions.push('context-invalid')
+  if (codes.has('fer.trust.trust-anchor-invalid')) conditions.push('trust-anchor-invalid')
+  if (codes.has('fer.trust.registry-integrity-failure')) conditions.push('registry-integrity-failure')
+  return conditions
+}
+
+/**
+ * Build an envelope from a report and an explicitly claimed semantics,
+ * rejecting the combination when the report's verdict does not follow from
+ * that semantics (for example W1-O01 labeled `literal`).
+ */
+export function createExperimentalEnvelopeForReport(
   report: VerificationReport,
   aggregationSemantics: D7A2Semantics,
   baseline: ExperimentalBaseline = FER_V023311_BASELINE,
 ): ExperimentalEnvelope {
+  if (!Array.isArray(report.checks)) {
+    throw new Error('createExperimentalEnvelope: report.checks must be an array')
+  }
+  const limitations = Array.isArray(report.limitations) ? report.limitations : []
+  const mutation = limitations.some(limitation => limitation?.code === 'fer.trust.context-mutation')
+  const admission = classifyAdmission(admissionConditionsFromReport(report))
+  const step7 = aggregateExecutionVerdict(report.checks, admission.status, aggregationSemantics)
+  const expected = mutation ? 'FAIL' : step7.verdict
+  if (expected === 'UNDEFINED' || report.verdict !== expected) {
+    throw new Error(
+      `createExperimentalEnvelope: inconsistent report/aggregation semantics: report verdict ${String(report.verdict)} but ${aggregationSemantics} aggregation yields ${expected}`,
+    )
+  }
   return {
     experimental: true,
     label: EXPERIMENTAL_LABEL,
@@ -316,6 +353,24 @@ export function createExperimentalEnvelope(
     aggregationSemantics,
     report,
   }
+}
+
+/**
+ * Preferred constructor: derive the aggregation semantics from the evaluation
+ * result itself, so the envelope cannot mislabel how the verdict was produced.
+ */
+export function createExperimentalEnvelope(
+  evaluation: ExperimentalEvaluationResult,
+  baseline: ExperimentalBaseline = FER_V023311_BASELINE,
+): ExperimentalEnvelope {
+  if (evaluation.step7.verdict === 'UNDEFINED') {
+    throw new Error('createExperimentalEnvelope: the evaluation has no defined verdict')
+  }
+  const envelope = createExperimentalEnvelopeForReport(evaluation.report, evaluation.step7.semantics, baseline)
+  if (envelope.report.verdict !== evaluation.step7.verdict) {
+    throw new Error('createExperimentalEnvelope: evaluation step7 verdict disagrees with its report')
+  }
+  return envelope
 }
 
 /** Serialize the envelope, never the bare report, for external consumers. */
