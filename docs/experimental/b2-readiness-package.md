@@ -97,7 +97,7 @@ type B2Ingress = {
 | `evidenceRef` | string | optional | type only | C |
 | `attestation` | `Attestation` | optional | shape below | C (never B2) |
 
-`Attestation` shape: exact keys `issuer`, `subject`, `scope`, `issuedAt`, `validUntil`, `evidenceRef`, `verificationPolicy`, `policyResult`.
+`Attestation` shape: exact keys `issuer`, `subject`, optional `scope`, `issuedAt`, `validUntil`, `evidenceRef`, `verificationPolicy`, `policyResult`.
 
 | Field | Type | Presence | A rule | B2 / later use |
 | --- | --- | --- | --- | --- |
@@ -106,14 +106,14 @@ type B2Ingress = {
 | `subject.provider` | string | required | type only | C |
 | `subject.slug` | string | optional | type only | C |
 | `subject.configurationDigest` | `Digest` | optional | digest syntax | C |
-| `scope` | string[] | required | array of strings only | C normalization |
+| `scope` | string[] | optional | when present: array of strings only | C normalization (absence, emptiness, duplicates, token validity) |
 | `issuedAt` | string | required | type only | C validity |
 | `validUntil` | string | required | type only | C validity |
 | `evidenceRef` | string | required | type only | C |
 | `verificationPolicy` | string | required | type only | C |
 | `policyResult` | `'accepted'\|'rejected'` | required | value enum | C |
 
-**Explicit A exception for attestation scope.** [FACT] Contract §7 (`:1119`–`:1135`) says invalid scope tokens, missing/empty scope, duplicates and unknown tokens are handled by normalization/downgrade with `fer.integrity.attestation-not-verified`, **not** by rejecting the descriptor. Therefore A checks only that `scope` is an array of strings; token validity, uniqueness and subject/time validity are C (`CA-10`/`CA-11`).
+**Explicit A exception for attestation scope.** [FACT] Contract §7 (`:1119`–`:1135`) says invalid scope tokens, missing/empty scope, duplicates and unknown tokens are handled by normalization/downgrade with `fer.integrity.attestation-not-verified`, **not** by rejecting the descriptor. Therefore `scope` is **optional** at A: its absence is not an A rejection. When present, A checks only that it is an array of strings. Absence, emptiness, duplicates, token validity, uniqueness and subject/time validity are C (`CA-10`/`CA-11`).
 
 ### 4.3 `AbsenceResponseEvidence` schema
 
@@ -165,7 +165,7 @@ A6. Literals and enums are checked exactly as declared in the contract types.
 A7. `Digest` values are checked against the §3.1 `sha256:` + 64 lowercase hex syntax.
 A8. No cross-object comparison is performed: no descriptor `configuration.*` versus `receipt.actualPlacement`, no egress value versus `request.egress.mode`, no TTL value versus a deadline.
 A9. No trust or provenance resolution is performed: `trusted_registry` is shape-checked, never accepted as trusted.
-A10. No attestation validity, scope-token, time or subject check is performed (C).
+A10. No attestation validity, scope-token, time or subject check is performed (C). `attestation.scope` is optional at A; absence, emptiness, duplicates and token validity are C normalization.
 A11. No uniqueness check is performed at A: duplicate `observationId` is B2 `CL-04` (D5).
 A12. No canonical-order requirement is enforced at A; arrays are normalized without rejection (§4.8).
 
@@ -356,7 +356,7 @@ No new owner question is opened by these resolutions.
 | B2-B02 | A boundary | descriptor missing required field / `null` optional / wrong JSON type | A rejection |
 | B2-B03 | A boundary | descriptor wrong literal/enum (`descriptorVersion`, claim value, assurance, `policyResult`, `egressMode`) | A rejection, `b2-descriptor-value-invalid` |
 | B2-B04 | A boundary | malformed `Digest` syntax (`configurationDigest`, provenance digests) | A rejection |
-| B2-B05 | A/C boundary | attestation scope with an unknown/duplicate token | **Not** rejected at A; no B2 predicate reads it; C owns normalization/downgrade |
+| B2-B05 | A/C boundary | attestation scope with an unknown/duplicate token | **Not** rejected at A; no B2 predicate reads it; C marks the attestation invalid and downgrades with `fer.integrity.attestation-not-verified` |
 | B2-B06 | A/B boundary | duplicate `observationId` | **Not** rejected at A; `CL-04` `FAIL` |
 | B2-B07 | A boundary | malformed provider response entry | A rejection; duplicate response entries are not rejected (no rule) |
 | B2-B08 | Normalization | permuted `providerResponses` / `destructionObservations` | Identical B2 results (non-rejecting canonical sort) |
@@ -378,6 +378,7 @@ No new owner question is opened by these resolutions.
 | B2-B24 | Mutation | input objects and artifact `data` | Unchanged after the call |
 | B2-B25 | Import boundary | B2 module imports | No provider, registry, context, clock, network or filesystem import |
 | B2-B26 | Regression | full existing suite on a clean tree at the baseline | Green at the recorded baseline (519 pass / 2 skips / 0 fail); the M2A-08 diff-scope test is expected to fail once a non-MVP documentation change is committed (see the audit §2 reconciliation) |
+| B2-B27 | A/C boundary (regression) | attestation with `scope` absent | A accepts the descriptor (no rejection); no B2 predicate reads the attestation; C (later) treats it as an invalid attestation and downgrades with `fer.integrity.attestation-not-verified` |
 
 ---
 
