@@ -1,0 +1,216 @@
+{
+  "schema": "G7-TLC-RESULTS/v1",
+  "tool": {
+    "tlc_version": "2026.12.16.022133",
+    "command": "tlc -nowarning -cleanup -metadir <tmpdir> -config <config> G7TLC.tla",
+    "note": "State counts are deterministic; timestamps, seeds, pids and fingerprint estimates in results/*.out are not."
+  },
+  "runs": [
+    {
+      "name": "literal",
+      "config": "G7TLC-literal.cfg",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "expected": "NO-ERROR",
+      "observed": "NO-ERROR",
+      "result": "NO-ERROR",
+      "tlc_version": "2026.12.16.022133",
+      "states_generated": 31746,
+      "distinct_states": 15873
+    },
+    {
+      "name": "d7a2",
+      "config": "G7TLC-d7a2.cfg",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "expected": "NO-ERROR",
+      "observed": "NO-ERROR",
+      "result": "NO-ERROR",
+      "tlc_version": "2026.12.16.022133",
+      "states_generated": 31746,
+      "distinct_states": 15873
+    },
+    {
+      "name": "literal-counterexample",
+      "config": "G7TLC-literal-counterexample.cfg",
+      "exit_code": 12,
+      "expected_exit_code": 12,
+      "expected": "UNDEFINED-COUNTEREXAMPLE",
+      "observed": "UNDEFINED-COUNTEREXAMPLE",
+      "result": "UNDEFINED-COUNTEREXAMPLE",
+      "tlc_version": "2026.12.16.022133",
+      "violated_invariant": "VerdictDefined",
+      "witness": {
+        "admission": "ADMITTED",
+        "outcomes": [
+          "PASS",
+          "PASS",
+          "PASS",
+          "PASS",
+          "PASS",
+          "PASS",
+          "PASS",
+          "PASS",
+          "NOT_APPLICABLE",
+          "PASS",
+          "PASS"
+        ]
+      }
+    }
+  ],
+  "exit_code_checks": {
+    "expected": {
+      "literal": 0,
+      "d7a2": 0,
+      "literal-counterexample": 12
+    },
+    "observed": {
+      "literal": 0,
+      "d7a2": 0,
+      "literal-counterexample": 12
+    },
+    "agree": true
+  },
+  "required_checks": [
+    {
+      "id": "TLC-01",
+      "requirement": "Exact 11-check execution inventory",
+      "invariant": "InventoryExact",
+      "configs": [
+        "literal",
+        "d7a2"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "TLC-02",
+      "requirement": "Empty inventory is rejected; no vacuous PASS is accepted",
+      "invariant": "NoVacuousPass",
+      "configs": [
+        "literal",
+        "d7a2"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "TLC-03",
+      "requirement": "Execution FAIL dominates INCOMPLETE",
+      "invariant": "FailDominance",
+      "configs": [
+        "literal",
+        "d7a2"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "TLC-04",
+      "requirement": "ADMISSION_FAIL cannot produce report PASS",
+      "invariant": "NoPassOutsideAdmitted",
+      "configs": [
+        "literal",
+        "d7a2"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "TLC-05",
+      "requirement": "ADMISSION_INCOMPLETE cannot produce report PASS",
+      "invariant": "NoPassOutsideAdmitted",
+      "configs": [
+        "literal",
+        "d7a2"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "TLC-06",
+      "requirement": "D7-A2 does not convert check-level NOT_APPLICABLE into PASS",
+      "invariant": "D7A2NeutralityScope",
+      "configs": [
+        "literal",
+        "d7a2"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "TLC-07",
+      "requirement": "D7-A2 does not weaken FAIL dominance",
+      "invariant": "FailDominance",
+      "configs": [
+        "literal",
+        "d7a2"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "TLC-08",
+      "requirement": "D8-B2 remains confined to output-digest/1",
+      "invariant": "D8B2Confined",
+      "configs": [
+        "literal",
+        "d7a2"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "TLC-09",
+      "requirement": "Cleanup does not affect execution verdict aggregation",
+      "invariant": "CleanupSeparation",
+      "configs": [
+        "literal",
+        "d7a2"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "TLC-10",
+      "requirement": "Serialization rejects invalid or undefined report verdicts",
+      "invariant": "SerializationSound",
+      "configs": [
+        "literal",
+        "d7a2"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "TLC-11",
+      "requirement": "No valid full-inventory state remains UNDEFINED under D7-A2",
+      "invariant": "VerdictDefined",
+      "configs": [
+        "d7a2"
+      ],
+      "status": "PASS"
+    }
+  ],
+  "comparison_with_g7_python": {
+    "python": {
+      "enumerated_states": 15873,
+      "literal_undefined_states": 1,
+      "d7a2_undefined_states": 0,
+      "d7a2_changed_states": 1,
+      "s110_disagreements": 0,
+      "pass_without_admitted": 0,
+      "fail_dominance_violations": 0,
+      "cleanup_invariance_violations": 0,
+      "d8b2_leakage": 0
+    },
+    "tlc": {
+      "distinct_states_literal": 15873,
+      "distinct_states_d7a2": 15873,
+      "literal_undefined_witness": "W1-O01",
+      "literal_undefined_witness_is_W1O01": true,
+      "d7a2_undefined_states": 0
+    },
+    "agree": true,
+    "cp_01_cp_10": "CPAgreement is part of SafetyCore and passed in the literal and D7-A2 runs"
+  },
+  "assumptions_and_boundary": [
+    "The state space is the product of the per-check outcome domains documented in G7-TRACEABILITY.md; it over-approximates source reachability.",
+    "Outcomes are abstract labels; no concrete request/receipt bytes and no O-01 context facts are modeled (O-01 is a Boolean input to the serialization boundary).",
+    "ReportValid is an abstract consistency predicate, not a complete implementation of \u00a710.1 step 8. The 12-element serialized inventory array (11 execution checks + cleanup/1), per-check scope metadata, duplicate/unknown IDs, mandatory limitations, canonicalization and reportDigest are omitted; they remain covered by the G7 Python ADV cases, not by TLC.",
+    "Mid-verification mutation is a separate abort scenario, not a fourth admission classification; the state label is an internal abstraction, not a wire enum.",
+    "cleanup/1 is not a state variable; its independence is checked by quantification over its source-derived domain.",
+    "D7-A2 is an owner-selected overlay, not normative contract text."
+  ],
+  "normative_status": "FER remains DRAFT / NOT NORMATIVE / IMPLEMENTATION NOT AUTHORIZED; implementation authorization: NONE"
+}

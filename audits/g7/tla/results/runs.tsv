@@ -1,0 +1,3 @@
+literal	G7TLC-literal.cfg	0	0	NO-ERROR	NO-ERROR
+d7a2	G7TLC-d7a2.cfg	0	0	NO-ERROR	NO-ERROR
+literal-counterexample	G7TLC-literal-counterexample.cfg	12	12	UNDEFINED-COUNTEREXAMPLE	UNDEFINED-COUNTEREXAMPLE
