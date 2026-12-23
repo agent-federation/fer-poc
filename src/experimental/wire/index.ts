@@ -3,3 +3,4 @@
  */
 export * from './strict-json.ts'
 export * from './execution-request.ts'
+export * from './receipt.ts'

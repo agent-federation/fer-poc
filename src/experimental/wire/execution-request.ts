@@ -19,6 +19,16 @@ import {
   type JsonValue,
   type StrictJsonProblem,
 } from './strict-json.ts'
+import {
+  DIGEST_PATTERN,
+  checkArray,
+  checkDigest,
+  checkExactKeys,
+  checkNumber,
+  checkObject,
+  checkString,
+  isRecord,
+} from './primitives.ts'
 
 // ---------------------------------------------------------------------------
 // Wire types (the §4 ExecutionRequest and its supporting §3.1 types)
@@ -127,7 +137,6 @@ export const DEFAULT_LOG_BUDGET_BYTES = 65_536
 /** Explicit ingress cap for one request document; not a contract value. */
 export const MAX_EXECUTION_REQUEST_BYTES = DEFAULT_MAX_JSON_BYTES
 
-const DIGEST_PATTERN = /^sha256:[0-9a-f]{64}$/
 const ENVIRONMENT_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/
 const UTF8_ENCODER = new TextEncoder()
 
@@ -285,93 +294,18 @@ function addProblem(
   problems.push({ phase, code, path, detail })
 }
 
-function isRecord(value: unknown): value is JsonObject {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
-function checkExactKeys(
+function checkRequestExactKeys(
   object: JsonObject,
   allowed: ReadonlySet<string>,
   required: readonly string[],
   path: string,
   problems: Problems,
 ): void {
-  for (const key of Object.keys(object)) {
-    if (allowed.has(key)) continue
-    const detail =
-      key === 'requestDigest' || key === 'ferVersion'
-        ? `${key} is not permitted in a v0.2 ExecutionRequest (§2, §4)`
-        : `unknown field ${JSON.stringify(key)}`
-    addProblem(problems, 'strict-schema', 'unknown-field', `${path}.${key}`, detail)
-  }
-  for (const key of required) {
-    if (!Object.hasOwn(object, key)) {
-      addProblem(problems, 'strict-schema', 'missing-field', `${path}.${key}`, 'required field is missing')
-    }
-  }
-}
-
-function checkString(value: JsonValue, path: string, problems: Problems): string | undefined {
-  if (value === null) {
-    addProblem(problems, 'strict-schema', 'null-not-allowed', path, 'explicit null is not a valid string')
-    return undefined
-  }
-  if (typeof value !== 'string') {
-    addProblem(problems, 'strict-schema', 'type-mismatch', path, `expected a string, got ${typeof value}`)
-    return undefined
-  }
-  if (!isWellFormedUnicode(value)) {
-    addProblem(problems, 'strict-schema', 'unicode-invalid', path, 'string is not a valid Unicode scalar sequence')
-    return undefined
-  }
-  return value
-}
-
-function checkNumber(value: JsonValue, path: string, problems: Problems): number | undefined {
-  if (value === null) {
-    addProblem(problems, 'strict-schema', 'null-not-allowed', path, 'explicit null is not a valid number')
-    return undefined
-  }
-  if (typeof value !== 'number') {
-    addProblem(problems, 'strict-schema', 'type-mismatch', path, `expected a number, got ${typeof value}`)
-    return undefined
-  }
-  if (!Number.isFinite(value)) {
-    addProblem(problems, 'strict-schema', 'type-mismatch', path, 'number must be finite')
-    return undefined
-  }
-  return value
-}
-
-function checkArray(value: JsonValue, path: string, problems: Problems): JsonValue[] | undefined {
-  if (value === null) {
-    addProblem(problems, 'strict-schema', 'null-not-allowed', path, 'explicit null is not a valid array')
-    return undefined
-  }
-  if (!Array.isArray(value)) {
-    addProblem(problems, 'strict-schema', 'type-mismatch', path, 'expected an array')
-    return undefined
-  }
-  return value
-}
-
-function checkObject(value: JsonValue, path: string, problems: Problems): JsonObject | undefined {
-  if (value === null) {
-    addProblem(problems, 'strict-schema', 'null-not-allowed', path, 'explicit null is not a valid object')
-    return undefined
-  }
-  if (!isRecord(value)) {
-    addProblem(problems, 'strict-schema', 'type-mismatch', path, 'expected an object')
-    return undefined
-  }
-  return value
-}
-
-function checkDigest(value: JsonValue, path: string, problems: Problems): void {
-  const digest = checkString(value, path, problems)
-  if (digest !== undefined && !DIGEST_PATTERN.test(digest)) {
-    addProblem(problems, 'strict-schema', 'digest-invalid', path, 'expected sha256: followed by 64 lowercase hex characters')
-  }
+  checkExactKeys(object, allowed, required, path, problems, key =>
+    key === 'requestDigest' || key === 'ferVersion'
+      ? `${key} is not permitted in a v0.2 ExecutionRequest (§2, §4)`
+      : `unknown field ${JSON.stringify(key)}`,
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -385,7 +319,7 @@ function checkInputsSchema(value: JsonValue, problems: Problems): void {
     const path = `$.inputs[${index}]`
     const input = checkObject(entry, path, problems)
     if (!input) return
-    checkExactKeys(input, INPUT_KEYS, INPUT_REQUIRED, path, problems)
+    checkRequestExactKeys(input, INPUT_KEYS, INPUT_REQUIRED, path, problems)
     if (Object.hasOwn(input, 'id')) checkString(input.id!, `${path}.id`, problems)
     if (Object.hasOwn(input, 'path')) checkString(input.path!, `${path}.path`, problems)
     if (Object.hasOwn(input, 'digest')) checkDigest(input.digest!, `${path}.digest`, problems)
@@ -419,7 +353,7 @@ function checkEnvironmentSchema(value: JsonValue, problems: Problems): void {
     }
 
     const payloadKey = source === 'literal' ? 'value' : source === 'secret_ref' ? 'ref' : 'key'
-    checkExactKeys(variable, new Set(['name', 'source', payloadKey]), [], path, problems)
+    checkRequestExactKeys(variable, new Set(['name', 'source', payloadKey]), [], path, problems)
     if (!Object.hasOwn(variable, payloadKey)) {
       addProblem(problems, 'strict-schema', 'missing-field', `${path}.${payloadKey}`, `required field for source ${source}`)
     } else {
@@ -431,7 +365,7 @@ function checkEnvironmentSchema(value: JsonValue, problems: Problems): void {
 function checkLimitsSchema(value: JsonValue, problems: Problems): void {
   const limits = checkObject(value, '$.limits', problems)
   if (!limits) return
-  checkExactKeys(limits, LIMIT_KEYS, LIMIT_REQUIRED, '$.limits', problems)
+  checkRequestExactKeys(limits, LIMIT_KEYS, LIMIT_REQUIRED, '$.limits', problems)
   for (const key of LIMIT_KEYS) {
     if (Object.hasOwn(limits, key)) checkNumber(limits[key]!, `$.limits.${key}`, problems)
   }
@@ -447,11 +381,11 @@ function checkEgressSchema(value: JsonValue, problems: Problems): void {
   const mode = checkString(egress.mode!, '$.egress.mode', problems)
   if (mode === undefined) return
   if (mode === 'deny_all' || mode === 'allow_all') {
-    checkExactKeys(egress, new Set(['mode']), ['mode'], '$.egress', problems)
+    checkRequestExactKeys(egress, new Set(['mode']), ['mode'], '$.egress', problems)
     return
   }
   if (mode === 'allowlist') {
-    checkExactKeys(egress, new Set(['mode', 'destinations']), ['mode', 'destinations'], '$.egress', problems)
+    checkRequestExactKeys(egress, new Set(['mode', 'destinations']), ['mode', 'destinations'], '$.egress', problems)
     if (Object.hasOwn(egress, 'destinations')) {
       const destinations = checkArray(egress.destinations!, '$.egress.destinations', problems)
       destinations?.forEach((destination, index) => {
@@ -466,7 +400,7 @@ function checkEgressSchema(value: JsonValue, problems: Problems): void {
 function checkPlacementSchema(value: JsonValue, problems: Problems): void {
   const placement = checkObject(value, '$.placement', problems)
   if (!placement) return
-  checkExactKeys(placement, PLACEMENT_KEYS, [], '$.placement', problems)
+  checkRequestExactKeys(placement, PLACEMENT_KEYS, [], '$.placement', problems)
   if (Object.hasOwn(placement, 'slug')) checkString(placement.slug!, '$.placement.slug', problems)
   if (Object.hasOwn(placement, 'providers')) {
     const providers = checkArray(placement.providers!, '$.placement.providers', problems)
@@ -482,7 +416,7 @@ function checkPlacementSchema(value: JsonValue, problems: Problems): void {
 function checkExpectedOutputSchema(value: JsonValue, problems: Problems): void {
   const expected = checkObject(value, '$.expectedOutput', problems)
   if (!expected) return
-  checkExactKeys(expected, EXPECTED_OUTPUT_KEYS, [], '$.expectedOutput', problems)
+  checkRequestExactKeys(expected, EXPECTED_OUTPUT_KEYS, [], '$.expectedOutput', problems)
   if (Object.hasOwn(expected, 'paths')) {
     const paths = checkArray(expected.paths!, '$.expectedOutput.paths', problems)
     paths?.forEach((path, index) => {
@@ -497,7 +431,7 @@ function checkRequestSchema(value: unknown, problems: Problems): void {
     addProblem(problems, 'strict-schema', 'request-not-object', '$', 'ExecutionRequest must be a JSON object')
     return
   }
-  checkExactKeys(value, TOP_LEVEL_KEYS, TOP_LEVEL_REQUIRED, '$', problems)
+  checkRequestExactKeys(value, TOP_LEVEL_KEYS, TOP_LEVEL_REQUIRED, '$', problems)
 
   if (Object.hasOwn(value, 'contractVersion')) {
     const version = value.contractVersion
