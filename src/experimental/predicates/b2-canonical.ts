@@ -46,8 +46,8 @@ export function jcsStringify(value: unknown): string {
   }
   if (value !== null && typeof value === 'object') {
     const record = value as Record<string, unknown>
-    // RFC 8785 orders property names by UTF-16 code units (ECMAScript default sort).
-    const keys = Object.keys(record).sort()
+    // RFC 8785 orders property names by UTF-16 code units.
+    const keys = Object.keys(record).sort(compareUtf16CodeUnits)
     const parts: string[] = []
     for (const key of keys) {
       const item = record[key]
@@ -57,6 +57,17 @@ export function jcsStringify(value: unknown): string {
     return `{${parts.join(',')}}`
   }
   throw new TypeError(`JCS: unsupported value type ${typeof value}`)
+}
+
+/** RFC 8785 object-key order: lexicographic by UTF-16 code units. */
+function compareUtf16CodeUnits(left: string, right: string): number {
+  const length = Math.min(left.length, right.length)
+  for (let index = 0; index < length; index += 1) {
+    const a = left.charCodeAt(index)
+    const b = right.charCodeAt(index)
+    if (a !== b) return a < b ? -1 : 1
+  }
+  return left.length === right.length ? 0 : left.length < right.length ? -1 : 1
 }
 
 function isWellFormed(value: string): boolean {

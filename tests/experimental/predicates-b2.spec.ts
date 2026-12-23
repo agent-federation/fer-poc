@@ -685,6 +685,17 @@ describe('B2-B08 deterministic canonical ordering and JCS tie-break', () => {
     expect(canonicalizeProviderResponses([...input].reverse())).toEqual(canonical)
   })
 
+  test('providerResponses equal primary keys imply identical elements: duplicates preserved and permutation-invariant', () => {
+    const item: AbsenceResponseEvidence = {
+      operation: 'lookup', providerApiVersion: 'v2', status: 404, bodyBase64: 'YQ==',
+    }
+    const input = [item, { ...item }, { ...item }]
+    const canonical = canonicalizeProviderResponses(input)
+    expect(canonical).toEqual([item, item, item])
+    expect(canonical).toHaveLength(3)
+    expect(canonicalizeProviderResponses([...input].reverse())).toEqual(canonical)
+  })
+
   test('destructionObservations equal primary keys order by JCS UTF-8 tie-break', () => {
     const first = observation('obs-1', { providerApiVersion: 'v2' })
     const second = observation('obs-1', { providerApiVersion: 'v1' })
