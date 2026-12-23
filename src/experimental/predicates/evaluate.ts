@@ -1,13 +1,16 @@
 /**
- * EXPERIMENTAL / NON-NORMATIVE: B1 predicate orchestration.
+ * EXPERIMENTAL / NON-NORMATIVE: E1c predicate orchestration (B1 and the
+ * authorized B2 nine-predicate slice).
  *
- * SOURCE: E1c design audit §8.1 (the 55-predicate B1 slice) and §9. This module
+ * SOURCE: E1c design audit §8.1/§8.2, B2 readiness package §4/§5. This module
  * evaluates only context-independent predicates. It constructs no
  * VerificationReport, verdict or cleanupVerdict and never evaluates the
  * context-dependent `PredicateEvaluation` slot.
  */
 import { EXECUTION_CHECK_IDS, type ExecutionCheckId } from '../fer-types.ts'
 import { DIGEST_PATTERN, isRecord } from '../wire/primitives.ts'
+import { canonicalizeB2Ingress } from './b2-canonical.ts'
+import { validateB2Ingress, type B2Ingress } from './b2-ingress.ts'
 import { evaluateCapabilities } from './capabilities.ts'
 import { evaluateCleanup } from './cleanup.ts'
 import { evaluateEnvelope } from './envelope.ts'
@@ -57,8 +60,22 @@ function validateInput(input: IndependentEvaluationInput): IndependentInputProbl
   return problems
 }
 
-export function evaluateIndependentPredicates(input: IndependentEvaluationInput): IndependentEvaluationResult {
+export function evaluateIndependentPredicates(
+  input: IndependentEvaluationInput,
+  b2Ingress?: B2Ingress,
+): IndependentEvaluationResult {
   const problems = validateInput(input)
+  const rawB2 = b2Ingress ?? (isRecord(input) ? input.b2 : undefined)
+  let b2: B2Ingress | undefined
+  if (rawB2 !== undefined) {
+    const validated = validateB2Ingress(rawB2)
+    if (validated.ok) {
+      // §4.8: non-rejecting deterministic ordering before B2 predicates run.
+      b2 = canonicalizeB2Ingress(validated.ingress)
+    } else {
+      problems.push(...validated.problems)
+    }
+  }
   if (problems.length > 0) return { kind: 'rejected', problems }
 
   const envelope = evaluateEnvelope(input)
@@ -73,7 +90,7 @@ export function evaluateIndependentPredicates(input: IndependentEvaluationInput)
     ['fer.check.egress-policy/1', envelope.egressPolicy],
     ['fer.check.lifecycle/1', envelope.lifecycle],
     ['fer.check.producer-claims/1', envelope.producerClaims],
-    ['fer.check.capabilities/1', evaluateCapabilities()],
+    ['fer.check.capabilities/1', evaluateCapabilities(input, b2?.capabilities)],
   ])
 
   const checks = EXECUTION_CHECK_IDS.map(id => {
@@ -82,5 +99,5 @@ export function evaluateIndependentPredicates(input: IndependentEvaluationInput)
     return check
   })
 
-  return { kind: 'evaluated', checks, cleanup: evaluateCleanup(input) }
+  return { kind: 'evaluated', checks, cleanup: evaluateCleanup(input, b2) }
 }

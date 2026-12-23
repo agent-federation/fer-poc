@@ -10,6 +10,7 @@ import type { CheckId, CheckOutcome, ExecutionCheckId, Limitation } from '../fer
 import type { CleanupEvidenceOutcome } from '../fer-evaluator.ts'
 import type { ArtifactRef, ValidatedExecutionRequest } from '../wire/execution-request.ts'
 import type { ExecutionReceipt } from '../wire/receipt.ts'
+import type { B2Ingress } from './b2-ingress.ts'
 
 /** Stable B1 predicate ID from the E1c inventory (for example `CT-02`, `OD-12`). */
 export type PredicateId = string
@@ -57,6 +58,8 @@ export type IndependentEvaluationInput = {
   request: ValidatedExecutionRequest
   receipt: ExecutionReceipt
   artifacts: VerificationArtifacts
+  /** B2-specific ingress; may also be passed as the second argument. */
+  b2?: B2Ingress
 }
 
 /** Caller-contract problem, not a FER producer structural rejection. */
