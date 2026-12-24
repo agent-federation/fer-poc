@@ -99,9 +99,22 @@ framing.
 The `PocTicket` record contains `ticketId`, `createdAt`, `executionId`, `taskId` and `requestDigest`. It binds
 the host-owned Ticket record to the exact request file. It is not a production DSH `Ticket`.
 
+The Ticket is a **trusted input, not bundle content**. The host writes it to its own store (for example
+`<stateDir>/fer-poc/runs/<runId>/ticket.json`, mode `0600`) before the request is sent, and the DSH validator
+receives the expected Ticket from that store through the validation tool call. A `ticket.json` inside the
+evidence directory, if one exists at all, is an untrusted copy kept for review and is never the source of the
+expected values.
+
+This matters because the evidence bundle is mutable by anyone who can write the run directory: a joint
+replacement of Ticket, request, response and `manifest.json` would be internally consistent. `manifest.json` is
+an integrity check over the bundle, not a root of trust. Stage A keeps the root of trust minimal: the Ticket
+digest and its fields are recorded host-side before execution, and the validator's decision compares the bundle
+against those host-owned values.
+
 ## 4. End-to-end flow
 
-1. The host creates a `0700` run directory, the `PocTicket`, and exact `request.ndjson` bytes.
+1. The host records the `PocTicket` in its own trusted store and creates a `0700` run directory with the exact
+   `request.ndjson` bytes. The Ticket is not written into the evidence directory.
 2. The initiating DSH Session receives the Ticket and calls `fer_poc_submit`.
 3. `FerRemoteExecutionBackend` starts the FER M2A CLI with a sanitized environment (no DSH tokens, model keys,
    SSH agent or unrelated host variables), writes exact request bytes to stdin, and captures stdout/stderr and
@@ -114,7 +127,8 @@ the host-owned Ticket record to the exact request file. It is not a production D
    - `stderr.log`, `exit.code`;
    - `lifecycle.json` — optional FER lifecycle file for audit only.
 5. A second DSH Session is created after the execution, with a clean context and read-only access to the
-   evidence directory. It has no FER backend tool and no initiator history.
+   evidence directory. It receives the expected `PocTicket` from the host-owned store as a validation tool
+   argument, not from a file in the bundle. It has no FER backend tool and no initiator history.
 6. The validator Session calls `fer_poc_validate` / `fer_poc_record_decision`. DSH-owned code recomputes the
    bindings and hashes and writes `decision.json`.
 7. The run report records the paths, FER exit code, check outcomes and decision.
@@ -126,7 +140,8 @@ the host-owned Ticket record to the exact request file. It is not a production D
 | `request.ndjson` | Exact UTF-8 execute-line bytes; validator recomputes SHA-256 over bytes excluding one trailing `LF` |
 | `response.ndjson` | Exact stdout bytes; one terminal NDJSON frame; never re-serialized before checking |
 | `artifacts/<id>.bin` | Raw decoded artifact bytes; validator recomputes SHA-256 and byte count |
-| `ticket.json` | Host-owned `PocTicket`; binds Ticket IDs and `requestDigest` to the request |
+| Expected `PocTicket` | Authoritative value supplied by the DSH host at validation time from its own store; never read from the bundle |
+| `ticket.json` (optional) | Untrusted copy inside the bundle, kept for review; it cannot change the expected Ticket or the decision |
 | `manifest.json` | SHA-256 of raw files; detects a changed file before deeper checks |
 | `stderr.log`, `exit.code` | Process diagnostics; do not replace the protocol response |
 | `lifecycle.json` | Optional audit evidence; not an input to `ACCEPT` |
@@ -150,8 +165,9 @@ Stage A decision needs:
 
 1. **Contract:** exactly one terminal response frame, valid UTF-8 JSON, expected `fer.mvp/0` shape; a result
    frame requires the expected fields; an error frame is preserved.
-2. **Ticket binding:** `requestDigest` recomputed from `requestBytes` equals `ticket.requestDigest`; Ticket
-   `executionId` and `taskId` equal request IDs.
+2. **Ticket binding:** `requestDigest` recomputed from `requestBytes` equals the expected host-owned
+   `PocTicket.requestDigest`; the Ticket's `executionId` and `taskId` equal the request IDs. The bundle's
+   `ticket.json`, if present, is ignored for this check.
 3. **Response binding:** response `requestDigest`, `receipt.requestDigest`, `executionId`, receipt
    `executionId`/`taskId`, and receipt identity are bound to the request and trusted configuration.
 4. **Input binding:** `inputData` decodes as strict base64; bytes and digest match `request.inputs`;
@@ -190,9 +206,16 @@ deterministically to invoke their single Stage A tool. This tests the DSH Sessio
 DSH-owned decision path; it does not demonstrate an LLM's judgment. A real-model manual run can be added
 without changing the validator, but is a separate owner decision.
 
+Stage A therefore demonstrates protocol integration, DSH-owned binding and integrity checks, and tool/context
+separation between the initiating and validating Sessions. It does **not** demonstrate an autonomous second
+agent, resistance to a compromised initiating process, or LLM reasoning; those would be different claims and
+are not made here.
+
 ## 8. Tamper tests
 
 `manifest.json` is updated in cases 2-4 and 7 so the tests exercise the internal bindings, not only file hashes.
+The expected `PocTicket` always comes from the host-owned store, so a test that replaces the bundle's Ticket is
+testing the untrusted copy, not the trusted value.
 
 | Case | Expected |
 | --- | --- |
@@ -204,6 +227,7 @@ without changing the validator, but is a separate owner decision.
 | `cleanup_unknown` / `cleanup_failed` error fixture with partial evidence | `INCOMPLETE` / `REJECT`, never `ACCEPT` |
 | FER `report.verdict` flipped | decision unchanged; proves it is not an input |
 | Raw file changed without updating `manifest.json` | `REJECT` — bundle integrity |
+| Joint replacement of the bundle's `ticket.json`, request, response and `manifest.json` | `REJECT` — expected Ticket from the host store still disagrees |
 
 ## 9. Acceptance mapping
 
