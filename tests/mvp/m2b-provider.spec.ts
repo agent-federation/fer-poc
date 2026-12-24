@@ -55,6 +55,9 @@ function setup(handler: FakeHandler, options: ProviderOptions = {}) {
     waitTimeoutMs: 50,
     cleanupTimeoutMs: 50,
     clientTimeoutMs: 200,
+    cleanupAttemptTimeoutMs: 50,
+    reconcileTimeoutMs: 30,
+    reconcileIntervalMs: 1,
     ...options,
   })
   return { provider, http, secret, request: executionRequest(), store: memoryStore() }
@@ -522,5 +525,54 @@ describe('M2b Sandcovery provider: terminate', () => {
     expect(result.cleanup).toBe('failed')
     expect(JSON.stringify(result)).not.toContain(secret.value)
     expect(JSON.stringify(result)).toContain('[redacted]')
+  })
+})
+
+describe('M2b Sandcovery provider: bounded teardown reconciliation', () => {
+  test('a 404 DELETE confirmed by the provider record is confirmed', async () => {
+    const { result, http } = await terminateWith(router({
+      [DELETE_ONE]: () => errorResponse(404, 'not_found', 'gone or never yours'),
+      [GET_ONE]: () => jsonResponse(sandbox({ status: 'destroyed', end_reason: 'destroyed' })),
+    }))
+    expect(result).toMatchObject({ cleanup: 'confirmed', basis: 'provider-destroyed' })
+    expect(http.calls.filter(call => call.method === 'GET' && call.url.endsWith(`/sandboxes/${SANDBOX_ID}`)).length).toBe(1)
+  })
+
+  test('a 500 DELETE confirmed by the provider record is confirmed', async () => {
+    const { result } = await terminateWith(router({
+      [DELETE_ONE]: () => errorResponse(500, 'internal', 'boom'),
+      [GET_ONE]: () => jsonResponse(sandbox({ status: 'destroyed', end_reason: 'expired' })),
+    }))
+    expect(result).toMatchObject({ cleanup: 'confirmed', basis: 'provider-destroyed' })
+  })
+
+  test('a slow DELETE that times out is confirmed by reconciliation after it lands', async () => {
+    const { result } = await terminateWith(router({
+      [DELETE_ONE]: call => new Promise<Response>((_resolve, reject) => {
+        call.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')), { once: true })
+        if (call.signal?.aborted) reject(new DOMException('aborted', 'AbortError'))
+      }),
+      [GET_ONE]: () => jsonResponse(sandbox({ status: 'destroyed', end_reason: 'destroyed' })),
+    }), undefined)
+    expect(result).toMatchObject({ cleanup: 'confirmed', basis: 'provider-destroyed' })
+  })
+
+  test('a resource that stays running is unknown after the bounded window', async () => {
+    const { result, http } = await terminateWith(router({
+      [DELETE_ONE]: () => jsonResponse(sandbox({ status: 'running' })),
+      [GET_ONE]: () => jsonResponse(sandbox({ status: 'running' })),
+    }))
+    expect(result).toMatchObject({ cleanup: 'unknown', basis: 'no-response' })
+    if (result.cleanup === 'confirmed') throw new Error('Expected an unconfirmed teardown')
+    expect(result.detail).toContain('Reconciliation checked')
+    expect(http.calls.filter(call => call.method === 'GET' && call.url.endsWith(`/sandboxes/${SANDBOX_ID}`)).length).toBeGreaterThanOrEqual(2)
+  })
+
+  test('a refused DELETE stays failed and starts no reconciliation', async () => {
+    const { result, http } = await terminateWith(router({
+      [DELETE_ONE]: () => errorResponse(403, 'forbidden', 'not allowed'),
+    }))
+    expect(result).toMatchObject({ cleanup: 'failed', basis: 'provider-refused' })
+    expect(http.calls.filter(call => call.method === 'GET' && call.url.endsWith(`/sandboxes/${SANDBOX_ID}`)).length).toBe(0)
   })
 })
