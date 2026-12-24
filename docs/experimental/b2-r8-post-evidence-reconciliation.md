@@ -24,11 +24,14 @@ This reconciliation does **not** treat the merge of PR #52 as R8-post acceptance
 | Import-boundary (`B2-B25`) | `predicates-boundary.spec.ts:117` ("predicate modules import only allowlisted specifiers"); source inspection of `b2-ingress.ts`, `b2-canonical.ts` | Test scans all predicate modules, including the new B2 files: allowed specifiers only, no `node:` imports, no provider/registry/clock/network/filesystem module imports; predicate modules passed in `bun test tests/experimental`. | **VERIFIED** |
 | Full R8 evidence completed and reviewed before implementation PR merge | PR #52 (`reviews` via GitHub API: none; only Sonar bot comment); merge `bff2818`; `docs/experimental/b2-readiness-package.md:416`–`:425` | PR #52 was merged without a recorded human review or documented R8-post acceptance. The readiness package itself still records R8-post as **PENDING**. Merge of PR #52 is not evidence of acceptance under the task's rules. | **NOT VERIFIED** |
 
-Current reproducible checks on merged `main`:
+Checks reported for PR #54 head (`d02ffc6`):
 
+- `bun run typecheck` → pass.
 - `bun test tests/experimental/predicates-b2.spec.ts` → **39 pass, 0 fail**, 204 expect calls.
 - `bun test tests/experimental` → **278 pass, 0 fail**, 1091 expect calls, 11 files.
-- `bun run check` → **557 pass, 2 opt-in skipped, 1 fail**, 1912 expect calls across 35 files (560 tests) on the modified branch. The single failure is the pre-existing M2A-08 diff-scope guard on non-MVP changes (working-tree changes outside `src/mvp|tests/mvp|scripts/mvp|docs/mvp`), documented at `b2-readiness-package.md` §7 and `b2-design-audit.md` §2; the clean `main` baseline after PR #52 was 556 pass / 2 skipped / 0 fail.
+- `bun run check` → **557 pass, 2 opt-in skipped, 1 fail**, 1912 expect calls across 35 files (560 tests) on the PR #54 branch. The single failure is the pre-existing M2A-08 diff-scope guard on non-MVP changes (working-tree changes outside `src/mvp|tests/mvp|scripts/mvp|docs/mvp`), documented at `b2-readiness-package.md` §7 and `b2-design-audit.md` §2.
+
+Baseline `main` after PR #52: **556 pass, 2 opt-in skipped, 0 fail** (`bun run check`, 1944 expect calls, 35 files).
 - PR #52 SonarCloud Quality Gate: passed; 0 new issues / 0 accepted issues / 0 security hotspots. Merge-commit SonarCloud check also succeeded.
 
 ---
