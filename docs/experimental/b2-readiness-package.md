@@ -422,10 +422,10 @@ Implemented test matrix: the identities below are implemented in `tests/experime
 | --- | --- |
 | Executed positive and negative B2 fixtures | **VERIFIED** — §7 matrix, `tests/experimental/predicates-b2.spec.ts` (39 tests); `b2-r8-post-evidence-reconciliation.md` §1 |
 | M0 integration under all required admission states | **VERIFIED** — `ADMITTED`, `ADMISSION_INCOMPLETE` and `ADMISSION_FAIL` cases (`B2-B09`–`B2-B18`) in `predicates-b2.spec.ts`; reconciliation §1 |
-| Regression suite | **VERIFIED** — merged `main` `bun run check`: 556 pass / 2 opt-in skipped / 0 fail; M2A-08 diff-scope limitation documented separately; reconciliation §1 |
+| Regression suite | **VERIFIED** — post-PR #54 merge CI on `main`: merge commit `f7fcf40c5feb3a6a8d8a8a682c0343a8afff9955`, workflow run `51470702258`, `bun test`: **558 pass / 2 skip / 0 fail**. Historical baseline after PR #52 (`bff2818`) was 556 pass / 2 opt-in skipped / 0 fail. M2A-08 diff-scope guard limitation remains separate and is not a B2 regression; reconciliation §1 |
 | Determinism and mutation checks | **VERIFIED** — `B2-B23` and `B2-B24`; full immutability test at `predicates-b2.spec.ts:731`; reconciliation §1 |
 | Import-boundary checks | **VERIFIED** — `B2-B25`; `predicates-boundary.spec.ts:117`; reconciliation §1 |
-| Full R8 evidence completed and reviewed | **ACCEPTED** — owner decision 2026-12-24 (recorded in `b2-r8-post-evidence-reconciliation.md` §2); PR #52 merged before formal acceptance; PR #54 supplied closing technical evidence |
+| Historical pre-merge gate / post-merge Owner Acceptance | **Pre-merge gate NOT MET** — PR #52 merged before full R8-post evidence and owner acceptance; **post-merge Owner Acceptance ACCEPTED** on 2026-12-24 (recorded in `b2-r8-post-evidence-reconciliation.md` §2; PR #54 supplied the closing technical evidence) |
 
 ---
 
