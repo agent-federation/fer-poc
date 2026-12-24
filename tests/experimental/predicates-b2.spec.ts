@@ -9,6 +9,7 @@ import {
   jcsStringify,
   toCleanupEvaluationInput,
   toM0Projection,
+  evaluateIndependentPredicates,
   validateB2Ingress,
   validateExecutionReceipt,
   type AbsenceResponseEvidence,
@@ -260,6 +261,15 @@ describe('B2 strict A-level ingress (R3)', () => {
       expect(validated.ok).toBe(false)
       if (!validated.ok) expect(validated.problems.map(problem => problem.code)).toContain('b2-descriptor-shape-invalid')
     }
+  })
+
+  test('B2-B02: an absent required descriptor field is rejected with shape-invalid', () => {
+    const missingRequired = { ...capabilities() } as Record<string, unknown>
+    delete missingRequired.descriptorVersion
+    expect(Object.hasOwn(missingRequired, 'descriptorVersion')).toBe(false)
+    const validated = validateB2Ingress(ingress({ capabilities: missingRequired as unknown as ProviderCapabilities }))
+    expect(validated.ok).toBe(false)
+    if (!validated.ok) expect(validated.problems.map(problem => problem.code)).toContain('b2-descriptor-shape-invalid')
   })
 
   test('rejects descriptor wrong literals/enums and malformed digest syntax (B2-B03/B04)', () => {
@@ -612,6 +622,9 @@ describe('B2 M0 integration and unchanged projection', () => {
     const destructionReport = reportFor(baseRequest(), confirmedDestruction(), ingress({
       destructionObservations: [observation('observation-1')],
     }), [])
+    const capabilitiesCheck = reportCheck(destructionReport, 'fer.check.capabilities/1')
+    expect(capabilitiesCheck.outcome).not.toBe('PASS')
+    expect(capabilitiesCheck.outcome).toBe('INCOMPLETE')
     expect(reportCheck(destructionReport, 'fer.check.cleanup/1').outcome).toBe('INCOMPLETE')
     expect(destructionReport.cleanupVerdict).toBe('unknown')
   })
@@ -713,6 +726,27 @@ describe('B2-B08 deterministic canonical ordering and JCS tie-break', () => {
     const tieBroken = canonicalizeDestructionObservations([bindingB, bindingA])
     expect(tieBroken[0]).toBe(bindingA)
     expect(tieBroken[1]).toBe(bindingB)
+  })
+
+  test('B2-B24: evaluation with B2 ingress does not mutate request, receipt, ingress or artifact data', () => {
+    const request = baseRequest()
+    const receipt = baseReceipt()
+    const artifacts = matchingArtifacts(receipt)
+    const b2 = ingress({
+      providerResponses: [{ operation: 'lookup', providerApiVersion: 'v2', status: 404, bodyBase64: 'YQ==' }],
+      destructionObservations: [observation('observation-1')],
+    })
+    const requestBefore = JSON.stringify(request)
+    const receiptBefore = JSON.stringify(receipt)
+    const b2Before = JSON.stringify(b2)
+    const artifactsBefore = artifacts.map(artifact => ({ ...artifact, data: [...artifact.data] }))
+
+    const result = evaluateIndependentPredicates({ request, receipt, artifacts }, b2)
+    expect(result.kind).toBe('evaluated')
+    expect(JSON.stringify(request)).toBe(requestBefore)
+    expect(JSON.stringify(receipt)).toBe(receiptBefore)
+    expect(JSON.stringify(b2)).toBe(b2Before)
+    expect(artifacts.map(artifact => ({ ...artifact, data: [...artifact.data] }))).toEqual(artifactsBefore)
   })
 
   test('evaluation is permutation-invariant and does not mutate B2 arrays (B2-B23/B24)', () => {
