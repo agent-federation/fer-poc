@@ -8,6 +8,7 @@ import {
   M2bConfigError,
   M2bCreateError,
   M2bExecError,
+  SandcoveryApiError,
 } from '../../src/mvp/m2b/errors.ts'
 import {
   SandcoveryProvider,
@@ -379,6 +380,47 @@ describe('M2b Sandcovery provider: collect', () => {
     }))
     const artifacts = await provider.collect(executionOf(), [OUTPUT_PATH], 1024)
     expect(artifacts[0]?.bytes).toBe(5)
+  })
+
+  test('one transient download failure is retried and still yields the artifact', async () => {
+    let downloads = 0
+    const { provider } = setup(router({
+      [FILES]: () => jsonResponse([]),
+      [FILE_CONTENT]: () => {
+        downloads += 1
+        return downloads === 1
+          ? errorResponse(503, 'unavailable', 'storage busy')
+          : textResponse('hello')
+      },
+    }))
+    const artifacts = await provider.collect(executionOf(), [OUTPUT_PATH], 1024)
+    expect(artifacts[0]).toMatchObject({ bytes: 5, digest: sha256Digest(utf8('hello')) })
+    expect(downloads).toBe(2)
+  })
+
+  test('a persistent transient failure ends as artifact_unavailable with the attempt count', async () => {
+    let downloads = 0
+    const { provider } = setup(router({
+      [FILES]: () => jsonResponse([]),
+      [FILE_CONTENT]: () => { downloads += 1; return errorResponse(503, 'unavailable', 'storage busy') },
+    }))
+    const error = await provider.collect(executionOf(), [OUTPUT_PATH], 1024).catch(value => value)
+    expect(error).toBeInstanceOf(M2bArtifactError)
+    expect(error.code).toBe('artifact_unavailable')
+    expect(error.message).toContain('2 attempt(s)')
+    expect(downloads).toBe(2)
+  })
+
+  test('a missing artifact (404) is not retried', async () => {
+    let downloads = 0
+    const { provider } = setup(router({
+      [FILES]: () => jsonResponse([]),
+      [FILE_CONTENT]: () => { downloads += 1; return errorResponse(404, 'not_found', 'no file') },
+    }))
+    const error = await provider.collect(executionOf(), [OUTPUT_PATH], 1024).catch(value => value)
+    expect(error).toBeInstanceOf(SandcoveryApiError)
+    expect(error.status).toBe(404)
+    expect(downloads).toBe(1)
   })
 
   test('a second artifact is refused when the output budget is exhausted', async () => {

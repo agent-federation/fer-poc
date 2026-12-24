@@ -108,10 +108,25 @@ export const MvpResultSchema = z.object({
   artifacts: z.array(MvpArtifactSchema).max(64),
 }).strict()
 
+/**
+ * What a caller can do about an incomplete execution.
+ *
+ * `supported: false` is a complete answer: it states that this runtime cannot re-collect the
+ * artifact, so the caller must not read a log line to guess. A future collect-only operation
+ * fills `providerExecutionId` and `retentionUntil` instead of inventing a second execution.
+ */
+export const MvpReconcileSchema = z.object({
+  supported: z.boolean(),
+  reason: z.string().min(1).max(1000),
+  providerExecutionId: z.string().min(1).max(256).optional(),
+  retentionUntil: z.string().datetime({ offset: true }).optional(),
+}).strict()
+
 export const MvpPartialEvidenceSchema = z.object({
   receipt: MvpReceiptSchema.optional(),
   report: VerificationReportSchema.optional(),
   artifacts: z.array(MvpArtifactSchema).max(64).optional(),
+  reconcile: MvpReconcileSchema.optional(),
 }).strict()
 
 const MvpLifecycleSnapshotSchema = z.object({
@@ -139,5 +154,6 @@ export type MvpUsage = z.infer<typeof MvpUsageSchema>
 export type MvpReceipt = z.infer<typeof MvpReceiptSchema>
 export type MvpResult = z.infer<typeof MvpResultSchema>
 export type MvpPartialEvidence = z.infer<typeof MvpPartialEvidenceSchema>
+export type MvpReconcile = z.infer<typeof MvpReconcileSchema>
 export type MvpError = z.infer<typeof MvpErrorSchema>
 export type MvpResponse = z.infer<typeof MvpResponseSchema>

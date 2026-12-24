@@ -48,6 +48,10 @@ import {
 const DEFAULT_POLL_INTERVAL_MS = 1_000
 const DEFAULT_WAIT_TIMEOUT_MS = 30_000
 const DEFAULT_CLEANUP_TIMEOUT_MS = 30_000
+const DEFAULT_COLLECTION_ATTEMPTS = 2
+const DEFAULT_COLLECTION_RETRY_DELAY_MS = 250
+/** Best-effort size check: it never blocks collection for the full client deadline. */
+const DECLARED_SIZE_TIMEOUT_MS = 5_000
 
 export interface SandcoveryProviderOptions {
   /** Placement slug from trusted configuration. Required: there is no default. */
@@ -66,6 +70,10 @@ export interface SandcoveryProviderOptions {
   waitTimeoutMs?: number
   cleanupTimeoutMs?: number
   clientTimeoutMs?: number
+  /** Downloads per artifact before collection is declared failed. Default 2 (one retry). */
+  collectionAttempts?: number
+  /** First retry delay; attempts back off linearly. Default 250 ms. */
+  collectionRetryDelayMs?: number
   nowMs?: () => number
   delay?: (ms: number, signal?: AbortSignal) => Promise<void>
 }
@@ -133,6 +141,11 @@ const unknownTermination = (basis: 'ambiguous-404' | 'no-response', detail: stri
 const refusedTermination = (detail: string): TerminationResult =>
   ({ cleanup: 'failed', basis: 'provider-refused', detail: boundedText(detail, 1000) })
 
+/** A transport/5xx failure may succeed on retry; a 4xx/missing path is definite. */
+const isTransientCollectionError = (error: unknown): boolean =>
+  error instanceof SandcoveryApiError
+  && (error.status === 0 || error.status === 408 || error.status === 429 || error.status >= 500)
+
 const terminationDetail = (result: TerminationResult): string =>
   result.cleanup === 'confirmed' ? result.basis : result.detail
 
@@ -151,6 +164,8 @@ export class SandcoveryProvider implements ExecutionProvider {
   private readonly pollIntervalMs: number
   private readonly waitTimeoutMs: number
   private readonly cleanupTimeoutMs: number
+  private readonly collectionAttempts: number
+  private readonly collectionRetryDelayMs: number
   private readonly nowMs: () => number
   private readonly delay: (ms: number, signal?: AbortSignal) => Promise<void>
 
@@ -163,6 +178,8 @@ export class SandcoveryProvider implements ExecutionProvider {
     this.pollIntervalMs = Math.max(1, options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS)
     this.waitTimeoutMs = Math.max(1, options.waitTimeoutMs ?? DEFAULT_WAIT_TIMEOUT_MS)
     this.cleanupTimeoutMs = Math.max(1, options.cleanupTimeoutMs ?? DEFAULT_CLEANUP_TIMEOUT_MS)
+    this.collectionAttempts = Math.max(1, Math.floor(options.collectionAttempts ?? DEFAULT_COLLECTION_ATTEMPTS))
+    this.collectionRetryDelayMs = Math.max(0, options.collectionRetryDelayMs ?? DEFAULT_COLLECTION_RETRY_DELAY_MS)
     this.nowMs = options.nowMs ?? Date.now
     this.delay = options.delay ?? delay
     this.client = new SandcoveryClient({
@@ -491,6 +508,7 @@ export class SandcoveryProvider implements ExecutionProvider {
         method: 'GET',
         path: `/sandboxes/${encodeURIComponent(sandboxId)}/files?path=${encodeURIComponent(dirname(path))}`,
         ...(signal ? { signal } : {}),
+        timeoutMs: DECLARED_SIZE_TIMEOUT_MS,
       })
     } catch {
       return undefined
@@ -579,6 +597,40 @@ export class SandcoveryProvider implements ExecutionProvider {
     )
   }
 
+  /**
+   * Download one artifact with a bounded retry.
+   *
+   * Only transient transport/provider failures are retried: a missing path, a size violation or an
+   * integrity mismatch is a definite result. The retry never re-runs the workload and never loosens
+   * the remaining byte budget; the caller's signal and execution budget still bound the whole call.
+   */
+  private async downloadWithRetry(
+    sandboxId: string,
+    path: string,
+    maxBytes: number,
+    signal?: AbortSignal,
+  ): Promise<{ data: Uint8Array; mediaType: string }> {
+    let lastError: unknown
+    for (let attempt = 1; attempt <= this.collectionAttempts; attempt += 1) {
+      try {
+        return await this.download(sandboxId, path, maxBytes, signal)
+      } catch (error) {
+        // A definite result (missing path, size, integrity) or an abort keeps its own classification.
+        if (signal?.aborted || !isTransientCollectionError(error)) throw error
+        lastError = error
+        if (attempt === this.collectionAttempts) {
+          throw new M2bArtifactError('artifact_unavailable',
+            `Output ${path} could not be collected after ${attempt} attempt(s): ${errorText(error)}`,
+            { cause: error instanceof Error ? error : undefined })
+        }
+        await this.delay(this.collectionRetryDelayMs * attempt, signal).catch(() => { /* aborted */ })
+      }
+    }
+    throw new M2bArtifactError('artifact_unavailable',
+      `Output ${path} could not be collected: ${errorText(lastError)}`,
+      { cause: lastError instanceof Error ? lastError : undefined })
+  }
+
   async collect(
     execution: AdapterExecution,
     paths: string[],
@@ -597,7 +649,7 @@ export class SandcoveryProvider implements ExecutionProvider {
         throw new M2bArtifactError('artifact_too_large',
           `Output ${path} declares ${declared} bytes, exceeding the remaining ${remaining}-byte budget`)
       }
-      const { data, mediaType } = await this.download(execution.providerExecutionId, path, remaining, signal)
+      const { data, mediaType } = await this.downloadWithRetry(execution.providerExecutionId, path, remaining, signal)
       if (declared !== undefined && data.length !== declared) {
         throw new M2bArtifactError(
           data.length < declared ? 'artifact_truncated' : 'artifact_integrity',
