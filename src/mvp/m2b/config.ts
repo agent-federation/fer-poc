@@ -25,6 +25,7 @@ import { secretSourceFromPaths, type SecretSource } from './secrets.ts'
 export const M2B_LIVE_FLAG_ENV = 'FER_MVP_LIVE'
 export const M2B_SLUG_ENV = 'FER_MVP_SANDCOVERY_SLUG'
 export const M2B_IMAGE_ENV = 'FER_MVP_SANDCOVERY_IMAGE'
+export const M2B_TEMPLATE_ENV = 'FER_MVP_SANDCOVERY_TEMPLATE_ID'
 export const M2B_KEY_FILE_ENV = 'FER_MVP_SANDCOVERY_KEY_FILE'
 export const M2B_KEY_FD_ENV = 'FER_MVP_SANDCOVERY_KEY_FD'
 export const M2B_SPEND_CAP_ENV = 'FER_MVP_SANDCOVERY_SPEND_CAP_MICRO_USD'
@@ -34,6 +35,8 @@ export interface SandcoveryLiveConfig {
   slug: string
   /** Optional: omit to use the provider default image (E2B rejects custom images). */
   image?: string
+  /** Optional provider template id (E2B custom templates). Mutually exclusive with `image`. */
+  templateId?: string
   secret: SecretSource
   /** Operator limit, recorded only. FER does not claim to enforce spend. */
   spendCapMicroUsd: number
@@ -70,6 +73,11 @@ export function loadSandcoveryLiveConfig(
 
   const slug = required(env, M2B_SLUG_ENV, 'slug_missing', 'a placement slug')
   const image = env[M2B_IMAGE_ENV]?.trim() || undefined
+  const templateId = env[M2B_TEMPLATE_ENV]?.trim() || undefined
+  if (image !== undefined && templateId !== undefined) {
+    throw new M2bConfigError('placement_conflict',
+      `Live mode accepts either ${M2B_IMAGE_ENV} or ${M2B_TEMPLATE_ENV}, not both`)
+  }
 
   const filePath = env[M2B_KEY_FILE_ENV]?.trim()
   const fdText = env[M2B_KEY_FD_ENV]?.trim()
@@ -97,7 +105,7 @@ export function loadSandcoveryLiveConfig(
   }
   const spendCapMicroUsd = Number(spendText)
 
-  return { provider: 'sandcovery', slug, image, secret, spendCapMicroUsd }
+  return { provider: 'sandcovery', slug, image, templateId, secret, spendCapMicroUsd }
 }
 
 /**
@@ -114,6 +122,7 @@ export function createLiveSandcoveryProvider(
     slug: config.slug,
     secret: config.secret,
     ...(config.image === undefined ? {} : { image: config.image }),
+    ...(config.templateId === undefined ? {} : { templateId: config.templateId }),
     ...options,
   })
 }
@@ -132,6 +141,7 @@ export function describeLiveConfig(config: SandcoveryLiveConfig): Record<string,
     provider: config.provider,
     slug: config.slug,
     image: config.image ?? 'provider-default',
+    ...(config.templateId === undefined ? {} : { templateId: config.templateId }),
     keySource: config.secret.describe(),
     spendCapMicroUsd: config.spendCapMicroUsd,
   }

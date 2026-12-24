@@ -147,6 +147,39 @@ describe('M2b Sandcovery provider: create', () => {
     expect(create.body).not.toContain('"image"')
   })
 
+  test('sends template_id and no image when a template is configured', async () => {
+    const http = fakeFetch(createSuccessRoutes())
+    const provider = new SandcoveryProvider({
+      slug: SLUG,
+      templateId: 'tpl_test',
+      secret: new TestSecretSource(),
+      fetch: http.fetch,
+      pollIntervalMs: 1,
+      waitTimeoutMs: 50,
+      cleanupTimeoutMs: 50,
+      clientTimeoutMs: 200,
+    })
+    await provider.create(executionRequest(), memoryStore())
+    const create = http.calls.find(call => call.method === 'POST' && new URL(call.url).pathname.endsWith('/sandboxes'))!
+    expect(JSON.parse(create.body!)).toEqual({
+      slug: SLUG,
+      ttl_seconds: 300,
+      egress: { mode: 'deny_all' },
+      template_id: 'tpl_test',
+    })
+    expect(create.body).not.toContain('"image"')
+  })
+
+  test('refuses an image and a template configured together', () => {
+    expect(() => new SandcoveryProvider({
+      slug: SLUG,
+      image: IMAGE,
+      templateId: 'tpl_test',
+      secret: new TestSecretSource(),
+      fetch: fakeFetch(createSuccessRoutes()).fetch,
+    })).toThrow('not both')
+  })
+
   test('refuses a request image when the trusted configuration uses the provider default', async () => {
     const http = fakeFetch(createSuccessRoutes())
     const provider = new SandcoveryProvider({

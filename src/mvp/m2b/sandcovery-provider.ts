@@ -58,6 +58,11 @@ export interface SandcoveryProviderOptions {
    * supported choice there.
    */
   image?: string
+  /**
+   * Provider template from trusted configuration (E2B custom templates use
+   * `template_id`, not an OCI image). Mutually exclusive with `image`.
+   */
+  templateId?: string
   secret: SecretSource
   /** Test seam; live configuration uses the pinned base URL. */
   fetch?: typeof fetch
@@ -148,6 +153,7 @@ export class SandcoveryProvider implements ExecutionProvider {
   private readonly client: SandcoveryClient
   private readonly slug: string
   private readonly image?: string
+  private readonly templateId?: string
   private readonly pollIntervalMs: number
   private readonly waitTimeoutMs: number
   private readonly cleanupTimeoutMs: number
@@ -160,6 +166,11 @@ export class SandcoveryProvider implements ExecutionProvider {
     if (!slug) throw new M2bConfigError('slug_missing', 'SandcoveryProvider requires a placement slug from trusted configuration')
     this.slug = slug
     this.image = image || undefined
+    this.templateId = options.templateId?.trim() || undefined
+    if (this.image !== undefined && this.templateId !== undefined) {
+      throw new M2bConfigError('placement_conflict',
+        'SandcoveryProvider accepts either an image or a templateId, not both')
+    }
     this.pollIntervalMs = Math.max(1, options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS)
     this.waitTimeoutMs = Math.max(1, options.waitTimeoutMs ?? DEFAULT_WAIT_TIMEOUT_MS)
     this.cleanupTimeoutMs = Math.max(1, options.cleanupTimeoutMs ?? DEFAULT_CLEANUP_TIMEOUT_MS)
@@ -275,6 +286,7 @@ export class SandcoveryProvider implements ExecutionProvider {
       // Always explicit: never rely on a provider default.
       egress: { mode: 'deny_all' as const },
       ...(this.image === undefined ? {} : { image: this.image }),
+      ...(this.templateId === undefined ? {} : { template_id: this.templateId }),
     }
     try {
       const raw = await this.client.json({
