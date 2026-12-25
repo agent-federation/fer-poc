@@ -48,6 +48,11 @@ import {
 const DEFAULT_POLL_INTERVAL_MS = 1_000
 const DEFAULT_WAIT_TIMEOUT_MS = 30_000
 const DEFAULT_CLEANUP_TIMEOUT_MS = 30_000
+/** A DELETE attempt is bounded so reconciliation still fits inside M2a's teardown deadline. */
+const DEFAULT_CLEANUP_ATTEMPT_TIMEOUT_MS = 10_000
+/** Bounded reconciliation window after an inconclusive DELETE. */
+const DEFAULT_RECONCILE_TIMEOUT_MS = 15_000
+const DEFAULT_RECONCILE_INTERVAL_MS = 1_000
 
 export interface SandcoveryProviderOptions {
   /** Placement slug from trusted configuration. Required: there is no default. */
@@ -66,6 +71,12 @@ export interface SandcoveryProviderOptions {
   waitTimeoutMs?: number
   cleanupTimeoutMs?: number
   clientTimeoutMs?: number
+  /** One DELETE attempt's deadline before reconciliation starts. Default 10 s. */
+  cleanupAttemptTimeoutMs?: number
+  /** Total bounded window for polling the sandbox record after an inconclusive DELETE. Default 15 s. */
+  reconcileTimeoutMs?: number
+  /** Poll spacing during reconciliation. Default 1 s. */
+  reconcileIntervalMs?: number
   nowMs?: () => number
   delay?: (ms: number, signal?: AbortSignal) => Promise<void>
 }
@@ -151,6 +162,9 @@ export class SandcoveryProvider implements ExecutionProvider {
   private readonly pollIntervalMs: number
   private readonly waitTimeoutMs: number
   private readonly cleanupTimeoutMs: number
+  private readonly cleanupAttemptTimeoutMs: number
+  private readonly reconcileTimeoutMs: number
+  private readonly reconcileIntervalMs: number
   private readonly nowMs: () => number
   private readonly delay: (ms: number, signal?: AbortSignal) => Promise<void>
 
@@ -163,6 +177,9 @@ export class SandcoveryProvider implements ExecutionProvider {
     this.pollIntervalMs = Math.max(1, options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS)
     this.waitTimeoutMs = Math.max(1, options.waitTimeoutMs ?? DEFAULT_WAIT_TIMEOUT_MS)
     this.cleanupTimeoutMs = Math.max(1, options.cleanupTimeoutMs ?? DEFAULT_CLEANUP_TIMEOUT_MS)
+    this.cleanupAttemptTimeoutMs = Math.max(1, options.cleanupAttemptTimeoutMs ?? DEFAULT_CLEANUP_ATTEMPT_TIMEOUT_MS)
+    this.reconcileTimeoutMs = Math.max(1, options.reconcileTimeoutMs ?? DEFAULT_RECONCILE_TIMEOUT_MS)
+    this.reconcileIntervalMs = Math.max(1, options.reconcileIntervalMs ?? DEFAULT_RECONCILE_INTERVAL_MS)
     this.nowMs = options.nowMs ?? Date.now
     this.delay = options.delay ?? delay
     this.client = new SandcoveryClient({
@@ -622,13 +639,154 @@ export class SandcoveryProvider implements ExecutionProvider {
     return this.terminateResource(execution.providerExecutionId, execution.expiresAt, signal)
   }
 
+  /** A destroyed record with a documented end reason is the only confirmed teardown. */
+  private confirmedTermination(sandbox: SandboxRecord): TerminationResult | undefined {
+    if (sandbox.status !== 'destroyed') return undefined
+    if (sandbox.end_reason !== 'destroyed' && sandbox.end_reason !== 'expired') return undefined
+    const cost = this.toCost(sandbox.cost)
+    const startedAt = isoOrUndefined(sandbox.started_at)
+    const endedAt = isoOrUndefined(sandbox.ended_at)
+    return {
+      cleanup: 'confirmed',
+      basis: 'provider-destroyed',
+      providerState: {
+        state: 'completed',
+        ...(startedAt ? { startedAt } : {}),
+        ...(endedAt ? { endedAt } : {}),
+        endReason: sandbox.end_reason,
+        ...(cost ? { cost } : {}),
+        ...(sandbox.attempts ? { attempts: sandbox.attempts } : {}),
+      },
+    }
+  }
+
   /**
-   * Classify a DELETE by what is known about the resource.
+   * One bounded DELETE attempt.
+   *
+   * `confirmed` and `failed` are definite outcomes. Everything else keeps an `unknown`
+   * fallback classification and is eligible for reconciliation: a lost or slow DELETE
+   * response does not tell us whether the provider acted on it.
+   */
+  private async attemptDelete(
+    sandboxId: string,
+    resource: string,
+    signal?: AbortSignal,
+  ): Promise<{ confirmed?: TerminationResult; failed?: TerminationResult; fallback?: TerminationResult }> {
+    try {
+      const raw = await this.client.json({
+        method: 'DELETE',
+        path: `/sandboxes/${encodeURIComponent(sandboxId)}`,
+        ...(signal ? { signal } : {}),
+        timeoutMs: this.cleanupAttemptTimeoutMs,
+      })
+      const parsed = SandboxSchema.safeParse(raw)
+      if (!parsed.success) {
+        return {
+          fallback: unknownTermination('no-response',
+            `DELETE returned a malformed sandbox record (${parsed.error.issues.map(issue => issue.message).join('; ')}); destruction is not confirmed; ${resource}`),
+        }
+      }
+      const sandbox = parsed.data
+      const confirmed = this.confirmedTermination(sandbox)
+      if (confirmed) return { confirmed }
+      return {
+        fallback: unknownTermination('no-response',
+          `DELETE returned status ${sandbox.status}${sandbox.end_reason ? ` (${sandbox.end_reason})` : ''}; destruction is not confirmed; resource=${sandbox.id} expires_at=${sandbox.expires_at}`),
+      }
+    } catch (error) {
+      if (error instanceof SandcoveryApiError) {
+        if (error.status === 404) {
+          return {
+            fallback: unknownTermination('ambiguous-404',
+              `HTTP 404 means the resource does not exist or is not yours; destruction is not confirmed; ${resource}`),
+          }
+        }
+        if (error.status === 409 || error.status === 408 || error.status === 0 || error.status >= 500) {
+          return {
+            fallback: unknownTermination('no-response',
+              `DELETE was inconclusive (${error.status} ${error.providerCode}): ${error.message}; ${resource}`),
+          }
+        }
+        if (error.status >= 400 && error.status < 500) {
+          return {
+            failed: refusedTermination(
+              `DELETE was refused (${error.status} ${error.providerCode}): ${error.message}; ${resource}`),
+          }
+        }
+        return {
+          fallback: unknownTermination('no-response',
+            `DELETE produced no usable response (${error.status} ${error.providerCode}): ${error.message}; ${resource}`),
+        }
+      }
+      return {
+        fallback: unknownTermination('no-response',
+          `DELETE produced no usable response: ${errorText(error)}; ${resource}`),
+      }
+    }
+  }
+
+  /**
+   * Reconcile an inconclusive teardown by polling the provider's own record, bounded in time.
+   *
+   * Only `destroyed` with `destroyed`/`expired` confirms. On timeout the original unknown
+   * classification is kept and the last observation is appended; this never becomes a scheduler
+   * and never claims a destroyed resource it did not observe.
+   */
+  private async reconcileTeardown(
+    sandboxId: string,
+    resource: string,
+    fallback: TerminationResult,
+    signal?: AbortSignal,
+  ): Promise<TerminationResult> {
+    const deadline = this.nowMs() + this.reconcileTimeoutMs
+    let checks = 0
+    let lastObservation = ''
+    while (this.nowMs() < deadline && !signal?.aborted) {
+      checks += 1
+      const remaining = Math.max(1, deadline - this.nowMs())
+      try {
+        const raw = await this.client.json({
+          method: 'GET',
+          path: `/sandboxes/${encodeURIComponent(sandboxId)}`,
+          ...(signal ? { signal } : {}),
+          timeoutMs: Math.min(3_000, remaining),
+        })
+        const parsed = SandboxSchema.safeParse(raw)
+        if (parsed.success) {
+          const confirmed = this.confirmedTermination(parsed.data)
+          if (confirmed) return confirmed
+          lastObservation = `status ${parsed.data.status}${parsed.data.end_reason ? ` (${parsed.data.end_reason})` : ''}`
+        } else {
+          lastObservation = 'malformed sandbox record'
+        }
+      } catch (error) {
+        if (error instanceof SandcoveryApiError && error.status === 404) {
+          lastObservation = 'HTTP 404'
+          break
+        }
+        lastObservation = errorText(error)
+      }
+      const pause = Math.min(this.reconcileIntervalMs, Math.max(0, deadline - this.nowMs()))
+      if (pause <= 0) break
+      try {
+        await this.delay(pause, signal)
+      } catch {
+        break
+      }
+    }
+    const basis = fallback.cleanup === 'unknown' ? fallback.basis : 'no-response'
+    const previous = fallback.cleanup === 'unknown' ? `${fallback.detail} ` : ''
+    return unknownTermination(basis,
+      `${previous}Reconciliation checked ${checks} time(s) in ${this.reconcileTimeoutMs} ms without a confirmed destruction${lastObservation ? `; last observation: ${lastObservation}` : ''}; ${resource}`)
+  }
+
+  /**
+   * Classify a teardown by what is known about the resource.
    *
    * `destroyed` with the documented `destroyed`/`expired` end reason is the only
-   * confirmation. A 404 is never confirmation; 5xx, transport loss and timeout
-   * are inconclusive; an explicit 4xx refusal is a failure. `gone`, `destroying`
-   * and any other non-destroyed record stay unknown. This never throws.
+   * confirmation. An explicit 4xx refusal is a failure. A 404, 5xx, transport loss or timeout is
+   * inconclusive and starts a bounded reconciliation: the provider's own record is polled until it
+   * reports destruction or the window closes. This never throws.
    */
   private async terminateResource(
     sandboxId: string,
@@ -636,63 +794,12 @@ export class SandcoveryProvider implements ExecutionProvider {
     signal?: AbortSignal,
   ): Promise<TerminationResult> {
     const resource = `resource=${sandboxId}${expiresAt ? ` expires_at=${expiresAt}` : ''}`
-    try {
-      const raw = await this.client.json({
-        method: 'DELETE',
-        path: `/sandboxes/${encodeURIComponent(sandboxId)}`,
-        ...(signal ? { signal } : {}),
-      })
-      const parsed = SandboxSchema.safeParse(raw)
-      if (!parsed.success) {
-        return unknownTermination('no-response',
-          `DELETE returned a malformed sandbox record (${parsed.error.issues.map(issue => issue.message).join('; ')}); destruction is not confirmed; ${resource}`)
-      }
-      const sandbox = parsed.data
-      const observed = `resource=${sandbox.id} expires_at=${sandbox.expires_at}`
-      if (sandbox.status === 'destroyed') {
-        // These are the documented enum members for a destroyed record, not
-        // free-form string matching: `gone` means the provider lost it.
-        if (sandbox.end_reason === 'destroyed' || sandbox.end_reason === 'expired') {
-          const cost = this.toCost(sandbox.cost)
-          const startedAt = isoOrUndefined(sandbox.started_at)
-          const endedAt = isoOrUndefined(sandbox.ended_at)
-          return {
-            cleanup: 'confirmed',
-            basis: 'provider-destroyed',
-            providerState: {
-              state: 'completed',
-              ...(startedAt ? { startedAt } : {}),
-              ...(endedAt ? { endedAt } : {}),
-              endReason: sandbox.end_reason,
-              ...(cost ? { cost } : {}),
-              ...(sandbox.attempts ? { attempts: sandbox.attempts } : {}),
-            },
-          }
-        }
-        return unknownTermination('no-response',
-          `DELETE returned status destroyed with an unconfirmed end reason ${JSON.stringify(sandbox.end_reason)}; ${observed}`)
-      }
-      return unknownTermination('no-response',
-        `DELETE returned status ${sandbox.status}${sandbox.end_reason ? ` (${sandbox.end_reason})` : ''}; destruction is not confirmed; ${observed}`)
-    } catch (error) {
-      if (error instanceof SandcoveryApiError) {
-        if (error.status === 404) {
-          return unknownTermination('ambiguous-404',
-            `HTTP 404 means the resource does not exist or is not yours; destruction is not confirmed; ${resource}`)
-        }
-        if (error.status === 409 || error.status === 408 || error.status === 0 || error.status >= 500) {
-          return unknownTermination('no-response',
-            `DELETE was inconclusive (${error.status} ${error.providerCode}): ${error.message}; ${resource}`)
-        }
-        if (error.status >= 400 && error.status < 500) {
-          return refusedTermination(
-            `DELETE was refused (${error.status} ${error.providerCode}): ${error.message}; ${resource}`)
-        }
-        return unknownTermination('no-response',
-          `DELETE produced no usable response (${error.status} ${error.providerCode}): ${error.message}; ${resource}`)
-      }
-      return unknownTermination('no-response',
-        `DELETE produced no usable response: ${errorText(error)}; ${resource}`)
+    const attempt = await this.attemptDelete(sandboxId, resource, signal)
+    if (attempt.confirmed) return attempt.confirmed
+    if (attempt.failed) return attempt.failed
+    if (!attempt.fallback) {
+      return unknownTermination('no-response', `DELETE produced no usable response; ${resource}`)
     }
+    return this.reconcileTeardown(sandboxId, resource, attempt.fallback, signal)
   }
 }
