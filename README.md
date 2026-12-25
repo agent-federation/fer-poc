@@ -128,6 +128,7 @@ execution was correct or safe.
 - Provider-lifecycle reconciliation is described in
   [docs/reconciliation.md](docs/reconciliation.md): bounded retries, explicit cleanup states, and
   provider-neutral fake-adapter tests.
+- To join the federation, follow the [join path](https://github.com/agent-federation/.github/blob/main/docs/federation/join.md).
 
 ## Layout
 
