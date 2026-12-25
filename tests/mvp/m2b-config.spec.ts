@@ -9,6 +9,7 @@ import {
   M2B_LIVE_FLAG_ENV,
   M2B_SLUG_ENV,
   M2B_SPEND_CAP_ENV,
+  M2B_TEMPLATE_ENV,
 } from '../../src/mvp/m2b/config.ts'
 import { M2bConfigError } from '../../src/mvp/m2b/errors.ts'
 import { IMAGE, SLUG } from './m2b-fixtures.ts'
@@ -117,5 +118,20 @@ describe('M2b live configuration', () => {
     expect(registry.ids()).toEqual(['sandcovery'])
     expect(() => registry.select('fake')).toThrow()
     expect(registry.select('sandcovery').capabilities.id).toBe('sandcovery')
+  })
+})
+
+describe('M2b live configuration: E2B template', () => {
+  test('accepts a template instead of an image and describes it', () => {
+    const env = validEnv()
+    delete env[M2B_IMAGE_ENV]
+    env[M2B_TEMPLATE_ENV] = 'tpl_test'
+    const config = loadSandcoveryLiveConfig(env)
+    expect(config).toMatchObject({ slug: SLUG, image: undefined, templateId: 'tpl_test' })
+    expect(describeLiveConfig(config)).toMatchObject({ templateId: 'tpl_test', image: 'provider-default' })
+  })
+
+  test('refuses an image and a template together', () => {
+    expect(codeOf({ ...validEnv(), [M2B_TEMPLATE_ENV]: 'tpl_test' })).toBe('placement_conflict')
   })
 })
