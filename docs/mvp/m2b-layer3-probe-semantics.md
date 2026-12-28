@@ -24,6 +24,8 @@ Egress evidence has four distinct layers. A lower layer never stands in for a hi
 | 4. Policy attested | An independent attestation of enforcement | Would be a provider-side verified claim | Nothing FER computes today |
 
 FER verifies layer 1 against layer 2 and can record a layer-3 probe. It does not provide layer 4.
+`README.md` ("Verification boundaries") and `docs/architecture-gate.md` (invariant 4) carry the
+short form of this rule and point here.
 
 ## Layer-3 semantics
 

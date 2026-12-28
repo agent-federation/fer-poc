@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { Socket } from 'node:net'
+import { resolve } from 'node:path'
 import {
   EGRESS_PROBE_REQUEST,
   EGRESS_PROBE_TARGETS,
@@ -9,6 +10,8 @@ import {
   type EgressProbeResult,
 } from '../../src/mvp/m2a/egress-probe.ts'
 import { FAKE_EGRESS_HOST, startFakeEgressPeer, type FakeEgressPeer } from '../../src/mvp/m2a/fake-egress-peer.ts'
+
+const repoRoot = resolve(import.meta.dir, '../..')
 
 const started: FakeEgressPeer[] = []
 async function peer(options: Parameters<typeof startFakeEgressPeer>[0]): Promise<FakeEgressPeer> {
@@ -134,5 +137,30 @@ describe('layer-3 egress probe: the provider-neutral fake report', () => {
   test('the default targets are a documentation address plus a name that must resolve', () => {
     expect(EGRESS_PROBE_TARGETS.some((t) => t.address === '192.0.2.1')).toBe(true)
     expect(EGRESS_PROBE_TARGETS.some((t) => t.address.endsWith('.invalid'))).toBe(true)
+  })
+})
+
+describe('layer-3 egress probe: where it is called from', () => {
+  // The probe is not a verifier check (fer-poc#67). This pins every call site so a run
+  // cannot quietly start recording a layer-3 result without the reader being told why.
+  const KNOWN_CALLERS = ['src/mvp/m2a/egress-probe.ts', 'tests/mvp/m2a-egress-probe.spec.ts']
+
+  test('every caller of probeEgress is a known call site', async () => {
+    const listed = Bun.spawnSync(['git', 'ls-files', '*.ts'], { cwd: repoRoot })
+    const files = listed.stdout.toString().split('\n').map((line: string) => line.trim()).filter(Boolean)
+    const callers: string[] = []
+    for (const file of files) {
+      const text = await Bun.file(resolve(repoRoot, file)).text()
+      if (/\bprobeEgress\s*\(/.test(text)) callers.push(file)
+    }
+    expect(callers.sort()).toEqual(KNOWN_CALLERS)
+  })
+
+  test('the README and the gate point at the layer-3 semantics document', async () => {
+    const readme = await Bun.file(resolve(repoRoot, 'README.md')).text()
+    const gate = await Bun.file(resolve(repoRoot, 'docs/architecture-gate.md')).text()
+    expect(readme).toContain('docs/mvp/m2b-layer3-probe-semantics.md')
+    expect(readme.replace(/\s+/g, ' ')).toContain('a completed handshake is evidence of nothing')
+    expect(gate).toContain('mvp/m2b-layer3-probe-semantics.md')
   })
 })
