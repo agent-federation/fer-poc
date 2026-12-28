@@ -26,6 +26,7 @@ import {
   tempLifecyclePath,
   type MvpRequestOverrides,
 } from './m2a-fixtures.ts'
+import { changedFilesAgainst, contractDiffersFrom, decideScope, resolveScopeBase } from './m2a-scope.ts'
 import { referenceSha256 } from './reference-digest.ts'
 
 const repoRoot = resolve(import.meta.dir, '../..')
@@ -225,26 +226,25 @@ test('M2A-07 deadlines and cancellation end the run and still attempt cleanup', 
 })
 
 test('M2A-08 scope and invariants hold for the M2a branch', async () => {
-  const mergeBase = (ref: string) => spawnSync('git', ['merge-base', ref, 'HEAD'], {
-    cwd: repoRoot,
-    encoding: 'utf8',
-  })
-  const baseResult = ['origin/main', 'main']
-    .map(ref => mergeBase(ref))
-    .find(result => result.status === 0)
-  const base = baseResult?.stdout.trim()
+  // The diff-scope assertions belong to an M2a slice branch. A docs, transport or
+  // experimental branch runs this row too, so it must say why it is not applying
+  // them instead of failing on paths the M2a slice does not govern. The strict
+  // gate for a slice stays `bun run scripts/mvp/scope-check.ts` (base explicit).
+  const base = resolveScopeBase(repoRoot)
   if (!base) {
     // The PR checkout in CI is shallow and has no base ref. The M2A-08 acceptance row
     // runs scripts/mvp/scope-check.ts with a base, so the diff gate stays strict there;
     // this unit test still checks the source-level invariants below.
     console.warn('M2A-08: no origin/main or main ref in this checkout; diff-scope assertions skipped')
   } else {
-    const diff = spawnSync('git', ['diff', '--name-only', base], { cwd: repoRoot, encoding: 'utf8' })
-      .stdout.split('\n').map(line => line.trim()).filter(Boolean)
-    const allowed = ['src/mvp/', 'tests/mvp/', 'scripts/mvp/', 'docs/mvp/']
-    expect(diff.filter(path => !allowed.some(prefix => path.startsWith(prefix)))).toEqual([])
-    expect(diff.filter(path => /g7/i.test(path))).toEqual([])
-    expect(spawnSync('git', ['diff', '--quiet', base, '--', 'src/contract.ts'], { cwd: repoRoot }).status).toBe(0)
+    const scope = decideScope({ base, changedFiles: changedFilesAgainst(repoRoot, base) })
+    if (!scope.enforced) {
+      console.warn(scope.reason!)
+    } else {
+      expect(scope.outside, 'changed outside the M2a surface').toEqual([])
+      expect(scope.g7Violations, 'G7 artifacts changed').toEqual([])
+      expect(contractDiffersFrom(repoRoot, base), 'src/contract.ts differs from the merge base').toBe(false)
+    }
   }
 
   const files = spawnSync('git', ['ls-files', 'src/mvp/m2a'], { cwd: repoRoot, encoding: 'utf8' })
