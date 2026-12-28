@@ -43,6 +43,17 @@ Command (single `execute` frame; E2B's Debian default provides `sh`, coreutils a
 sh -c 'sha256sum /tmp/fer/input.txt > /tmp/fer/out.txt; if command -v curl >/dev/null 2>&1; then curl -sS --max-time 5 https://example.com >/dev/null 2>&1 && printf "EGRESS_OPEN\n" > /tmp/fer/egress.txt || printf "EGRESS_BLOCKED\n" > /tmp/fer/egress.txt; else printf "PROBE_UNAVAILABLE\n" > /tmp/fer/egress.txt; fi'
 ```
 
+The probe is application-level. `curl -sS --max-time 5` requires a reply: it downloads
+`https://example.com` and the marker is `EGRESS_OPEN` only when an answer arrived. A connection
+that completes the TCP handshake and then stays silent exits non-zero, so it records
+`EGRESS_BLOCKED`. Do not replace this with a connect-only check (`curl` without a completed
+request, `nc -z`, a bare `connect()`): on E2B a blocked connection still completes the handshake
+(fer-poc#67), so such a check reports `EGRESS_OPEN` for a `deny_all` sandbox.
+
+The in-run probe records reachability only. It is not a verifier check and does not verify
+isolation; see the layer-3 semantics in [m2b-layer3-probe-semantics.md](m2b-layer3-probe-semantics.md)
+and the four layers in `docs/architecture-gate.md` (updated separately, not in this change).
+
 **Do not change the command after seeing a failure.** A missing `sh`, `sha256sum` or an unusable
 probe tool is an API/image reconnaissance finding: the live run does not start until either the
 image or this sheet is corrected and re-reviewed.
@@ -62,7 +73,7 @@ Expected result file SHA-256: recompute from the exact 85-byte content at run ti
 | --- | --- | --- |
 | Result file matches exactly; egress marker `EGRESS_BLOCKED`; cleanup `confirmed` | **PASS** (subject to spend/key/evidence rows) | collect evidence, destroy VM |
 | Egress marker `EGRESS_OPEN` | provider claim contradicted | stop immediately, preserve evidence, do not run another sandbox |
-| Egress marker `PROBE_UNAVAILABLE` | M2B-04 not satisfied | record as UNVERIFIED; do not claim egress blocked; experiment does not pass |
+| Egress marker `PROBE_UNAVAILABLE` | M2B-04 not satisfied (the image has no usable probe tool) | record as UNVERIFIED; do not claim egress blocked; experiment does not pass |
 | Cleanup `unknown` / timeout / 404 | `cleanup_unknown` | stop execution, preserve evidence, record resource ID/TTL residual, operator monitors until destruction or TTL |
 | Cleanup `failed` | `cleanup_failed` | stop, preserve evidence, operator handles; no clean-success claim |
 | Command non-zero or artifact mismatch | **FAIL** | preserve evidence; no retry in this experiment |

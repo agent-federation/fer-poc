@@ -51,8 +51,16 @@ itself and cannot list keys), so the dashboard attestation above is the recorded
 | Declared spend cap | 27,600 µUSD; no overspend claim beyond the provider's own cap |
 | Retries / second sandbox | none |
 
-The `EGRESS_BLOCKED` marker is a probe result. It is **not** independent proof of egress
-enforcement, DNS/metadata/layer-3 blocking, or provider isolation.
+The `EGRESS_BLOCKED` marker is a probe result from an application-level request that received no
+answer inside the probe's time limit. It is **not** independent proof of egress enforcement,
+DNS/metadata blocking, or provider isolation, and it does not claim that isolation was verified.
+
+**Correction (2026-12-28, fer-poc#67).** This run sheet's probe completed a request and required a
+reply, so this record's `EGRESS_BLOCKED` marker stands as a probe result — but a marker produced by
+a *connect-only* check would not mean what this table reads into it: on E2B a blocked connection
+still completes the TCP handshake and then stays silent. See
+[issue #67](https://github.com/agent-federation/fer-poc/issues/67) and
+[m2b-layer3-probe-semantics.md](m2b-layer3-probe-semantics.md).
 
 ## 4. Evidence pack
 
