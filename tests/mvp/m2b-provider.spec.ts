@@ -566,3 +566,106 @@ describe('M2b Sandcovery provider: terminate', () => {
     expect(JSON.stringify(result)).toContain('[redacted]')
   })
 })
+
+/**
+ * A local server that reproduces the custodian's ~16 KB cutoff: a file body
+ * (mounted at `<sandbox>/files/content`) delivers at most `CUTOFF_BYTES` on each
+ * connection and then goes silent — no close, no error, no more bytes. Only a
+ * fresh connection makes progress, and a `Range` request on one resumes where
+ * the frozen one stopped. The size listing answers normally, as the provider's
+ * own size lookup is #61's concern, not this cutoff's.
+ */
+const CUTOFF_BYTES = 16 * 1024
+
+function cutoffServer(body: Uint8Array) {
+  const state = { connections: 0, requests: [] as Array<{ path: string; range: string | null; status: number }> }
+  const server = Bun.serve({
+    port: 0,
+    idleTimeout: 0,
+    fetch(request) {
+      state.connections += 1
+      const url = new URL(request.url)
+      if (url.pathname.endsWith('/files')) return jsonResponse([])
+      const range = request.headers.get('range')
+      const match = range ? /^bytes=(\d+)-$/.exec(range) : null
+      const start = match ? Number(match[1]) : 0
+      state.requests.push({ path: url.pathname, range, status: start > 0 ? 206 : 200 })
+      const rest = body.subarray(start)
+      const headers: Record<string, string> = {
+        'content-length': String(rest.length),
+        'content-type': 'application/octet-stream',
+      }
+      if (start > 0) headers['content-range'] = `bytes ${start}-${body.length - 1}/${body.length}`
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(rest.subarray(0, Math.min(CUTOFF_BYTES, rest.length)))
+          // Frozen on purpose: the connection stays open and delivers nothing more.
+        },
+      })
+      return new Response(stream, { status: start > 0 ? 206 : 200, headers })
+    },
+  })
+  return { server, state, url: `http://127.0.0.1:${server.port}` }
+}
+
+const cutoffBody = (): Uint8Array => {
+  const body = new Uint8Array(60 * 1024)
+  for (let index = 0; index < body.length; index += 1) body[index] = (index * 31 + 7) % 251
+  return body
+}
+
+describe('M2b Sandcovery provider: ~16 KB connection cutoff', () => {
+  test('collects a >16 KB artifact from a server that freezes each connection at ~16 KB', async () => {
+    const body = cutoffBody()
+    const { server, state, url } = cutoffServer(body)
+    try {
+      const provider = new SandcoveryProvider({
+        slug: SLUG,
+        image: IMAGE,
+        secret: new TestSecretSource(),
+        baseUrl: url,
+        collectionAttempts: 6,
+        collectionAttemptTimeoutMs: 150,
+        collectionRetryDelayMs: 5,
+      })
+      const artifacts = await provider.collect(executionOf(), [OUTPUT_PATH], 256 * 1024)
+      expect(artifacts).toHaveLength(1)
+      expect(artifacts[0]!.bytes).toBe(body.length)
+      expect(artifacts[0]!.digest).toBe(sha256Digest(body))
+      expect(Buffer.from(artifacts[0]!.data).equals(Buffer.from(body))).toBe(true)
+      // Each frozen connection resumed the transfer instead of restarting it.
+      expect(state.requests.filter(entry => entry.status === 206).length).toBeGreaterThan(0)
+      expect(state.connections).toBeGreaterThan(1)
+    } finally {
+      void server.stop(true)
+    }
+  }, 20_000)
+
+  test('a frozen connection ends at the no-progress deadline, not at the whole-call timeout', async () => {
+    const body = cutoffBody()
+    const { server, state, url } = cutoffServer(body)
+    try {
+      const provider = new SandcoveryProvider({
+        slug: SLUG,
+        image: IMAGE,
+        secret: new TestSecretSource(),
+        baseUrl: url,
+        clientTimeoutMs: 2_000,
+        collectionAttempts: 2,
+        collectionAttemptTimeoutMs: 150,
+        collectionRetryDelayMs: 5,
+      })
+      state.requests.length = 0
+      const started = Date.now()
+      const error = await provider.collect(executionOf(), [OUTPUT_PATH], 256 * 1024).catch(value => value)
+      expect(error).toBeInstanceOf(M2bArtifactError)
+      expect(error.code).toBe('artifact_truncated')
+      // One download attempt per configured try, and no more.
+      expect(state.requests.length).toBe(2)
+      // The stall deadline ends each attempt, not the 2 s whole-call timeout.
+      expect(Date.now() - started).toBeLessThan(1_500)
+    } finally {
+      void server.stop(true)
+    }
+  }, 20_000)
+})

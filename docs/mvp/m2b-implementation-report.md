@@ -134,6 +134,16 @@ not run. No M2b test opens a socket: every HTTP interaction goes through an inje
   flag (documented L-9/U-6). Locally, an over-bound stdout+stderr is refused rather than truncating.
 - **`GET /files`** is a best-effort cross-check; an unavailable or unparsable listing means "size
   unknown", not "zero".
+- **Network cutoff (~16 KB)** — some access networks freeze a long-lived connection to Cloudflare
+  after about 16 KB: the socket stays open and nothing arrives, so no error ever surfaces. Every
+  request now runs on its own connection (`keepalive: false`, `Connection: close`), a download
+  attempt that receives nothing for `collectionAttemptTimeoutMs` is ended and retried, and the
+  bytes it received are resumed with `Range` (fer-poc#66). This makes the failure survivable, not
+  absent: an artifact may need several resumptions, and a body is accepted without a close only
+  when every declared byte arrived. Publishing and collecting large artifacts from inside such a
+  network is **not a supported path** — run the FER executor on a host outside it. The case is
+  exercised only by the local simulation in `tests/mvp/m2b-provider.spec.ts`; no live run against
+  such a network was performed.
 - **Spend** is recorded, never enforced by FER; `estimated_micro_usd` is a provider estimate, not an
   invoice.
 - **`inspect`** is a read view, not a teardown classification; `paused`/`destroying` are not mapped

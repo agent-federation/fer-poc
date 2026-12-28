@@ -23,7 +23,7 @@ import type {
 import type { EgressPolicy, ExecutionCost, ExecutionRequest } from '../../contract.ts'
 import { sha256Digest } from '../digest.ts'
 import type { ExecutionProvider, ProviderCapabilities, TerminationResult } from '../termination.ts'
-import { SandcoveryClient } from './client.ts'
+import { PartialTransfer, SandcoveryClient } from './client.ts'
 import {
   M2bAmbiguousCreateError,
   M2bArtifactError,
@@ -48,8 +48,11 @@ import {
 const DEFAULT_POLL_INTERVAL_MS = 1_000
 const DEFAULT_WAIT_TIMEOUT_MS = 30_000
 const DEFAULT_CLEANUP_TIMEOUT_MS = 30_000
+const DEFAULT_CLIENT_TIMEOUT_MS = 30_000
 const DEFAULT_COLLECTION_ATTEMPTS = 2
 const DEFAULT_COLLECTION_RETRY_DELAY_MS = 250
+/** One download attempt may use this share of the client timeout before it is retried. */
+const COLLECTION_ATTEMPT_SHARE = 0.25
 /** Best-effort size check: it never blocks collection for the full client deadline. */
 const DECLARED_SIZE_TIMEOUT_MS = 5_000
 
@@ -72,6 +75,12 @@ export interface SandcoveryProviderOptions {
   clientTimeoutMs?: number
   /** Downloads per artifact before collection is declared failed. Default 2 (one retry). */
   collectionAttempts?: number
+  /**
+   * No-progress deadline for one download attempt. A frozen connection never
+   * rejects, so an attempt that receives nothing for this long is ended and
+   * retried. Default: a quarter of `clientTimeoutMs` (min. 1 s).
+   */
+  collectionAttemptTimeoutMs?: number
   /** First retry delay; attempts back off linearly. Default 250 ms. */
   collectionRetryDelayMs?: number
   nowMs?: () => number
@@ -165,6 +174,7 @@ export class SandcoveryProvider implements ExecutionProvider {
   private readonly waitTimeoutMs: number
   private readonly cleanupTimeoutMs: number
   private readonly collectionAttempts: number
+  private readonly collectionAttemptTimeoutMs: number
   private readonly collectionRetryDelayMs: number
   private readonly nowMs: () => number
   private readonly delay: (ms: number, signal?: AbortSignal) => Promise<void>
@@ -179,6 +189,9 @@ export class SandcoveryProvider implements ExecutionProvider {
     this.waitTimeoutMs = Math.max(1, options.waitTimeoutMs ?? DEFAULT_WAIT_TIMEOUT_MS)
     this.cleanupTimeoutMs = Math.max(1, options.cleanupTimeoutMs ?? DEFAULT_CLEANUP_TIMEOUT_MS)
     this.collectionAttempts = Math.max(1, Math.floor(options.collectionAttempts ?? DEFAULT_COLLECTION_ATTEMPTS))
+    this.collectionAttemptTimeoutMs = Math.max(1, Math.floor(
+      options.collectionAttemptTimeoutMs
+        ?? Math.max(1_000, (options.clientTimeoutMs ?? DEFAULT_CLIENT_TIMEOUT_MS) * COLLECTION_ATTEMPT_SHARE)))
     this.collectionRetryDelayMs = Math.max(0, options.collectionRetryDelayMs ?? DEFAULT_COLLECTION_RETRY_DELAY_MS)
     this.nowMs = options.nowMs ?? Date.now
     this.delay = options.delay ?? delay
@@ -528,81 +541,47 @@ export class SandcoveryProvider implements ExecutionProvider {
     return match?.size_bytes ?? undefined
   }
 
+  /**
+   * Download one artifact, resuming from `offset` bytes already held.
+   *
+   * One attempt on one fresh connection. A connection that freezes mid-transfer
+   * never errors, so the attempt's no-progress deadline ends it and the bytes it
+   * did receive are reported back for the next attempt to resume after.
+   */
   private async download(
     sandboxId: string,
     path: string,
     maxBytes: number,
+    resume: { offset: number; total: number | undefined; prefix: Uint8Array[] },
     signal?: AbortSignal,
   ): Promise<{ data: Uint8Array; mediaType: string }> {
-    return this.client.stream(
+    const body = await this.client.download(
       {
         method: 'GET',
         path: `/sandboxes/${encodeURIComponent(sandboxId)}/files/content?path=${encodeURIComponent(path)}`,
         ...(signal ? { signal } : {}),
       },
-      async response => {
-        const mediaType = (response.headers.get('content-type')?.split(';')[0]?.trim()
-          || 'application/octet-stream').slice(0, 256)
-        const declared = parseContentLength(response.headers.get('content-length'))
-        if (declared !== undefined && declared > maxBytes) {
-          await response.body?.cancel().catch(() => { /* already closed */ })
-          throw new M2bArtifactError('artifact_too_large',
-            `Output ${path} declares ${declared} bytes, exceeding the ${maxBytes}-byte cap`)
-        }
-
-        let data: Uint8Array
-        if (!response.body) {
-          const bytes = new Uint8Array(await response.arrayBuffer())
-          if (bytes.length > maxBytes) {
-            throw new M2bArtifactError('artifact_too_large',
-              `Output ${path} is ${bytes.length} bytes, exceeding the ${maxBytes}-byte cap`)
-          }
-          data = bytes
-        } else {
-          const reader = response.body.getReader()
-          const chunks: Uint8Array[] = []
-          let total = 0
-          try {
-            while (true) {
-              const { done, value } = await reader.read()
-              if (done) break
-              if (!value) continue
-              total += value.byteLength
-              if (total > maxBytes) {
-                await reader.cancel().catch(() => { /* already closed */ })
-                throw new M2bArtifactError('artifact_too_large',
-                  `Output ${path} exceeds the ${maxBytes}-byte cap`)
-              }
-              chunks.push(value)
-            }
-          } finally {
-            reader.releaseLock()
-          }
-          data = new Uint8Array(total)
-          let offset = 0
-          for (const chunk of chunks) {
-            data.set(chunk, offset)
-            offset += chunk.byteLength
-          }
-        }
-
-        if (declared !== undefined && data.length !== declared) {
-          throw new M2bArtifactError(
-            data.length < declared ? 'artifact_truncated' : 'artifact_integrity',
-            `Output ${path} is ${data.length < declared ? 'truncated' : 'larger than declared'}: ${data.length} bytes received, ${declared} declared`,
-          )
-        }
-        return { data, mediaType }
+      {
+        maxBytes,
+        offset: resume.offset,
+        prefix: resume.prefix,
+        attemptTimeoutMs: this.collectionAttemptTimeoutMs,
+        ...(resume.total === undefined ? {} : { expectedBytes: resume.total }),
       },
     )
+    return { data: body.data, mediaType: body.mediaType }
   }
 
   /**
-   * Download one artifact with a bounded retry.
+   * Download one artifact with a bounded, stall-aware retry.
    *
-   * Only transient transport/provider failures are retried: a missing path, a size violation or an
-   * integrity mismatch is a definite result. The retry never re-runs the workload and never loosens
-   * the remaining byte budget; the caller's signal and execution budget still bound the whole call.
+   * Only transient failures are retried: a missing path, a size violation or an
+   * integrity mismatch is a definite result. A retry fires for a rejected
+   * promise *and* for a transfer that stopped arriving — a frozen socket never
+   * rejects, so the attempt's no-progress deadline is what ends it, and the
+   * bytes it received are kept and resumed with `Range` on a fresh connection.
+   * The retry never re-runs the workload and never loosens the remaining byte
+   * budget; the caller's signal and execution budget still bound the whole call.
    */
   private async downloadWithRetry(
     sandboxId: string,
@@ -610,18 +589,32 @@ export class SandcoveryProvider implements ExecutionProvider {
     maxBytes: number,
     signal?: AbortSignal,
   ): Promise<{ data: Uint8Array; mediaType: string }> {
+    const prefix: Uint8Array[] = []
+    let received = 0
+    let total: number | undefined
     let lastError: unknown
     for (let attempt = 1; attempt <= this.collectionAttempts; attempt += 1) {
       try {
-        return await this.download(sandboxId, path, maxBytes, signal)
+        return await this.download(sandboxId, path, maxBytes, { offset: received, total, prefix }, signal)
       } catch (error) {
-        // A definite result (missing path, size, integrity) or an abort keeps its own classification.
-        if (signal?.aborted || !isTransientCollectionError(error)) throw error
-        lastError = error
+        if (error instanceof PartialTransfer) {
+          // The transfer stalled: keep its bytes and resume after them.
+          prefix.push(...error.received)
+          received = error.extent.received
+          total = error.extent.total ?? total
+          lastError = error
+        } else if (signal?.aborted || !isTransientCollectionError(error)) {
+          // A definite result (missing path, size, integrity) or an abort keeps its own classification.
+          throw error
+        } else {
+          lastError = error
+        }
         if (attempt === this.collectionAttempts) {
-          throw new M2bArtifactError('artifact_unavailable',
-            `Output ${path} could not be collected after ${attempt} attempt(s): ${errorText(error)}`,
-            { cause: error instanceof Error ? error : undefined })
+          throw new M2bArtifactError(
+            total !== undefined && received < total ? 'artifact_truncated' : 'artifact_unavailable',
+            `Output ${path} could not be collected after ${attempt} attempt(s)`
+            + `${received > 0 ? ` (${received} of ${total ?? 'unknown'} bytes received)` : ''}: ${errorText(lastError)}`,
+            { cause: lastError instanceof Error ? lastError : undefined })
         }
         await this.delay(this.collectionRetryDelayMs * attempt, signal).catch(() => { /* aborted */ })
       }
