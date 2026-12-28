@@ -9,7 +9,7 @@
  */
 import { afterAll, describe, expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
-import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import {
   ALLOWED_PREFIXES,
@@ -26,7 +26,11 @@ const scratchRoot = resolve(repoRoot, 'tmp/m2a-scope')
 /** Marker the M2A-08 row prints when it skips the diff-scope assertions. */
 const SKIP_MARKER = 'not an M2a slice branch'
 
-const git = (cwd: string, args: string[]) => spawnSync('git', args, { cwd, encoding: 'utf8' })
+/** The same fixed `git` the scope helpers use; tests must not depend on `PATH`. */
+const GIT = ['/usr/bin/git', '/bin/git', '/usr/local/bin/git'].find(candidate => existsSync(candidate)) ?? 'git'
+const GIT_ENV = { PATH: '/usr/bin:/bin', LANG: 'C', LC_ALL: 'C' }
+
+const git = (cwd: string, args: string[]) => spawnSync(GIT, args, { cwd, encoding: 'utf8', env: GIT_ENV })
 
 const requireOk = (cwd: string, args: string[]): string => {
   const result = git(cwd, args)

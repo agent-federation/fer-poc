@@ -10,6 +10,7 @@
  * its base explicitly and always enforces the surface.
  */
 import { spawnSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
 
 export const ALLOWED_PREFIXES = ['src/mvp/', 'tests/mvp/', 'scripts/mvp/', 'docs/mvp/'] as const
 
@@ -61,7 +62,16 @@ export function decideScope({ base, changedFiles }: ScopeInputs): ScopeDecision 
   }
 }
 
-const git = (cwd: string, args: string[]) => spawnSync('git', args, { cwd, encoding: 'utf8' })
+/**
+ * `git` from a fixed set of trusted directories and a fixed environment: the
+ * checkout under test is passed as `cwd` and must never be able to shadow the
+ * binary through an inherited `PATH`.
+ */
+const GIT = ['/usr/bin/git', '/bin/git', '/usr/local/bin/git'].find(candidate => existsSync(candidate)) ?? 'git'
+const GIT_ENV = { PATH: '/usr/bin:/bin', LANG: 'C', LC_ALL: 'C' }
+
+const git = (cwd: string, args: string[]) =>
+  spawnSync(GIT, args, { cwd, encoding: 'utf8', env: GIT_ENV })
 
 /** Merge base with the first available of `origin/main`, then `main`. */
 export function resolveScopeBase(cwd: string): string | undefined {
