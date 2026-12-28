@@ -16,6 +16,7 @@ export type M2aErrorCode =
   | 'execution_failed'
   | 'execution_timed_out'
   | 'output_collection_timed_out'
+  | 'output_collection_failed'
   | 'execution_cancelled'
   | 'create_ambiguous'
   | 'usage_inconsistent'

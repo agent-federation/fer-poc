@@ -445,7 +445,9 @@ export async function runM2a(options: M2aRunnerOptions): Promise<M2aRunOutcome> 
       } catch (error) {
         executionError ??= error instanceof M2aError
           ? error
-          : new M2aError('execution_failed', `Output collection failed: ${errorText(error)}`)
+          : new M2aError(
+              workload?.status === 'completed' ? 'output_collection_failed' : 'execution_failed',
+              `Output collection failed: ${errorText(error)}`)
       }
     }
   } catch (error) {
@@ -564,11 +566,18 @@ export async function runM2a(options: M2aRunnerOptions): Promise<M2aRunOutcome> 
     }
 
     if (executionError) {
+      const reconcile = executionError.code === 'output_collection_failed'
+        ? {
+            supported: false,
+            reason: 'teardown completed before the collection error was returned; this runtime has no collect-only operation',
+          }
+        : undefined
       const partial = receipt
         ? {
             receipt,
             ...(report ? { report } : {}),
             ...(artifacts.length ? { artifacts } : {}),
+            ...(reconcile ? { reconcile } : {}),
           }
         : undefined
       const response = buildMvpError({

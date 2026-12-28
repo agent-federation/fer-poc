@@ -392,6 +392,20 @@ describe('M2a runner: hard stage deadlines for non-cooperative providers', () =>
     expect(provider.calls.terminate).toBe(1)
   })
 
+  test('a completed workload with a failed collection is output_collection_failed, not execution_failed', async () => {
+    const { outcome, provider } = await run({
+      scenario: { collect: 'throw' },
+      runner: { teardownTimeoutMs: 25 },
+    })
+    expect(outcome.exitCode).toBe(M2A_EXIT_CODES.TERMINAL)
+    const error = errorOf(outcome)
+    expect(error.code).toBe('output_collection_failed')
+    expect(error.partial?.receipt?.workload.status).toBe('completed')
+    expect(error.partial?.receipt?.termination.cleanup).toBe('confirmed')
+    expect(error.partial?.reconcile).toMatchObject({ supported: false })
+    expect(provider.calls.terminate).toBe(1)
+  })
+
   test('a collect that ignores its abort signal still reaches bounded teardown', async () => {
     const started = performance.now()
     const { outcome, provider } = await run({

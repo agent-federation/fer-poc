@@ -204,6 +204,11 @@ the signal is also aborted and a stage-specific error is produced.
 | `exec` | `execution_timed_out`; workload becomes `timed_out` |
 | `collect` | `output_collection_timed_out`; workload stays `completed` |
 
+Collection also retries transient provider failures a bounded number of times (never re-running the
+workload). If every attempt fails while the workload is `completed`, the error code is
+`output_collection_failed` instead of the generic `execution_failed`, and `partial.reconcile`
+states whether a collect-only reconcile is available (`supported: false` in the current M2b path).
+
 `exec` and `collect` still fall through to the independent `terminateBounded`, whose hard
 deadline is unchanged. Workload and teardown results remain separate. The fake provider gained
 non-cooperative scenarios (`create: 'ignore-signal'`, `exec: { kind: 'ignore-signal' }`,
