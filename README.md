@@ -116,6 +116,20 @@ layer proves and does not prove. FER always reports limitations for provider cla
 correctness, isolation and egress enforcement. A `PASS` means the packaged facts are internally
 consistent, not that the execution was correct or safe.
 
+## Network requirements
+
+Some access networks freeze a long-lived connection to Cloudflare (where the provider API runs)
+after about 16 KB. The client sends every request on its own connection, ends a download attempt
+that stops receiving bytes, and resumes it with `Range` on a fresh connection, so a run is not
+carried by one frozen connection. That makes the failure survivable, not absent: on such a network
+a large artifact may need several resumptions, and an artifact whose close never arrives is only
+accepted when every declared byte did arrive.
+
+Publishing and collecting large artifacts from inside such a network is therefore not a supported
+path. Run the FER executor on a host outside it, and treat the simulation in
+`tests/mvp/m2b-provider.spec.ts` (a local server that freezes each connection after ~16 KB) as the
+covered case rather than a promise about every network.
+
 ## Relationship to the federation
 
 - [RFC #46](https://github.com/agent-federation/.github/issues/46) defines the FER direction.
