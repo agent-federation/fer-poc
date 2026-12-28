@@ -75,23 +75,43 @@ application-specific formats, and no scanner enumerates them. The guarantee is t
 
 - the manifest records, per path, `removed` (matched a pattern and was deleted) or **`uninspected`** (a format the scanner
   cannot read: binaries, archives, databases) with the reason;
-- a unit with **any** `uninspected` content that the publisher has not attested as secret-free is **refused** — fail closed on
-  ambiguity, rather than publish and hope;
+- a unit with **any** `uninspected` path that is not attested is **refused** with `unit.unattested_content` — fail closed
+  on ambiguity, rather than publish and hope;
+- **an attestation is a named publisher's recorded claim, never a scanner's verdict, and never a proof.** Its shape is
+  fixed here so that the refusal contract can depend on it:
+  - **who**: a stable identity (a person or a service) recorded in the manifest, with the time;
+  - **on what basis**: one of a closed set — `content-allowlisted` (the path is a known, regenerable artefact type on an
+    explicit allowlist: a compiled binary, a package cache, a log — deleted or accepted by class, not by content),
+    `removed-elsewhere` (the file is regenerated at restore and carries nothing), or `reviewed` (a person read it and states
+    what they checked, in prose, in the manifest).
+  - **no automatic "safe" verdict exists.** A scanner may only move a path to `removed` (it deleted it) or leave it
+    `uninspected`. Automation cannot turn `uninspected` into "attested";
+  - **`reviewed` is accountable**: the manifest carries the claim and the identity, and a restore surfaces it to the
+    operator before any use, so the claim can be contradicted by the person who has to live with it.
 - the record says plainly that a clean scan means "no pattern matched", never "no secret is present".
 
 Secrets are restored at start from our own secret store, keyed by the participant reference.
 
-**D3. The unit is self-describing and verifiable offline.** A `P-UNIT v0` is a single file:
+**D3. The unit is self-describing and verifiable offline.** A `P-UNIT v0` is a package in two parts, and the split is
+deliberate because of #F-03 (a seal that sits inside the ciphertext could not be checked before decrypting):
 
 ```
-p-unit.tar.zst                 entries, with no absolute paths, no `..`, no symlink leaving the archive
-manifest.json                  participant id, unit version, created at, source provider, every entry
-                               {path, bytes, mode, sha256}, and the sanitize record
-seal                           sha256 of manifest.json's canonical bytes, and its signature by the keeper key
+manifest.json        PLAINTEXT, outside the ciphertext. Canonical bytes are what the seal signs:
+                     - participant: the opaque reference from D6 (never an id minted here)
+                     - unitVersion, createdAt, sourceProvider
+                     - payload: { alg, nonce, ciphertextSha256, ciphertextBytes }
+                     - entries: [{ path, bytes, mode, sha256 }] — the manifest of the PLAINTEXT entries
+                     - sanitize: [{ path, outcome: removed | uninspected, reason?, attestation? }]
+                     - seal: { alg, keyId }
+payload.bin          the ciphertext of the archive (tar.zst), AEAD-encrypted with the participant's key
+seal.sig             signature over the canonical manifest bytes, made with the PACKAGE signing key named by
+                     manifest.seal.keyId — the packager's integrity key, never the participant's identity or
+                     authority key (D6)
 ```
 
-`manifest.json` is the contract: an entry missing from it, or a file whose digest disagrees, fails the unit. Recomputing
-every digest on restore is mandatory — the archive arrives over a network the provider controls.
+`manifest.json` is the contract in two directions: an entry missing from it, or a file whose digest disagrees, fails the
+unit; and a ciphertext whose `ciphertextSha256` disagrees with the manifest fails before any entry is read. Recomputing
+every digest on restore is mandatory — the package arrives over a network the provider controls.
 
 **D4. The unit is encrypted client-side, and the key never leaves us.** A copy that sits in vendor storage must be
 unreadable to the vendor — that is the only answer to "no customer-managed keys" that does not require trusting a supplier
@@ -136,7 +156,8 @@ archive    tar entries -> zstd; write manifest.json; seal
 seal       digest the manifest; sign it; encrypt the archive with the participant key
 publish    PUT to our storage under participant/unit/<version>; keep the previous N
 -------------------------------------------------------------------------------------------
-restore    fetch -> verify seal -> decrypt -> verify every entry digest -> unpack into a fresh home
+restore    fetch -> verify seal (plaintext manifest, no key needed) -> verify ciphertextSha256
+           -> decrypt -> verify every entry digest -> unpack into a fresh home
 hydrate    write secrets from our secret store; re-issue provider keys
 handover   record {from: provider, to: provider, unit: vN} on the participant's ledger
 ```
@@ -160,11 +181,11 @@ down and tested **before** any implementation GO. None of them is decided here:
 | --- | --- |
 | **Canonicalisation** | the exact bytes a seal covers. JSON canonicalisation (key order, number form, unicode, duplicates) must be named and pinned by a test vector; two implementations that disagree make every seal unverifiable |
 | **Signature algorithm and key size** | the packager's algorithm, chosen against a stated threat model, and recorded in the manifest so a verifier does not guess |
-| **Sign-then-encrypt, in that order** | the seal covers the manifest and the archive's bytes *before* encryption; encrypting first would leave the seal outside the ciphertext and make it forgeable by whoever can rewrite the package |
+| **Encrypt, then seal (a detached seal), and the envelope layout** | the manifest is plaintext and the payload is ciphertext; the seal signs the canonical manifest, which includes `ciphertextSha256`. The seal therefore lives **outside** the ciphertext and is verifiable **before** decryption — the only arrangement in which a verifier with no key can still reject a rewritten package. The cost, stated: the seal is not confidential, and it reveals that a package exists, its participant reference and its key id. That is acceptable because none of those is a secret; the alternative (a seal inside the ciphertext) cannot be checked without the participant key, which would put the participant key in every verifier |
 | **Key identification and rotation** | how a seal names the key it was made with, what rotation means for old units, and how a verifier selects a key from the participant's reference |
 | **Verification-key provenance** | where the verifier's public keys come from and how that store is authenticated; a key store fetched over the same network as the unit is not a root of trust |
 | **Revocation and historical verification** | whether a unit sealed by a since-revoked key still verifies, and what "verified as of when" means for a restore years later |
-| **Binding** | that a seal binds the participant reference, the unit version and the archive as one value, so a seal cannot be moved to another participant's unit |
+| **Binding** | that a seal binds the participant reference, the unit version, the entry manifest **and `ciphertextSha256`** as one canonical value, so a seal cannot be moved to another participant's unit, to a different version, or to a re-encrypted payload |
 | **Encryption scheme and nonce discipline** | the AEAD (or envelope format), where nonces come from, and what a repeated nonce would cost |
 
 A restore that cannot answer these from the package and a key store fails closed; "the seal says so" is not an answer.
@@ -176,11 +197,12 @@ The unit's verifier returns named outcomes, never a boolean, in the same spirit 
 | Code | When |
 | --- | --- |
 | `unit.manifest_incomplete` | a file in the archive is absent from the manifest, or a manifest entry is absent from the archive |
-| `unit.digest_mismatch` | any entry's recomputed sha256 disagrees with the manifest |
+| `unit.digest_mismatch` | any entry's recomputed sha256 disagrees with the manifest, or the decrypted payload's digest disagrees with `ciphertextSha256` before decryption |
 | `unit.secret_detected` | the sanitize record is missing, or a published entry matches a credential pattern |
 | `unit.over_budget` | the archive exceeds the size ceiling in force |
 | `unit.unsupported_version` | the unit's version is not one this code can restore |
-| `unit.seal_invalid` | the seal does not verify against the keeper key, or the manifest bytes changed |
+| `unit.seal_invalid` | the seal does not verify against the package verification key named by `manifest.seal.keyId` in the verifier's key store, or the canonical manifest bytes changed |
+| `unit.unattested_content` | a path is `uninspected` and carries no attestation, or its attestation is not one of the closed bases above |
 
 `PASS` here means the same as it does for an execution: the packaged facts are internally consistent. It says nothing about
 whether the participant's software is correct or its workspace is safe.
