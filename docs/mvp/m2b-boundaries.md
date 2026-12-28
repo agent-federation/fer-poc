@@ -115,6 +115,10 @@ The evidence pack records the limit, its source, the pre-run state and the post-
 - `deny_all` is sent explicitly to the provider — **implemented/tested** in the adapter.
 - The in-sandbox task probe reporting `EGRESS_BLOCKED` is **producer-reported**; the task controls
   both the probe and its output.
+- The probe is **application-level**: `EGRESS_BLOCKED` means the request was sent and no answer
+  arrived, not that a connection could not be opened. A completed handshake is not reachability
+  (fer-poc#67), so a connect-only check must not be used here or anywhere else in this repository.
+  Full wording: [m2b-layer3-probe-semantics.md](m2b-layer3-probe-semantics.md).
 - The provider's enforcement is **provider-reported**, not attested.
 - DNS, metadata endpoints and real layer-3 enforcement are **not tested**.
 - M2b carries these limitations into the report; it does not claim that egress was blocked merely

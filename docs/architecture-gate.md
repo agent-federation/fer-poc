@@ -33,7 +33,10 @@ boundaries FER must preserve before DSH sends it real work.
    and cross-task scheduling remain caller-owned. Lifecycle reconciliation must never become a
    general-purpose scheduler.
 4. **Provider claims are not attestation.** Provider-reported egress, isolation, attempts and cost
-   remain claims. `FER PASS` covers structure, binding, digests and declared checks only.
+   remain claims. `FER PASS` covers structure, binding, digests and declared checks only. A layer-3
+   egress probe is application-level: a request sent with no reply is `denied`; a completed
+   handshake is evidence of nothing. See
+   [mvp/m2b-layer3-probe-semantics.md](mvp/m2b-layer3-probe-semantics.md).
 5. **Sandcovery is replaceable.** Provider-neutral lifecycle tests must run against an in-memory
    or fake adapter. Provider-specific behavior stays behind the adapter.
 6. **No silent protocol assumptions.** Sandcovery idempotency, TTL and reconciliation behavior must

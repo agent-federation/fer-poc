@@ -109,9 +109,12 @@ It is a consistency check, not proof of enforcement. Egress evidence has four di
 4. policy independently attested.
 
 FER currently verifies layer 1 against layer 2 and can record a layer-3 probe; it does not provide
-layer 4. It always reports limitations for provider claims, semantic correctness, isolation and
-egress enforcement. A `PASS` means the packaged facts are internally consistent, not that the
-execution was correct or safe.
+layer 4. Layer 3 is an application-level probe: a request sent with no reply is `denied`; a
+completed handshake is evidence of nothing. See
+[docs/mvp/m2b-layer3-probe-semantics.md](docs/mvp/m2b-layer3-probe-semantics.md) for what each
+layer proves and does not prove. FER always reports limitations for provider claims, semantic
+correctness, isolation and egress enforcement. A `PASS` means the packaged facts are internally
+consistent, not that the execution was correct or safe.
 
 ## Relationship to the federation
 
