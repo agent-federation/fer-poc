@@ -66,7 +66,10 @@ Two readiness-assessment preconditions are part of the M2b boundary, not impleme
 3. classify `provider-destroyed` as `confirmed` only when the provider gives a **documented
    confirmation that the resource was destroyed** — a successful HTTP status alone is not enough;
 4. classify HTTP 404 as `unknown`/`ambiguous-404`; transport loss, timeout and inconclusive 5xx as
-   `unknown`/`no-response`; explicit refusal or confirmed operation failure as `failed`;
+   `unknown`/`no-response`; explicit refusal or confirmed operation failure as `failed`; after an
+   inconclusive DELETE, poll the provider's record within a fixed bounded window and confirm only on
+   an observed `destroyed` with a documented end reason — a lost or slow response alone never
+   becomes `confirmed`;
 5. run each provider API call under a runner-side bounded deadline, independent of the overall
    execution budget;
 6. preserve any available receipt/report/artifact evidence in an `MvpError`;
@@ -151,8 +154,10 @@ If termination is `cleanup_unknown`:
    destruction is confirmed or the TTL expires — monitoring is not an execution operation;
 6. do not claim a clean success.
 
-M4 reconciliation is not implemented in M2b, but a potentially live sandbox must never be left
-without a recorded residual.
+M4 reconciliation is not implemented in M2b. The only reconciliation is a bounded teardown poll of
+the one already-created resource: it never retries the execution, never creates a second sandbox and
+never turns a closed window into a success. A potentially live sandbox must never be left without a
+recorded residual.
 
 ## 11. Acceptance rows
 
@@ -163,7 +168,7 @@ without a recorded residual.
 | **M2B-03** | One live sandbox: create → exec → collect → typed terminate; receipt/workload/termination/usage schema-valid; exactly one execution |
 | **M2B-04** | `deny_all` sent explicitly; task probe records `EGRESS_BLOCKED`; both classified as producer/provider-reported; DNS/metadata/layer-3 limitations recorded |
 | **M2B-05** | Spend limit verified before the run; provider-enforced vs operator-only limit named; post-run spend recorded; no overspend claim beyond the actual control |
-| **M2B-06** | Cleanup: documented provider destruction → `cleanup_confirmed`; 404/timeout → `cleanup_unknown` with resource ID/TTL residual; 404 never becomes `confirmed` |
+| **M2B-06** | Cleanup: documented provider destruction → `cleanup_confirmed`; an inconclusive DELETE is reconciled within a bounded window and confirms only on an observed destroyed record; otherwise `cleanup_unknown` with resource ID/TTL residual; 404 alone never becomes `confirmed` |
 | **M2B-07** | Artifact bytes/digest/size recomputed, caps honored, path-safe; key absent from receipt/ledger/logs/artifacts |
 | **M2B-08** | Unit-tested negative matrix (404/timeout/5xx/refusal/ambiguous create/post-create timeout/tampered artifact); no second paid sandbox |
 | **M2B-09** | Evidence pack complete (see §12), reproducible command and fingerprint present; no claim of isolation, DSH acceptance or conformance |
