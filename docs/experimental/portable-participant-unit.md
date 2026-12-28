@@ -52,8 +52,12 @@ than its contents:
    → The unit's transfer must be **resumable and connection-per-request**, and publishing from inside such a network is not
    a supported path.
 2. **A blocked connection still completes the TCP handshake** on the provider's sandbox (their probe of our three
-   addresses and of `192.0.2.1` all "connected" and none answered). → Any reachability check we write must be
-   **application-level**; `connect()` success is not reachability, and this applies to the unit's own transfer health check.
+   addresses and of `192.0.2.1` all "connected" and none answered). → Three different facts must not be confused:
+   **transport success** (a request was sent), **transport health** (the connection is usable and progressing), and
+   **application reachability** (the peer answered the protocol correctly). `connect()` proves none of them. A probe must
+   validate the expected *response*, not merely that something replied; a TLS handshake, an HTTP error page or a captive
+   portal is not reachability of our endpoint. This applies to the unit's own transfer health check as much as to the
+   egress probe.
 
 ## 3. The decision
 
@@ -61,11 +65,21 @@ than its contents:
 through storage we control. A custodian's snapshot may accelerate a restore on that custodian; it is never the record of
 the participant.
 
-**D2. Sanitize before snapshot, always, and refuse to publish a unit that still contains a secret.** Since the custodian
-cannot exclude paths, the only place to remove credentials is inside the box, before the snapshot: the sanitize step deletes
-credential-shaped files from the participant's home and workspace, records what it removed in the manifest (names and
-counts, never values), and the publish step refuses a unit whose contents match the secret patterns. Secrets are restored
-at start from our own secret store, keyed by participant.
+**D2. Sanitize a staging copy before snapshot, and never claim a scan proves the absence of secrets.** Since the custodian
+cannot exclude paths, removal has to happen on our side before a snapshot is taken — but **on a staging copy, not the
+participant's live home**: a publish step that deletes files from a running participant's home is destructive, and a
+sanitize that fails halfway would leave the participant damaged.
+
+A pattern scan is a **detector, not a proof**. Credentials appear in arbitrary JSON, logs, binaries, unusual filenames and
+application-specific formats, and no scanner enumerates them. The guarantee is therefore stated as what it is:
+
+- the manifest records, per path, `removed` (matched a pattern and was deleted) or **`uninspected`** (a format the scanner
+  cannot read: binaries, archives, databases) with the reason;
+- a unit with **any** `uninspected` content that the publisher has not attested as secret-free is **refused** — fail closed on
+  ambiguity, rather than publish and hope;
+- the record says plainly that a clean scan means "no pattern matched", never "no secret is present".
+
+Secrets are restored at start from our own secret store, keyed by the participant reference.
 
 **D3. The unit is self-describing and verifiable offline.** A `P-UNIT v0` is a single file:
 
@@ -88,19 +102,35 @@ ciphertext, which is the intended failure.
 organization at 50 GB, so the participant image is defined with a hard ceiling and an explicit exclusion list (execution
 provider images, package caches, logs, build artefacts, anything regenerable). A unit over budget is refused, not truncated.
 
-**D6. The unit's identity is not a credential.** `participant.json` carries the participant's public identity — id, the
-keeper's verification key, the federation claims — and no secret. This is what lets a new supplier accept a participant
-without receiving anything that could impersonate it.
+**D6. The unit carries an opaque participant reference and nothing that looks like identity.** P-UNIT must not become an
+identity container, and FER must not define, issue or validate federation identity. The package therefore holds:
 
-**D7. Keep-alive is a scheduled restore, not a client of the vendor's retention policy.** With no retention setting and
-"free Pro is not paid", the clock is reset by either our own store or a start from the vendor snapshot. The policy: publish
-the unit on every material change; touch the vendor snapshot at least every 60 days when it is used at all; alert at 30/60/90
-days of inactivity; never treat the vendor copy as the only copy.
+- an **opaque participant reference** — an identifier issued elsewhere (UIA/CORE), carried and compared byte-for-byte,
+  never parsed for meaning and never minted here;
+- **externally issued identity, lineage and authority artifacts, if any, as opaque blobs** — carried, never validated by
+  this layer; whether they are current is the issuing system's decision, not the package's;
+- the **package-integrity signing key**, which is the packager's key over the package's own bytes. It is **not** the
+  participant's identity key and **not** an authority key, and a valid seal must never be presented as identity acceptance,
+  trust or authorization.
+
+A restore verifies that the package is internally consistent. Whether the participant is *entitled* to run is decided by
+the systems that own identity and authority, before and after the transfer, not by this archive.
+
+**D7. P-UNIT durability and the provider's snapshot cache are two different things.** P-UNIT storage is the **source of
+truth** for a participant's existence, with its own versioning, integrity checks and retention policy; a participant exists
+because its unit exists, not because a sandbox image does. The vendor snapshot is **best-effort cache maintenance**: it
+makes a restore inside that supplier fast, and losing it costs a slow restore, never the participant.
+
+That distinction removes the vendor's 100-day clock from the durability question entirely: a unit that is ours does not
+expire because a supplier stopped counting it as used. A scheduled refresh of the vendor snapshot is therefore **optional**
+— it exists only to keep the cache warm for a restore that is expected soon, and no participant's existence depends on it.
+Separately, our own storage needs its own retention and recovery story (copies, verification schedule, deletion policy),
+which this record names as required but does not decide.
 
 ## 4. Lifecycle
 
 ```
-quiesce    stop writing to home/workspace (a participant-owned lock, honoured by its own runtime)
+quiesce    ask the participant to stop writing (a cooperative lock; see the limitation below)
 sanitize   delete credential-shaped files; record names + counts in the manifest      [refuses on a secret match]
 archive    tar entries -> zstd; write manifest.json; seal
 seal       digest the manifest; sign it; encrypt the archive with the participant key
@@ -111,8 +141,33 @@ hydrate    write secrets from our secret store; re-issue provider keys
 handover   record {from: provider, to: provider, unit: vN} on the participant's ledger
 ```
 
+**Quiescence is cooperative, not a consistency boundary.** The lock is honoured by the participant's own runtime; it does
+not stop a compromised runtime, a process that does not cooperate, or another writer touching the same tree during
+collection. The archive's *internal* consistency is what the manifest and the seal prove; the *snapshot-time* consistency of
+the participant's files is not proven by them, and a restore must tolerate a unit collected while a file was mid-write
+(the per-entry digest catches corruption, not semantic inconsistency). A provider-side snapshot or a stopped participant is
+the only way to get closer, and this record does not claim one.
+
 Every arrow is a named, logged step; a failure at `sanitize`, `seal` or `verify` stops the transfer rather than producing a
 half-unit. `handover` is the record that makes the participant's history auditable across suppliers.
+
+## 4a. Cryptographic decisions this record requires but does not make
+
+The seal and the encryption are named above as requirements; their security depends on choices that must be made, written
+down and tested **before** any implementation GO. None of them is decided here:
+
+| Decision | What it fixes |
+| --- | --- |
+| **Canonicalisation** | the exact bytes a seal covers. JSON canonicalisation (key order, number form, unicode, duplicates) must be named and pinned by a test vector; two implementations that disagree make every seal unverifiable |
+| **Signature algorithm and key size** | the packager's algorithm, chosen against a stated threat model, and recorded in the manifest so a verifier does not guess |
+| **Sign-then-encrypt, in that order** | the seal covers the manifest and the archive's bytes *before* encryption; encrypting first would leave the seal outside the ciphertext and make it forgeable by whoever can rewrite the package |
+| **Key identification and rotation** | how a seal names the key it was made with, what rotation means for old units, and how a verifier selects a key from the participant's reference |
+| **Verification-key provenance** | where the verifier's public keys come from and how that store is authenticated; a key store fetched over the same network as the unit is not a root of trust |
+| **Revocation and historical verification** | whether a unit sealed by a since-revoked key still verifies, and what "verified as of when" means for a restore years later |
+| **Binding** | that a seal binds the participant reference, the unit version and the archive as one value, so a seal cannot be moved to another participant's unit |
+| **Encryption scheme and nonce discipline** | the AEAD (or envelope format), where nonces come from, and what a repeated nonce would cost |
+
+A restore that cannot answer these from the package and a key store fails closed; "the seal says so" is not an answer.
 
 ## 5. Refusals
 
@@ -155,6 +210,11 @@ that cannot is simply not a restore target. This keeps the "no mandatory custodi
   endpoint must re-register and the participant must tolerate its absence.
 - **No customer-managed keys today.** We encrypt around that; if the custodian later offers CMK or archive export, the
   design gets simpler, not different.
+- **A package is not an identity document.** Anyone who can read a unit learns an opaque reference and whatever opaque
+  artifacts were carried in it; nothing in it authorizes execution, and a valid seal is not a claim that the participant is
+  trusted. That judgement stays with the systems that issue identity and authority.
+- **A clean scan is not a clean archive.** The sanitize step can miss a credential in a format it cannot read, which is why
+  an unverified `uninspected` path refuses the unit instead of being published quietly.
 
 ## 8. Open questions for the custodian
 
