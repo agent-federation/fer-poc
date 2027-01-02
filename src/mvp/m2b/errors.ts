@@ -15,6 +15,7 @@ export type M2bConfigErrorCode =
   | 'live_flag_missing'
   | 'slug_missing'
   | 'image_missing'
+  | 'placement_conflict'
   | 'key_source_missing'
   | 'key_source_ambiguous'
   | 'key_source_invalid'
